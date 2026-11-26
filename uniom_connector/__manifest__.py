@@ -92,6 +92,7 @@ Highlights
         "demo/uniom_demo.xml",
     ],
     "images": [
+        "static/description/banner.png",
         "static/description/uniom_chat_dashboard_screenshot.png",
         "static/description/uniom_chat_thread_screenshot.png",
         "static/description/uniom_link_wizard_screenshot.png",
