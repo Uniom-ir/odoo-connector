@@ -176,19 +176,41 @@ class UniomRule(models.Model):
         records = self._filter_company(records)
         if not records:
             return False
-        connection = self.connection_id or self.env["uniom.connection"]._get_default_connection(
-            records[:1].company_id
-        )
-        if not connection:
-            _logger.warning(
-                "Uniom rule %s skipped: no active connection for company %s",
-                self.name,
-                records[:1].company_id.name,
-            )
-            return False
+        # a batch can span companies: resolve (and validate) the connection
+        # per record so one company's key never sends another's message
+        processed = False
+        for company, company_records in self._group_records_by_company(records):
+            connection = self.connection_id or self.env[
+                "uniom.connection"
+            ]._get_default_connection(company)
+            if not connection:
+                _logger.warning(
+                    "Uniom rule %s skipped %s record(s): no active connection "
+                    "for company %s",
+                    self.name, len(company_records), company.name or "-",
+                )
+                continue
+            if connection.company_id and company and connection.company_id != company:
+                _logger.warning(
+                    "Uniom rule %s: connection %s belongs to %s, not %s — skipped",
+                    self.name, connection.name, connection.company_id.name, company.name,
+                )
+                continue
+            for record in company_records:
+                self._process_record(record, connection)
+                processed = True
+        return processed
+
+    def _group_records_by_company(self, records):
+        """Split a mixed-company batch into (company, records) pairs."""
+        self.ensure_one()
+        groups = {}
         for record in records:
-            self._process_record(record, connection)
-        return True
+            company = record.company_id if "company_id" in record._fields else False
+            company = company or self.env.company
+            groups.setdefault(company, records.browse())
+            groups[company] |= record
+        return sorted(groups.items(), key=lambda item: item[0].id)
 
     def _filter_domain(self, records):
         self.ensure_one()
@@ -323,8 +345,12 @@ class UniomRule(models.Model):
     # UI helpers
     # ------------------------------------------------------------------
     def action_test_rule(self):
-        """Queue one message for the most recent record of the trigger model
-        so the user can verify the rendering without waiting for an event."""
+        """Preview what this rule would send — never message a customer.
+
+        Testing a live rule used to queue a real send to the newest record,
+        which could reach a real customer by accident. The preview renders
+        the body for that record and reports the destination instead.
+        """
         self.ensure_one()
         model_name = TRIGGER_MODELS[self.trigger][0]
         record = self.env[model_name].search([], limit=1)
@@ -332,11 +358,33 @@ class UniomRule(models.Model):
             raise UserError(
                 _("No record of type %(model)s exists yet to test this rule.", model=model_name)
             )
-        self._process(record)
+        template = self.template_id or self._get_template_for(record, self._get_lang(record))
+        if not template:
+            raise UserError(_("Set a template on this rule first."))
+        rendered = template._render_for(record)
+        body = (rendered or {}).get(record.id) or ""
+        recipients = self._resolve_recipients(record)
+        connection = self.connection_id or self.env[
+            "uniom.connection"
+        ]._get_default_connection(
+            record.company_id if "company_id" in record._fields else self.env.company
+        )
+        lines = [
+            _("Rule: %s", self.name),
+            _("Record: %s", record.display_name),
+            _("Connection: %s", connection.name if connection else _("none available")),
+            _("Recipients: %s", ", ".join(chat for chat, _p in recipients) or _("none")),
+            _("PDF attached: %s", _("yes") if self.include_document else _("no")),
+            "",
+            body,
+        ]
         return {
-            "type": "ir.actions.act_window",
-            "name": _("Uniom Messages"),
-            "res_model": "uniom.message",
-            "view_mode": "list,form",
-            "domain": [("rule_id", "=", self.id)],
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Preview (nothing was sent)"),
+                "message": "\n".join(str(line) for line in lines),
+                "type": "info",
+                "sticky": True,
+            },
         }

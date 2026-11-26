@@ -7,6 +7,8 @@ access_uniom_chat_manager,uniom.chat.manager,uniom.chat,uniom_connector.group_un
 access_uniom_chat_user,uniom.chat.user,uniom.chat,uniom_connector.group_uniom_user,cru,
 access_uniom_template_manager,uniom.template.manager,uniom.template,uniom_connector.group_uniom_manager,crud,
 access_uniom_template_user,uniom.template.user,uniom.template,uniom_connector.group_uniom_user,r,
+access_uniom_template_variable_manager,uniom.template.variable.manager,uniom.template.variable,uniom_connector.group_uniom_manager,crud,
+access_uniom_template_variable_user,uniom.template.variable.user,uniom.template.variable,uniom_connector.group_uniom_user,r,
 access_uniom_rule_manager,uniom.rule.manager,uniom.rule,uniom_connector.group_uniom_manager,crud,
 access_uniom_rule_user,uniom.rule.user,uniom.rule,uniom_connector.group_uniom_user,r,
 access_uniom_send_wizard_user,uniom.send.wizard.user,uniom.send.wizard,uniom_connector.group_uniom_user,crud,

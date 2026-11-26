@@ -21,6 +21,21 @@ class UniomSendWizard(models.TransientModel):
         default=lambda self: self.env["uniom.connection"]._get_default_connection(),
         domain="[('active', '=', True)]",
     )
+    template_id = fields.Many2one(
+        "uniom.template",
+        string="Template",
+        domain="[('model', '=', active_model), ('active', '=', True)]",
+        help="Pick a template to fill the message; you can still edit it.",
+    )
+    attachment_ids = fields.Many2many(
+        "ir.attachment",
+        "uniom_send_wizard_attachment_rel",
+        "wizard_id",
+        "attachment_id",
+        string="Attachments",
+        help="Files sent with the message (images go out as photos, other "
+        "files as documents).",
+    )
     body = fields.Text(required=True)
     attach_document = fields.Boolean(
         string="Attach PDF",
@@ -39,6 +54,47 @@ class UniomSendWizard(models.TransientModel):
         for wizard in self:
             wizard.attach_document = wizard.active_model in REPORT_BY_MODEL
 
+    def _message_lang(self, record):
+        """Customer language first, then the operator's, never a silent English.
+
+        The reported bug: a Persian database with a contact whose lang was
+        unset rendered the English template. Falls back through partner →
+        user → company → any active language before en_US.
+        """
+        self.ensure_one()
+        partner = (
+            record.partner_id
+            if "partner_id" in record._fields
+            else (record if record._name == "res.partner" else False)
+        )
+        candidates = [
+            partner.lang if partner else False,
+            self.env.user.lang,
+            self.env.company.partner_id.lang,
+        ]
+        for code in candidates:
+            if code:
+                return code
+        active = self.env["res.lang"].search([("active", "=", True)], limit=1)
+        return active.code or "en_US"
+
+    @api.onchange("template_id")
+    def _onchange_template(self):
+        if not self.template_id:
+            return
+        record = (
+            self.env[self.active_model].browse(self.active_id).exists()
+            if (self.active_model and self.active_id)
+            else self.env["res.partner"]
+        )
+        if record:
+            rendered = self.template_id._render_for(record)
+            body = (rendered or {}).get(record.id)
+            if body:
+                self.body = body
+        if self.template_id.model in REPORT_BY_MODEL:
+            self.attach_document = True
+
     @api.onchange("active_model", "active_id")
     def _onchange_record(self):
         if not (self.active_model and self.active_id):
@@ -47,9 +103,18 @@ class UniomSendWizard(models.TransientModel):
         if not record:
             return
         if not self.body:
+            lang = self._message_lang(record)
             template = self.env["uniom.template"].search(
+                [
+                    ("model", "=", self.active_model),
+                    ("active", "=", True),
+                    ("lang_id.code", "=", lang),
+                ],
+                limit=1,
+            ) or self.env["uniom.template"].search(
                 [("model", "=", self.active_model), ("active", "=", True)], limit=1
             )
+            self.template_id = template
             self.body = (
                 template._render_for(record).get(record.id)
                 if template
@@ -88,8 +153,16 @@ class UniomSendWizard(models.TransientModel):
                     recipient.chat_id,
                 )
             resolved.append((recipient, chat_id))
+        # the sender must be able to read what they attach and the document
+        if record:
+            record.check_access("read")
+        for attachment in self.attachment_ids:
+            attachment.check_access("read")
+        if self.attach_document and record and REPORT_BY_MODEL.get(self.active_model):
+            record.check_access("read")
+        files = self.attachment_ids
         for recipient, chat_id in resolved:
-            messages |= self.env["uniom.message"].create(
+            message = self.env["uniom.message"].create(
                 {
                     "connection_id": self.connection_id.id,
                     "direction": "out",
@@ -97,12 +170,39 @@ class UniomSendWizard(models.TransientModel):
                     "chat_id": chat_id,
                     "partner_id": recipient.partner_id.id,
                     "body": self.body,
-                    "report_ref": self.attach_document and REPORT_BY_MODEL.get(self.active_model) or False,
+                    "report_ref": self.attach_document
+                    and REPORT_BY_MODEL.get(self.active_model)
+                    or False,
                     "record_res_model": self.active_model or False,
                     "record_res_id": self.active_id or False,
                     "record_name": record.display_name if record else False,
                 }
             )
+            messages |= message
+            if files:
+                # re-bind copies to this message: the dispatch gate only
+                # reads attachments owned by (and bound to) the message
+                primary = files[0].copy(
+                    {"res_model": message._name, "res_id": message.id}
+                )
+                message._backend_write({"attachment_id": primary.id})
+                message._approve(self.env.user)
+                for extra in files[1:]:
+                    follow_up = message.copy(
+                        {
+                            "body": "",
+                            "report_ref": False,
+                            "attachment_id": False,
+                            "uniom_message_id": False,
+                            "uniom_update_id": False,
+                        }
+                    )
+                    bound = extra.copy(
+                        {"res_model": follow_up._name, "res_id": follow_up.id}
+                    )
+                    follow_up._backend_write({"attachment_id": bound.id})
+                    follow_up._approve(self.env.user)
+                    messages |= follow_up
         messages._send_message()
         sent = len(messages.filtered(lambda m: m.state == "sent"))
         failed = len(messages) - sent

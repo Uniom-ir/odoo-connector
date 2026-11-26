@@ -12,11 +12,14 @@
                 <group>
                     <group>
                         <field name="connection_id"/>
-                        <field name="attach_document" invisible="1"/>
+                        <field name="template_id" options="{'no_create': True}"/>
+                        <field name="attach_document"/>
                     </group>
                 </group>
                 <label for="body"/>
                 <field name="body" placeholder="Write your message..."/>
+                <label for="attachment_ids"/>
+                <field name="attachment_ids" widget="many2many_binary"/>
                 <field name="recipient_ids">
                     <list editable="bottom">
                         <field name="partner_id"/>

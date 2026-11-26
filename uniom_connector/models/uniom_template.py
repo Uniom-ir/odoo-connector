@@ -30,6 +30,14 @@ class UniomTemplate(models.Model):
         "Hello {{ object.partner_id.name }}, your order {{ object.name }} is confirmed.\n"
         "Uses Odoo's standard inline-template syntax ({{ }}), like mail and SMS templates.",
     )
+    variable_ids = fields.One2many(
+        "uniom.template.variable",
+        "template_id",
+        string="Variables",
+        copy=True,
+        help="Map numbered placeholders ({{1}}, {{2}}, ...) to model fields, "
+        "like the WhatsApp template Variables tab.",
+    )
     lang_id = fields.Many2one(
         "res.lang",
         string="Template Language",
@@ -98,13 +106,67 @@ class UniomTemplate(models.Model):
                     other=records._name,
                 )
             )
+        body = self.body or ""
+        if self.variable_ids and "{{" in body:
+            body = self._expand_variables(records, body)
         rendered = self._render_template(
-            self.body,
+            body,
             self.model,
             records.ids,
             engine="inline_template",
         )
         return rendered
+
+    def _expand_variables(self, records, body):
+        """Replace ``{{1}}``..``{{N}}`` with the mapped field values.
+
+        Safe by construction: every path segment must be a real, non-private
+        field of this template's model and is read through the ORM as the
+        acting user (no eval, no getattr traversal of private attributes).
+        """
+        self.ensure_one()
+        for variable in self.variable_ids.sorted("sequence"):
+            placeholder = (variable.placeholder or "").strip()
+            if not (placeholder.startswith("{{") and placeholder.endswith("}}")):
+                placeholder = "{{%s}}" % (placeholder or variable.sequence)
+            resolved = self._variable_value(
+                records, variable.field_path, variable.demo_value
+            )
+            body = body.replace(placeholder, resolved or "")
+        return body
+
+    def _variable_value(self, records, field_path, demo_value=False):
+        """Resolve one dotted field path on the first record, safely."""
+        record = records[:1]
+        if not field_path:
+            return demo_value or ""
+        value = record
+        for part in (field_path or "").split("."):
+            part = part.strip()
+            if not part or part.startswith("_") or part not in value._fields:
+                raise UserError(
+                    _(
+                        "Variable path '%(path)s' is not a readable field of %(model)s.",
+                        path=field_path,
+                        model=self.model,
+                    )
+                )
+            value = value[part]
+            if hasattr(value, "_name"):
+                value = value[:1]
+                if not value:
+                    return demo_value or ""
+                value.check_access("read")
+            elif not value:
+                return demo_value or ""
+        if hasattr(value, "display_name"):
+            try:
+                return value.display_name or ""
+            except Exception:  # noqa: BLE001 - unreadable related record
+                return demo_value or ""
+        if isinstance(value, bool):
+            return _("yes") if value else _("no")
+        return str(value)
 
     def action_preview(self):
         self.ensure_one()
@@ -120,3 +182,24 @@ class UniomTemplate(models.Model):
                 "sticky": True,
             },
         }
+
+
+class UniomTemplateVariable(models.Model):
+    _name = "uniom.template.variable"
+    _description = "Uniom Template Variable"
+    _order = "template_id, sequence, id"
+
+    template_id = fields.Many2one("uniom.template", required=True, ondelete="cascade")
+    sequence = fields.Integer(default=10)
+    placeholder = fields.Char(
+        required=True,
+        default="{{1}}",
+        help="Placeholder as written in the body, e.g. {{1}}.",
+    )
+    field_path = fields.Char(
+        help="Dotted field path on the template's model, e.g. "
+        "partner_id.name or amount_total.",
+    )
+    demo_value = fields.Char(
+        help="Sample value used in the preview when the record is empty.",
+    )

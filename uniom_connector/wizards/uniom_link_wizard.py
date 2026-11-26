@@ -128,7 +128,7 @@ class UniomLinkWizard(models.TransientModel):
 
     # Step 1/2: Uniom account sign-in.
     uniom_phone = fields.Char(string="Uniom Phone")
-    uniom_otp = fields.Char(string="Verification Code", copy=False)
+    uniom_otp = fields.Char(string="Uniom Sign-In Code", copy=False)
 
     # Step 3+: messenger credential linking.
     # link_platform stays a static selection for form stability, but its
@@ -157,7 +157,7 @@ class UniomLinkWizard(models.TransientModel):
     link_qr_link = fields.Char(readonly=True, copy=False)
     link_session_id = fields.Char(readonly=True, copy=False)
     verification_mode = fields.Char(readonly=True, copy=False)
-    link_otp = fields.Char(string="Verification Code", copy=False)
+    link_otp = fields.Char(string="Messenger Verification Code", copy=False)
     link_password = fields.Char(string="Two-Step Password", copy=False)
     link_bot_token = fields.Char(string="Bot Token", copy=False)
     link_credential_id = fields.Integer(readonly=True, copy=False)
@@ -930,6 +930,40 @@ class UniomLinkWizard(models.TransientModel):
             "credential_phone": phone or False,
             "credential_status": "active",
         }
+
+    # ------------------------------------------------------------------
+    # Secret hygiene
+    # ------------------------------------------------------------------
+    SECRET_FIELDS = (
+        "mgmt_cookies",
+        "mgmt_csrf",
+        "link_password",
+        "link_otp",
+        "link_bot_token",
+        "link_dynamic_token",
+        "link_session_id",
+        "link_pair_code",
+        "link_qr_link",
+    )
+
+    def _wipe_secrets(self):
+        """Transient rows survive a dismiss until autovacuum: clear every
+        credential the moment the flow ends, fails or is cancelled."""
+        values = {name: False for name in self.SECRET_FIELDS}
+        values["mgmt_signed_in"] = False
+        # plain write: these fields are not user-editable, and this must
+        # never fail on a half-built record
+        super().write(values)
+        return True
+
+    def action_cancel(self):
+        self._wipe_secrets()
+        return {"type": "ir.actions.act_window_close"}
+
+    def unlink(self):
+        for wizard in self:
+            wizard._wipe_secrets()
+        return super().unlink()
 
     def action_open_connection(self):
         self.ensure_one()

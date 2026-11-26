@@ -23,6 +23,10 @@ class UniomChat(models.Model):
     _description = "Uniom Conversation"
     _order = "last_message_date desc nulls last, id desc"
     _rec_names_search = ("partner_id.name", "messenger_title", "chat_id")
+    _discuss_channel_uniq = models.Constraint(
+        "unique(discuss_channel_id)",
+        "A Discuss channel can mirror only one Uniom conversation.",
+    )
     _connection_chat_uniq = models.Constraint(
         "unique(connection_id, chat_id)",
         "One conversation per connection and chat id.",
@@ -86,6 +90,8 @@ class UniomChat(models.Model):
         string="Discuss Channel",
         ondelete="set null",
         copy=False,
+        readonly=True,
+        groups="base.group_system",
         help="Native Discuss thread mirroring this conversation: inbound "
         "messages are posted here so they appear under Discuss.",
     )
@@ -112,8 +118,9 @@ class UniomChat(models.Model):
         for chat in self:
             if chat.messenger_photo:
                 chat.avatar_url = "/web/image/uniom.chat/%s/messenger_photo" % chat.id
-            elif chat.messenger_photo_url:
-                chat.avatar_url = chat.messenger_photo_url
+            # a remote URL is deliberately NOT used: loading it in the
+            # browser would tell an external host who reads which thread
+            # (IP/timing leak). Cached photos and the contact image only.
             elif chat.partner_id and chat.partner_id.image_1920:
                 chat.avatar_url = "/web/image/res.partner/%s/image_128" % chat.partner_id.id
             else:
@@ -367,6 +374,12 @@ class UniomChat(models.Model):
         self.ensure_one()
         channel = self.discuss_channel_id.exists()
         if channel:
+            if not channel.is_uniom_mirror:
+                # a pre-existing/foreign channel must never be hijacked into
+                # forwarding an operator-visible thread to a messenger
+                raise UserError(
+                    _("The linked Discuss channel is not a Uniom mirror.")
+                )
             self._sync_discuss_channel(channel)
             return channel
         # has_group (not a groups_id domain): resolves implied groups and
@@ -387,6 +400,7 @@ class UniomChat(models.Model):
                 "channel_type": "group",
                 "image_128": self._discuss_channel_avatar(),
                 "channel_member_ids": [(0, 0, {"partner_id": p.id}) for p in members],
+                "is_uniom_mirror": True,
                 "description": "%s chat %s — replies here are sent via %s"
                 % (
                     self._platform_label(),
@@ -478,6 +492,40 @@ class UniomChat(models.Model):
                 values["image_128"] = avatar
         if values:
             channel.write(values)
+        self._reconcile_discuss_members(channel)
+        return True
+
+    def _expected_discuss_members(self):
+        """Partner ids allowed to read this mirror right now."""
+        self.ensure_one()
+        users = self.env["res.users"].search([("active", "=", True)]).filtered(
+            lambda u: u.has_group("uniom_connector.group_uniom_user")
+        )
+        if self.company_id:
+            users = users.filtered(
+                lambda u: not u.company_ids or self.company_id in u.company_ids
+            )
+        members = users.mapped("partner_id")
+        if self.partner_id:
+            members |= self.partner_id
+        return members
+
+    def _reconcile_discuss_members(self, channel):
+        """Mirror membership follows group/company changes both ways.
+
+        Losing the Uniom group (or company access) must also revoke read
+        access to the mirrored thread, not just stop new posts from
+        reaching the messenger.
+        """
+        self.ensure_one()
+        expected = self._expected_discuss_members()
+        current = channel.channel_member_ids.mapped("partner_id")
+        stale = current - expected
+        missing = expected - current
+        commands = [(3, partner.id) for partner in stale]
+        commands += [(0, 0, {"partner_id": partner.id}) for partner in missing]
+        if commands:
+            channel.write({"channel_member_ids": commands})
         return True
 
     def _mirror_to_discuss(self, message):

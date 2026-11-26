@@ -118,6 +118,19 @@ CI (`.github/workflows/ci.yml`) runs the full suite on Odoo 18 with
 boots Odoo with demo data and captures the store screenshots with
 Playwright.
 
+## Supported versions and dependencies
+
+Branches `18.0`, `19.0` and `20.0` carry the same features; `17.0` stays on the
+previous release. The only Python dependency is `requests`:
+
+* `requests >= 2.32.4` (CVE-2024-47081: older releases can leak `~/.netrc`
+  credentials; the module builds its own session with `trust_env = False`)
+* `urllib3 >= 2.8.0` (GHSA-gh4c-6fx4-qh6g: CPU loop on chunked-deflate replies)
+
+The gateway is HTTPS-only; account credentials are encrypted at rest on the
+Uniom side, and the gateway keeps request logs for at least one month for the
+dashboard and legal traceability.
+
 ## License
 
 LGPL-3 (see the `LICENSE` file). © Uniom — https://uniom.ir
