@@ -118,6 +118,13 @@ CI (`.github/workflows/ci.yml`) runs the full suite on Odoo 17/18/19 with
 boots Odoo with demo data and captures the store screenshots with
 Playwright.
 
+## Supported versions and dependencies
+
+Branches `18.0`, `19.0` and `20.0` carry the same features. The only Python
+dependency is `requests` (`>= 2.32.4`, CVE-2024-47081) plus `urllib3 >=
+2.8.0` (GHSA-gh4c-6fx4-qh6g). The gateway is HTTPS-only; credentials are
+encrypted at rest on the Uniom side and request logs are kept >= 1 month.
+
 ## License
 
 LGPL-3 (see the `LICENSE` file). © Uniom — https://uniom.ir

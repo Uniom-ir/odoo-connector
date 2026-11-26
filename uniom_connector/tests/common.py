@@ -33,6 +33,18 @@ class FakeResponse:
         self._payload = payload
         self.status_code = status_code
         self.reason = reason
+        self.headers = {}
+
+    # streaming downloads use the response as a context manager
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def iter_content(self, chunk_size=None):
+        payload = self._payload
+        yield payload if isinstance(payload, bytes) else b""
 
     def json(self):
         return self._payload
@@ -49,13 +61,17 @@ class FakeTransport:
         self.script = list(script or [FakeResponse(ok_response())])
         self.calls = []
 
-    def __call__(self, url, **kwargs):
-        self.calls.append({"url": url, **kwargs})
+    def request(self, method, url, **kwargs):
+        """Same seam as the hardened production session."""
+        self.calls.append(dict(kwargs, url=url, method=method))
         index = min(len(self.calls) - 1, len(self.script) - 1)
         item = self.script[index]
         if isinstance(item, Exception):
             raise item
         return item
+
+    def close(self):
+        return None
 
 
 def _fake_resolver(address="93.184.216.34"):
@@ -67,7 +83,12 @@ def _fake_resolver(address="93.184.216.34"):
 @contextmanager
 def patched_transport(script=None):
     transport = FakeTransport(script)
-    with patch.object(uniom_connection_module.requests, "post", transport), \
+    with patch.object(uniom_connection_module, "_session", lambda: transport), \
+            patch.object(
+                uniom_connection_module.requests,
+                "post",
+                lambda url, **kwargs: transport.request("POST", url, **kwargs),
+            ), \
             patch.object(uniom_tools_module.socket, "getaddrinfo", _fake_resolver()):
         yield transport
 

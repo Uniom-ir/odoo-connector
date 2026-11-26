@@ -1,5 +1,26 @@
 # Changelog
 
+## 19.0.2.0.4 (2026-11-26)
+
+Security, store and customer-feature round (same behaviour as 20.0.1.0.2):
+
+* Queue authorisation: approved user + content fingerprint; any change to
+  body/destination/document/attachment invalidates it and dispatch refuses.
+* Gateway-owned fields can only be changed by module actions.
+* Attachments must be bound to the message and readable by the approving user.
+* Discuss mirrors are flagged, the link is readonly+unique, plain channels are
+  never touched, forwarding is savepoint-isolated.
+* Inbound contacts and rules are company-scoped; ambiguous phones stay unlinked.
+* HTTPS-only gateway, hardened requests session (CVE-2024-47081), sanitized
+  exception chains, company-scoped bus pushes, no remote avatar URLs.
+* Rule "test" is a preview and never sends to a customer.
+* Link wizard wipes cookies/OTP/2FA/tokens on cancel; distinct OTP labels.
+* Send via Uniom: template picker, file/PDF attachments, language fallback.
+* Templates: WhatsApp-style Variables tab ({{1}} mapped to safe field paths).
+* Store: Persian description with privacy/retention section; manifest name
+  <= 25 chars, support address; docs list supported versions and CVEs.
+* Suite: 131 tests green.
+
 ## 19.0.2.0.3 (2026-11-16)
 
 Verification round, ported to the 19.0 APIs (same fixes as 18.0.2.0.3):

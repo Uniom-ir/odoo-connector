@@ -1,7 +1,7 @@
 # Part of Uniom Messaging Gateway for Odoo. See LICENSE file for full
 # copyright and licensing details.
 {
-    "name": "Uniom Messaging Gateway",
+    "name": "Messenger Gateway",
     "summary": "Send order, invoice, payment and delivery notifications to "
     "customers and channels on Bale, Rubika, Eitaa, Soroush+ and Telegram "
     "through the Uniom gateway.",
@@ -41,9 +41,10 @@ Highlights
 * Multi-company connections, user/manager groups, works out of the box
     """,
     "author": "Uniom",
+    "support": "support@uniom.ir",
     "website": "https://uniom.ir",
     "category": "Discuss",
-    "version": "19.0.2.0.3",
+    "version": "19.0.2.0.4",
     "license": "LGPL-3",
     "development_status": "Production/Stable",
     "depends": [

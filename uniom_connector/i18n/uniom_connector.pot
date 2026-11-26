@@ -1,15 +1,54 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 18.0\n"
+"Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 22:43\n"
-"PO-Revision-Date: 2026-11-15 22:43\n"
+"POT-Creation-Date: 2025-11-15 13:16+0000\n"
+"PO-Revision-Date: 2025-11-15 13:16+0000\n"
 "Last-Translator: Uniom\n"
 "Language-Team: Uniom\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#. module: uniom_connector
+#: model:ir.module.module,description:base.module_uniom_connector
+msgid ""
+"\n"
+"Uniom Messaging Gateway for Odoo\n"
+"================================\n"
+"\n"
+"Connect Odoo to the Uniom messaging gateway (https://uniom.ir) and reach\n"
+"your customers on the messengers they actually use -- Bale, Rubika, Eitaa,\n"
+"Soroush+ and Telegram -- straight from sale orders, invoices, payments,\n"
+"deliveries and product price changes. Chat with them in a built-in\n"
+"WhatsApp-style messenger: threads, unread badges, last-seen presence,\n"
+"photos and files, history backfill and live updates.\n"
+"\n"
+"Highlights\n"
+"----------\n"
+"\n"
+"* Login-style setup: Connect Uniom Account -- one API key, one click,\n"
+"  webhook or polling inbound, conversations seeded automatically\n"
+"\n"
+"* Conversations: messenger UI with unread counters, presence, media\n"
+"  bubbles, day dividers, history backfill and a composer that sends\n"
+"  text, photos and documents through Uniom\n"
+"\n"
+"* Inbound that works everywhere: webhook for public servers, getUpdates\n"
+"  polling behind NAT -- photos, files, voice, locations and polls\n"
+"  all arrive with contact matching\n"
+"\n"
+"* Event automation: quotation sent, sale confirmed, invoice posted (with\n"
+"  PDF), payment received, delivery done, product published, price change\n"
+"  with message *editing* in your channel\n"
+"\n"
+"* Ready-to-use templates in English, Persian and Arabic (RTL friendly)\n"
+"\n"
+"* Every message is queued, retried with backoff and fully logged per record\n"
+"\n"
+"* Multi-company connections, user/manager groups, works out of the box\n"
+msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
@@ -67,7 +106,7 @@ msgstr ""
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_kanban
-msgid "<i class=\"fa fa-comment-o\" role=\"img\" aria-label=\"Messages\"/>"
+msgid "<i class=\"oi\" data-icon=\"chat_bubble\" role=\"img\" aria-label=\"Messages\"/>"
 msgstr ""
 
 #. module: uniom_connector
@@ -83,6 +122,11 @@ msgid ""
 "@mychannel\n"
 "+989123456789\n"
 "-1001234567890"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.constraint,message:uniom_connector.constraint_uniom_chat_discuss_channel_uniq
+msgid "A Discuss channel can mirror only one Uniom conversation."
 msgstr ""
 
 #. module: uniom_connector
@@ -193,6 +237,16 @@ msgid "Apply on"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__approval_hash
+msgid "Approval Hash"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__approved_uid
+msgid "Approved Uid"
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_search
@@ -236,6 +290,7 @@ msgstr ""
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__attachment_ids
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__attachment_ids
 msgid "Attachments"
 msgstr ""
 
@@ -393,6 +448,11 @@ msgid "Company"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model,name:uniom_connector.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_setup_wizard_form
 msgid "Connect"
 msgstr ""
@@ -450,6 +510,12 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_search
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_search
 msgid "Connection"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "Connection: %s"
 msgstr ""
 
 #. module: uniom_connector
@@ -578,6 +644,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__create_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__create_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__create_uid
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__create_uid
 msgid "Created by"
 msgstr ""
 
@@ -591,6 +658,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__create_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__create_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__create_date
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__create_date
 msgid "Created on"
 msgstr ""
 
@@ -692,6 +760,11 @@ msgid ""
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__demo_value
+msgid "Demo Value"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__chat_id
 msgid "Destination: phone (+98912...), @channel or numeric id."
 msgstr ""
@@ -705,6 +778,11 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__discuss_channel_id
 msgid "Discuss Channel"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model,name:uniom_connector.model_discuss_channel
+msgid "Discussion Channel"
 msgstr ""
 
 #. module: uniom_connector
@@ -730,6 +808,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__display_name
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__display_name
 msgid "Display Name"
 msgstr ""
 
@@ -755,6 +834,13 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_link_wizard__step__done
 msgid "Done"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template_variable__field_path
+msgid ""
+"Dotted field path on the template's model, e.g. partner_id.name or "
+"amount_total."
 msgstr ""
 
 #. module: uniom_connector
@@ -897,6 +983,11 @@ msgid "Fallback Template"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__field_path
+msgid "Field Path"
+msgstr ""
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "File download failed (HTTP %s)."
@@ -906,6 +997,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "File is larger than the %(mb)s MB limit."
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_send_wizard__attachment_ids
+msgid ""
+"Files sent with the message (images go out as photos, other files as "
+"documents)."
 msgstr ""
 
 #. module: uniom_connector
@@ -997,6 +1095,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__id
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__id
 msgid "ID"
 msgstr ""
 
@@ -1110,6 +1209,11 @@ msgid "Is Read"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_discuss_channel__is_uniom_mirror
+msgid "Is Uniom Mirror"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__poll_allowed_updates
 msgid "JSON list of update types the polling cron subscribes to."
 msgstr ""
@@ -1119,6 +1223,11 @@ msgstr ""
 msgid ""
 "JSON list of {type, name, description} for the chosen platform, from GET "
 "/platforms — drives the radio cards."
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model,name:uniom_connector.model_account_move
+msgid "Journal Entry"
 msgstr ""
 
 #. module: uniom_connector
@@ -1211,6 +1320,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__write_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__write_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__write_uid
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__write_uid
 msgid "Last Updated by"
 msgstr ""
 
@@ -1224,6 +1334,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__write_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__write_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__write_date
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__write_date
 msgid "Last Updated on"
 msgstr ""
 
@@ -1426,6 +1537,21 @@ msgid "Manages connections, API keys, automation rules and templates."
 msgstr ""
 
 #. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid ""
+"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the\n"
+"                                same idea as the WhatsApp template Variables tab. Leave this empty\n"
+"                                to use only the standard {{ object.field }} syntax above."
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__variable_ids
+msgid ""
+"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields, like the "
+"WhatsApp template Variables tab."
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
 msgid "Mark Read"
 msgstr ""
@@ -1497,6 +1623,11 @@ msgid "Messenger"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.module.module,shortdesc:base.module_uniom_connector
+msgid "Messenger Gateway"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__link_phone
 msgid "Messenger Phone"
 msgstr ""
@@ -1524,6 +1655,11 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__messenger_username
 msgid "Messenger Username"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__link_otp
+msgid "Messenger Verification Code"
 msgstr ""
 
 #. module: uniom_connector
@@ -1633,6 +1769,11 @@ msgid "Next getUpdates offset: the first update id the gateway may return."
 msgstr ""
 
 #. module: uniom_connector
+#: model:res.groups.privilege,placeholder:uniom_connector.res_groups_privilege_uniom
+msgid "No"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_res_partner__uniom_opt_out
 #: model:ir.model.fields,field_description:uniom_connector.field_res_users__uniom_opt_out
 msgid "No Uniom Messages"
@@ -1715,6 +1856,14 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Online"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_tools.py:0
+msgid ""
+"Only HTTPS gateway URLs are accepted (credentials and message content travel"
+" in the clear over HTTP)."
 msgstr ""
 
 #. module: uniom_connector
@@ -1850,6 +1999,12 @@ msgid "Own Messages Side"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "PDF attached: %s"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__partner_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__partner_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_recipient__partner_id
@@ -1885,6 +2040,7 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
+#: model:ir.model,name:uniom_connector.model_account_payment
 msgid "Payment"
 msgstr ""
 
@@ -1933,6 +2089,21 @@ msgstr ""
 msgid ""
 "Pick a business event (order confirmed, invoice posted, price changed...), a"
 " message template and the destinations — Uniom does the rest."
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_send_wizard__template_id
+msgid "Pick a template to fill the message; you can still edit it."
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__placeholder
+msgid "Placeholder"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template_variable__placeholder
+msgid "Placeholder as written in the body, e.g. {{1}}."
 msgstr ""
 
 #. module: uniom_connector
@@ -2056,6 +2227,12 @@ msgid "Preview"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "Preview (nothing was sent)"
+msgstr ""
+
+#. module: uniom_connector
 #: model:uniom.template,name:uniom_connector.template_price_changed_ar
 msgid "Price Updated (Arabic)"
 msgstr ""
@@ -2120,6 +2297,13 @@ msgid "Quotation Sent (English)"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_connection__account_details
+msgid ""
+"Raw getMe payload; may identify the sender account, so it is limited to "
+"Uniom managers."
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__poll_dead_update
 msgid ""
 "Raw payload of the last skipped poison update (JSON), kept for support "
@@ -2151,6 +2335,12 @@ msgid "Recipients"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "Recipients: %s"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__record_name
 msgid "Record Name"
 msgstr ""
@@ -2168,6 +2358,12 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__record_res_model
 msgid "Record Res Model"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "Record: %s"
 msgstr ""
 
 #. module: uniom_connector
@@ -2265,6 +2461,12 @@ msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "Rule: %s"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "Sale Order"
 msgstr ""
@@ -2273,6 +2475,21 @@ msgstr ""
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "Sale Order Confirmed"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model,name:uniom_connector.model_sale_order
+msgid "Sales Order"
+msgstr ""
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Sample value"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template_variable__demo_value
+msgid "Sample value used in the preview when the record is empty."
 msgstr ""
 
 #. module: uniom_connector
@@ -2349,6 +2566,14 @@ msgid "Send Reply"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.module.module,summary:base.module_uniom_connector
+msgid ""
+"Send order, invoice, payment and delivery notifications to customers and "
+"channels on Bale, Rubika, Eitaa, Soroush+ and Telegram through the Uniom "
+"gateway."
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_send_wizard__attach_document
 msgid "Send the document's standard PDF report with the message."
 msgstr ""
@@ -2391,6 +2616,7 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__sequence
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__sequence
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__sequence
 msgid "Sequence"
 msgstr ""
 
@@ -2399,6 +2625,19 @@ msgstr ""
 msgid ""
 "Serialized requests.Session cookie jar (HttpOnly gateway cookies included). "
 "Transient only: never copied to a connection."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "Set a template on this rule first."
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_discuss_channel__is_uniom_mirror
+msgid ""
+"Set on channels the Uniom connector created to mirror a messenger "
+"conversation. Only these forward posts back to Uniom."
 msgstr ""
 
 #. module: uniom_connector
@@ -2567,6 +2806,8 @@ msgstr ""
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__template_id
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__template_id
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__template_id
 msgid "Template"
 msgstr ""
 
@@ -2677,14 +2918,32 @@ msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "The attachment is not bound to this message; it was not sent."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "The connection '%s' has no API key."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "The connection belongs to another company than the message."
 msgstr ""
 
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "The file could not be uploaded."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "The linked Discuss channel is not a Uniom mirror."
 msgstr ""
 
 #. module: uniom_connector
@@ -2731,8 +2990,21 @@ msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "The user who authorised this message is archived."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/wizards/uniom_link_wizard.py:0
 msgid "There is no Uniom sign-in code to resend."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid ""
+"These fields are managed by Uniom actions and cannot be edited directly: %s"
 msgstr ""
 
 #. module: uniom_connector
@@ -2759,6 +3031,14 @@ msgstr ""
 msgid ""
 "This login method opens the Uniom dashboard in a browser. Link this account "
 "at %(url)s, then connect it here with an API key."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid ""
+"This message was modified after it was authorised. Open it, review the "
+"content and send it again."
 msgstr ""
 
 #. module: uniom_connector
@@ -2867,7 +3147,9 @@ msgstr ""
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: code:addons/uniom_connector/wizards/uniom_link_wizard.py:0
 #: code:addons/uniom_connector/wizards/uniom_send_wizard.py:0
+#: model:ir.module.category,name:uniom_connector.module_category_uniom
 #: model:ir.ui.menu,name:uniom_connector.menu_uniom_root
+#: model:res.groups.privilege,name:uniom_connector.res_groups_privilege_uniom
 msgid "Uniom"
 msgstr ""
 
@@ -2943,8 +3225,6 @@ msgid "Uniom Message Template"
 msgstr ""
 
 #. module: uniom_connector
-#. odoo-python
-#: code:addons/uniom_connector/models/uniom_rule.py:0
 #: model:ir.model.fields,field_description:uniom_connector.field_res_partner__uniom_message_ids
 #: model:ir.model.fields,field_description:uniom_connector.field_res_users__uniom_message_ids
 msgid "Uniom Messages"
@@ -2978,6 +3258,16 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_uniom_send_recipient
 msgid "Uniom Send Wizard Recipient"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__uniom_otp
+msgid "Uniom Sign-In Code"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model,name:uniom_connector.model_uniom_template_variable
+msgid "Uniom Template Variable"
 msgstr ""
 
 #. module: uniom_connector
@@ -3176,6 +3466,11 @@ msgid "Uploading..."
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__allow_shared_contacts
+msgid "Use Shared Contacts"
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Use a Bot Token"
 msgstr ""
@@ -3194,6 +3489,25 @@ msgid "User"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_message__approved_uid
+msgid ""
+"User who authorised the current queued content. Cleared when the body, "
+"destination, document or attachment changes."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Variable path '%(path)s' is not a readable field of %(model)s."
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__variable_ids
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Variables"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_chat__last_seen_label
 msgid "Verbatim last-activity label from the gateway."
 msgstr ""
@@ -3201,12 +3515,6 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_link_wizard__step__otp
 msgid "Verification"
-msgstr ""
-
-#. module: uniom_connector
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__link_otp
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__uniom_otp
-msgid "Verification Code"
 msgstr ""
 
 #. module: uniom_connector
@@ -3345,6 +3653,14 @@ msgstr ""
 msgid ""
 "When an incoming message cannot be matched to an existing contact, create "
 "one automatically."
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_connection__allow_shared_contacts
+msgid ""
+"When enabled, an inbound chat may also match contacts that have no company "
+"(shared across companies). Off by default so a message never lands in "
+"another company's thread."
 msgstr ""
 
 #. module: uniom_connector
@@ -3495,6 +3811,30 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_rule.py:0
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "no"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "none"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+msgid "none available"
+msgstr ""
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "partner_id.name"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "payment_received"
 msgstr ""
 
@@ -3530,12 +3870,6 @@ msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
-#: code:addons/uniom_connector/models/uniom_rule.py:0
-msgid "rule_id"
-msgstr ""
-
-#. module: uniom_connector
-#. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "sale.order"
 msgstr ""
@@ -3559,11 +3893,8 @@ msgid "unknown error"
 msgstr ""
 
 #. module: uniom_connector
-#: model:uniom.connection,name:uniom_connector.demo_connection_bale
-msgid "Bale — Sales Notifications (Demo)"
-msgstr ""
-
-#. module: uniom_connector
-#: model:uniom.connection,name:uniom_connector.demo_connection_rubika
-msgid "Rubika — Shop Channel (Demo)"
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_rule.py:0
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "yes"
 msgstr ""
