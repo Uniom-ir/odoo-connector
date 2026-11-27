@@ -1,7 +1,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0\n"
+"Project-Id-Version: Odoo Server 18.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-11-15 13:16+0000\n"
 "PO-Revision-Date: 2025-11-15 13:16+0000\n"
@@ -350,6 +350,11 @@ msgid "Bale"
 msgstr "بله"
 
 #. module: uniom_connector
+#: model:uniom.connection,name:uniom_connector.demo_connection_bale
+msgid "Bale — Sales Notifications (Demo)"
+msgstr "بله — إشعارات المبيعات (تجريبي)"
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__base_url
 msgid ""
 "Base URL of the Uniom Bot API. Use https://api.uniom.ir (Iran) or "
@@ -464,7 +469,7 @@ msgstr "الشركة"
 #. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_res_config_settings
 msgid "Config Settings"
-msgstr ""
+msgstr "إعدادات التكوين"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_setup_wizard_form
@@ -565,6 +570,12 @@ msgid "Contact: %(name)s %(phone)s"
 msgstr "جهة الاتصال: %(name)s %(phone)s"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Conversation marked as unread"
+msgstr "تم وضع علامة غير مقروء على المحادثة"
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__chat_session_id
 msgid "Conversation this message belongs to (kept for history)."
 msgstr "المحادثة التي تنتمي إليها هذه الرسالة (للأرشيف)."
@@ -584,6 +595,18 @@ msgstr "المحادثات"
 #: code:addons/uniom_connector/wizards/uniom_setup_wizard.py:0
 msgid "Conversations could not be synchronized yet: %s"
 msgstr "تعذّرت مزامنة المحادثات بعد: %s"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copied to the clipboard"
+msgstr "تم النسخ إلى الحافظة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copy text"
+msgstr "نسخ النص"
 
 #. module: uniom_connector
 #. odoo-python
@@ -810,7 +833,7 @@ msgstr "قناة النقاش"
 #. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_discuss_channel
 msgid "Discussion Channel"
-msgstr ""
+msgstr "قناة النقاش"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__display_label
@@ -1047,6 +1070,18 @@ msgid ""
 msgstr ""
 "معرف أول تحديث فشلت معالجته؛ تُحفظ الإزاحة هنا لإعادة المحاولة حتى ينجح أو "
 "يتجاوز الحد."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Forward"
+msgstr "إعادة توجيه"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Forward to"
+msgstr "إعادة توجيه إلى"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
@@ -1585,13 +1620,13 @@ msgstr "إدارة الاتصالات ومفاتيح API وقواعد الأتم
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid ""
-"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the\n"
-"                                same idea as the WhatsApp template Variables tab. Leave this empty\n"
-"                                to use only the standard {{ object.field }} syntax above."
+"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the same "
+"idea as the WhatsApp template Variables tab. Leave this empty to use only "
+"the standard {{ object.field }} syntax above."
 msgstr ""
-"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the\n"
-"                                same idea as the WhatsApp template المتغيرات tab. Leave this فارغ\n"
-"                                to use only the standard {{ object.field }} syntax above."
+"اربط العناصر النائبة المرقمة ({{1}}، {{2}}، ...) بحقول النموذج — كفكرة تبويب"
+" «المتغيرات» في قالب واتساب. اتركه فارغاً لاستخدام صيغة {{ object.field }} "
+"القياسية فقط."
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_template__variable_ids
@@ -1606,6 +1641,12 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
 msgid "Mark Read"
 msgstr "تعليم كمقروء"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Mark as unread"
+msgstr "وضع علامة كغير مقروء"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
@@ -1633,6 +1674,18 @@ msgstr "عدد الرسائل"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__message_kind
 msgid "Message Kind"
 msgstr "نوع الرسالة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Message actions"
+msgstr "إجراءات الرسالة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Message forwarded"
+msgstr "أُعيد توجيه الرسالة"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__uniom_message_id
@@ -1941,12 +1994,6 @@ msgstr "يُسمح فقط بعناوين http:// و https://؛ تم استلام
 #. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
-msgid "Only outgoing messages can be deleted."
-msgstr "يمكن حذف الرسائل الصادرة فقط."
-
-#. module: uniom_connector
-#. odoo-python
-#: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "Only outgoing text messages can be edited."
 msgstr "يمكن تعديل الرسائل النصية الصادرة فقط."
 
@@ -2177,6 +2224,12 @@ msgstr ""
 #: model:ir.model.fields,help:uniom_connector.field_uniom_send_wizard__template_id
 msgid "Pick a template to fill the message; you can still edit it."
 msgstr "اختر قالباً لملء الرسالة؛ ويمكنك تعديلها بعد ذلك."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "Pick at least one conversation."
+msgstr "اختر محادثة واحدة على الأقل."
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__placeholder
@@ -2478,6 +2531,12 @@ msgid "Remove Webhook"
 msgstr "إزالة Webhook"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Remove this message from the conversation?"
+msgstr "إزالة هذه الرسالة من المحادثة؟"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__render_model
 msgid "Rendering Model"
 msgstr "نموذج العرض"
@@ -2543,6 +2602,11 @@ msgstr ""
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_setup_wizard__platform__rubika
 msgid "Rubika"
 msgstr "روبيكا"
+
+#. module: uniom_connector
+#: model:uniom.connection,name:uniom_connector.demo_connection_rubika
+msgid "Rubika — Shop Channel (Demo)"
+msgstr "روبيكا — قناة المتجر (تجريبي)"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__rule_id
@@ -3115,6 +3179,12 @@ msgstr "لا يوجد رمز دخول Uniom لإعادة إرساله."
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "There is no incoming message to mark unread."
+msgstr "لا توجد رسالة واردة لوضع علامة غير مقروء."
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid ""
 "These fields are managed by Uniom actions and cannot be edited directly: %s"
@@ -3147,6 +3217,18 @@ msgid ""
 msgstr ""
 "طريقة الدخول هذه تفتح لوحة Uniom في المتصفح. اربط هذا الحساب في %(url)s، ثم "
 "صِله هنا بمفتاح API."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "This message was deleted"
+msgstr "تم حذف هذه الرسالة"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "This message was deleted."
+msgstr "تم حذف هذه الرسالة."
 
 #. module: uniom_connector
 #. odoo-python

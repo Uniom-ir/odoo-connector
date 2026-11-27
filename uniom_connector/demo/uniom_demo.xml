@@ -11,6 +11,7 @@
         <field name="base_url">https://api.uniom.ir</field>
         <field name="api_key">uniom_000000000000000000000000000000000000000000000000</field>
         <field name="account_display">Uniom Demo Account (+98 912 000 0000)</field>
+        <field name="platform">bale</field>
     </record>
 
     <record id="demo_connection_rubika" model="uniom.connection">
@@ -18,6 +19,7 @@
         <field name="base_url">https://api.uniomi.ir</field>
         <field name="api_key">uniom_111111111111111111111111111111111111111111111111</field>
         <field name="account_display">Rubika Demo Account</field>
+        <field name="platform">rubika</field>
     </record>
 
     <record id="demo_partner_customer" model="res.partner">

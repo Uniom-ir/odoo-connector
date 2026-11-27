@@ -1,5 +1,19 @@
 # Changelog
 
+## 19.0.2.1.0 (2026-11-27)
+
+Telegram-style message actions and UX polish (same behaviour as 20.0.1.1.0):
+
+* Context menu on every bubble: copy, forward, edit, mark unread and delete;
+  incoming rows are hidden locally, outgoing ones are recalled.
+* Forward picker clones body/attachment through the queued pipeline.
+* "Mark as unread" flags the newest incoming row and survives bus/poll
+  refreshes until the conversation is reopened.
+* Dashboard direction follows the user language; narrow screens show one
+  pane with a back button; unread badge moved to the Telegram position.
+* SCSS compilation fixed (undefined variables, `min(px, vw)`); video bubbles
+  seek to the first frame instead of showing a black poster.
+
 ## 19.0.2.0.4 (2026-11-26)
 
 Security, store and customer-feature round (same behaviour as 20.0.1.0.2):

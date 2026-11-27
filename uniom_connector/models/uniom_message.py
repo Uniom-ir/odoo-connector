@@ -704,12 +704,49 @@ class UniomMessage(models.Model):
         return self.read(["state", "body", "edit_count"])[0]
 
     def action_delete_message(self):
-        """Delete one message from the messenger (client RPC)."""
+        """Delete one message (client RPC).
+
+        Outgoing messages are removed on the messenger side; incoming ones
+        cannot be recalled from the gateway, so they are hidden locally.
+        """
         self.ensure_one()
-        if self.direction != "out":
-            raise UserError(_("Only outgoing messages can be deleted."))
-        self.action_delete_from_messenger()
+        if self.direction == "out":
+            self.action_delete_from_messenger()
+            return True
+        self._backend_write(
+            {
+                "deleted_on_messenger": True,
+                "body": "",
+                "attachment_id": False,
+                "message_kind": "text",
+            }
+        )
         return True
+
+    def action_forward(self, chat_ids):
+        """Copy this message into one or more conversations (client RPC)."""
+        self.ensure_one()
+        if self.deleted_on_messenger:
+            raise UserError(_("This message was deleted."))
+        targets = self.env["uniom.chat"].browse(chat_ids).exists()
+        if not targets:
+            raise UserError(_("Pick at least one conversation."))
+        created = self.env["uniom.message"]
+        for chat in targets:
+            if not chat.connection_id or not chat.chat_id:
+                continue
+            message = chat._queue_outbound(
+                self.body or "", attachment=self.attachment_id or None
+            )
+            if self.attachment_id and self.message_kind in (
+                "video",
+                "audio",
+                "voice",
+                "sticker",
+            ):
+                message._backend_write({"message_kind": self.message_kind})
+            created |= message
+        return {"forwarded": len(created), "chat_ids": targets.ids}
 
     # ------------------------------------------------------------------
     # Queue cron
