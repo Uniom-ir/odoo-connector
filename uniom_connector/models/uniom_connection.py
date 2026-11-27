@@ -68,6 +68,29 @@ def _phone_candidates(chat_id):
     return candidates
 
 
+_HTTP_SESSION = None
+
+
+def _session():
+    """One hardened requests session for every gateway call.
+
+    ``trust_env = False`` keeps ``.netrc``/proxy environment credentials out
+    of requests (CVE-2024-47081) and makes egress predictable.
+    """
+    global _HTTP_SESSION
+    if _HTTP_SESSION is None:
+        _HTTP_SESSION = requests.Session()
+        _HTTP_SESSION.trust_env = False
+    return _HTTP_SESSION
+
+
+def _request(method, url, **kwargs):
+    """All outbound HTTP goes through the hardened session."""
+    kwargs.setdefault("timeout", REQUEST_TIMEOUT)
+    kwargs.setdefault("allow_redirects", False)
+    return _session().request(method, url, **kwargs)
+
+
 def _datetime_from_timestamp(value):
     """Unix seconds (as sent by the Bot API) -> naive UTC datetime."""
     try:
@@ -135,7 +158,13 @@ class UniomConnection(models.Model):
         copy=False,
         help="Account identity reported by the gateway (getMe).",
     )
-    account_details = fields.Text(readonly=True, copy=False)
+    account_details = fields.Text(
+        readonly=True,
+        copy=False,
+        groups="uniom_connector.group_uniom_manager",
+        help="Raw getMe payload; may identify the sender account, so it "
+        "is limited to Uniom managers.",
+    )
     credential_id = fields.Integer(
         readonly=True,
         copy=False,
@@ -161,6 +190,12 @@ class UniomConnection(models.Model):
     )
     webhook_url = fields.Char(readonly=True, copy=False)
     webhook_registered = fields.Boolean(readonly=True, copy=False, default=False)
+    allow_shared_contacts = fields.Boolean(
+        string="Use Shared Contacts",
+        help="When enabled, an inbound chat may also match contacts that have "
+        "no company (shared across companies). Off by default so a message "
+        "never lands in another company's thread.",
+    )
     inbound_create_partner = fields.Boolean(
         string="Create Contacts from Inbound Messages",
         default=True,
@@ -295,14 +330,16 @@ class UniomConnection(models.Model):
         except ValidationError as error:
             # the validator echoes the URL, which embeds the API key —
             # redact before it reaches toasts/logs visible to non-managers
-            raise ValidationError(self._safe_error(error)) from error
+            raise ValidationError(self._safe_error(error)) from None
         try:
             if files:
-                response = requests.post(
+                response = _request(
+                    "POST",
                     url, data=payload or {}, files=files, timeout=REQUEST_TIMEOUT, allow_redirects=False
                 )
             else:
-                response = requests.post(
+                response = _request(
+                    "POST",
                     url, json=payload or {}, timeout=REQUEST_TIMEOUT, allow_redirects=False
                 )
         except requests.RequestException as error:
@@ -411,7 +448,7 @@ class UniomConnection(models.Model):
             headers["X-CSRF-Token"] = csrf_token
         if extra_headers:
             headers.update(extra_headers)
-        session = session or requests.Session()
+        session = session or _session()
         try:
             if method in ("GET", "HEAD"):
                 response = session.request(
@@ -693,25 +730,49 @@ class UniomConnection(models.Model):
                 chat.write(values)
             return chat
 
+    def _partner_company_domain(self):
+        """Contacts an inbound chat may legitimately map to.
+
+        Shared contacts (company_id = False) are opt-in per connection: by
+        default a chat only ever matches the connection's own company, so an
+        inbound message cannot post into another company's chatter.
+        """
+        self.ensure_one()
+        if self.company_id and not self.allow_shared_contacts:
+            return [("company_id", "=", self.company_id.id)]
+        if self.company_id:
+            return ["|", ("company_id", "=", self.company_id.id), ("company_id", "=", False)]
+        return []
+
+    def _scoped_partner(self, domain):
+        """At most one match in this connection's company, else none.
+
+        An ambiguous match (two contacts sharing a phone) is deliberately
+        left unlinked for operator review instead of guessing.
+        """
+        self.ensure_one()
+        rows = self.env["res.partner"].search(
+            self._partner_company_domain() + list(domain), limit=2
+        )
+        return rows if len(rows) == 1 else self.env["res.partner"]
+
     def _match_partner_for_dialog(self, chat_id, username):
         """Match an existing contact for a dialog row. Read-only: dialogs
         carry display names, not verified phones, so this never creates."""
         partner = self.env["res.partner"]
         if chat_id:
-            explicit = partner.search([("uniom_chat_id", "=", chat_id)], limit=1)
+            explicit = self._scoped_partner([("uniom_chat_id", "=", chat_id)])
             if explicit:
                 return explicit
             if chat_id.startswith("+"):
-                spellings = _phone_candidates(chat_id)
-                phone_like = partner.search(
-                    ["|", ("mobile", "in", spellings), ("phone", "in", spellings)],
-                    limit=1,
+                phone_like = self._scoped_partner(
+                    [("phone", "in", _phone_candidates(chat_id))]
                 )
                 if phone_like:
                     return phone_like
         if username:
             handle = "@" + str(username).lstrip("@")
-            named = partner.search([("uniom_chat_id", "=", handle)], limit=1)
+            named = self._scoped_partner([("uniom_chat_id", "=", handle)])
             if named:
                 return named
         return partner
@@ -1086,11 +1147,9 @@ class UniomConnection(models.Model):
         try:
             validate_public_http_url(url)
         except ValidationError as error:
-            raise ValidationError(self._safe_error(error)) from error
+            raise ValidationError(self._safe_error(error)) from None
         try:
-            response = requests.get(
-                url, stream=True, timeout=REQUEST_TIMEOUT, allow_redirects=False
-            )
+            response = _request("GET", url, stream=True)
         except requests.RequestException as error:
             raise UniomAPIError(
                 _("Network error while downloading a file: %s", self._safe_error(error)),
@@ -1132,11 +1191,9 @@ class UniomConnection(models.Model):
         try:
             validate_public_http_url(url)
         except ValidationError as error:
-            raise ValidationError(self._safe_error(error)) from error
+            raise ValidationError(self._safe_error(error)) from None
         try:
-            response = requests.get(
-                url, stream=True, timeout=REQUEST_TIMEOUT, allow_redirects=False
-            )
+            response = _request("GET", url, stream=True)
         except requests.RequestException as error:
             raise UniomAPIError(
                 _("Network error while downloading a file: %s", self._safe_error(error)),
@@ -1408,14 +1465,12 @@ class UniomConnection(models.Model):
     def _find_partner_for_chat(self, chat_id, sender, chat):
         partner = self.env["res.partner"]
         if chat_id:
-            explicit = partner.search([("uniom_chat_id", "=", chat_id)], limit=1)
+            explicit = self._scoped_partner([("uniom_chat_id", "=", chat_id)])
             if explicit:
                 return explicit
             if chat_id.startswith("+"):
-                spellings = _phone_candidates(chat_id)
-                phone_like = partner.search(
-                    ["|", ("mobile", "in", spellings), ("phone", "in", spellings)],
-                    limit=1,
+                phone_like = self._scoped_partner(
+                    [("phone", "in", _phone_candidates(chat_id))]
                 )
                 if phone_like:
                     return phone_like
@@ -1427,8 +1482,10 @@ class UniomConnection(models.Model):
             if part
         ) or sender.get("username") or chat.get("title") or _("Uniom contact %s", chat_id)
         values = {"name": name}
+        if self.company_id:
+            values["company_id"] = self.company_id.id
         if chat_id and chat_id.startswith("+"):
-            values["mobile"] = chat_id
+            values["phone"] = chat_id
         else:
             values["uniom_chat_id"] = chat_id
         return partner.create(values)

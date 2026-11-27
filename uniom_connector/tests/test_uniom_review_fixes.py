@@ -12,6 +12,7 @@ from odoo.addons.uniom_connector.models.uniom_connection import UniomConnection
 
 from .common import (
     BASE_URL,
+    FakeTransport,
     FAKE_KEY,
     FakeResponse,
     error_response,
@@ -246,10 +247,17 @@ class TestReviewFixes(UniomTestCase):
             FakeResponse(ok_response({"file_path": "p/x.jpg"})),
         ]
         get_calls = []
+        real_request = uniom_connection_module._request
+        photo_script = FakeTransport(script)
+
+        def fake_get(method, url, **kwargs):
+            if method.upper() == "GET":
+                get_calls.append((method, url))
+                return FakeGetResponse(b"IMG")
+            return photo_script.request(method, url, **kwargs)
+
         with patched_transport(script), patch.object(
-            uniom_connection_module.requests,
-            "get",
-            lambda *a, **k: get_calls.append(a) or FakeGetResponse(b"IMG"),
+            uniom_connection_module, "_request", fake_get
         ):
             chat.action_sync_presence()
             self.assertTrue(chat.messenger_photo)

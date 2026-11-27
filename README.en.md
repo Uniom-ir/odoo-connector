@@ -1,4 +1,4 @@
-# Uniom Messaging Gateway for Odoo
+# Connect your messengers with Uniom
 
 **[فارسی](README.md) | English**
 
@@ -66,7 +66,7 @@ numbers are canonicalized automatically (`09123456789` ←
 
 | Area | What you get |
 | --- | --- |
-| Conversations | WhatsApp-style two-pane messenger: unread badges, last-seen status, per-messenger icons (Bale/Rubika/Eitaa/Soroush+/Telegram), media bubbles (photo/video/file/voice/location/poll), day dividers, history loading, optimistic sends with retry/cancel, live bus updates with polling fallback, own-bubble side configurable in Settings |
+| Conversations | WhatsApp-style two-pane messenger: unread badges, last-seen status, per-messenger icons (Bale/Rubika/Eitaa/Soroush+/Telegram), media bubbles (photo/video/file/voice/location/poll), day dividers, history loading, optimistic sends with retry/cancel, **per-message menu (copy, forward, edit, mark unread, delete)**, live bus updates with polling fallback, own-bubble side configurable in Settings |
 | Setup | **Link Messenger Account** wizard — Uniom phone+code sign-in then messenger phone+code/two-step/bot-token linking (the panel flow, inside Odoo); or **Connect Uniom Account** by pasting an API key. Both: messenger + inbound mode (webhook/polling), gateway-verified account, conversations seeded from getDialogs |
 | Events | Quotation sent · sale confirmed · invoice posted (with PDF attached) · payment received · delivery done · product published · **product price change (edits the earlier channel post)** |
 | Recipients | Customer mobile / explicit chat id, per-contact opt-out, plus manual destinations (`@channel`, mobiles, numeric ids) |

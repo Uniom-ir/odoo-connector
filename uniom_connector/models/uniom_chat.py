@@ -4,13 +4,13 @@
 incoming and outgoing message into a messenger-like thread with a quick
 reply box — the WhatsApp-connector style UI, on top of the same queue."""
 
+import base64
 import logging
 
 from psycopg2 import IntegrityError
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
-from odoo.osv import expression
 
 from .uniom_connection import _datetime_from_timestamp, _parse_iso_datetime
 from .uniom_tools import canonicalize_chat_id
@@ -22,12 +22,32 @@ class UniomChat(models.Model):
     _name = "uniom.chat"
     _description = "Uniom Conversation"
     _order = "last_message_date desc nulls last, id desc"
+    @api.model
+    def _search_display_name(self, operator, value):
+        # the JSON-RPC dashboard searches display_name server-side: the
+        # logical name is composed of three columns, so mirror that order
+        domains = [
+            [("partner_id.name", operator, value)],
+            [("messenger_title", operator, value)],
+            [("chat_id", operator, value)],
+        ]
+        negative = operator in ("!=", "not =", "not in", "not like", "not ilike")
+        glue = "&" if negative else "|"
+        domain = domains[0]
+        for item in domains[1:]:
+            domain = [glue] + domain + item
+        return domain
     _sql_constraints = [
+        (
+            "discuss_channel_uniq",
+            "unique(discuss_channel_id)",
+            "A Discuss channel can mirror only one Uniom conversation.",
+        ),
         (
             "connection_chat_uniq",
             "unique(connection_id, chat_id)",
             "One conversation per connection and chat id.",
-        )
+        ),
     ]
 
     connection_id = fields.Many2one(
@@ -88,6 +108,8 @@ class UniomChat(models.Model):
         string="Discuss Channel",
         ondelete="set null",
         copy=False,
+        readonly=True,
+        groups="base.group_system",
         help="Native Discuss thread mirroring this conversation: inbound "
         "messages are posted here so they appear under Discuss.",
     )
@@ -105,26 +127,18 @@ class UniomChat(models.Model):
         for chat in self:
             chat.display_name = chat.partner_id.name or chat.messenger_title or chat.chat_id
 
-    @api.model
-    def _search_display_name(self, operator, value):
-        # the JSON-RPC dashboard searches display_name server-side: the
-        # logical name is composed of three columns, so mirror that order
-        domains = [
-            [("partner_id.name", operator, value)],
-            [("messenger_title", operator, value)],
-            [("chat_id", operator, value)],
-        ]
-        if operator in expression.NEGATIVE_TERM_OPERATORS:
-            return expression.AND(domains)
-        return expression.OR(domains)
+    # searching display_name uses the inherited _search_display_name, which
+    # ORs the fields below for positive operators and ANDs them for negative
+    # ones (see _rec_names_search on the class).
 
     @api.depends("messenger_photo", "messenger_photo_url", "partner_id", "partner_id.image_1920")
     def _compute_avatar_url(self):
         for chat in self:
             if chat.messenger_photo:
                 chat.avatar_url = "/web/image/uniom.chat/%s/messenger_photo" % chat.id
-            elif chat.messenger_photo_url:
-                chat.avatar_url = chat.messenger_photo_url
+            # a remote URL is deliberately NOT used: loading it in the
+            # browser would tell an external host who reads which thread
+            # (IP/timing leak). Cached photos and the contact image only.
             elif chat.partner_id and chat.partner_id.image_1920:
                 chat.avatar_url = "/web/image/res.partner/%s/image_128" % chat.partner_id.id
             else:
@@ -255,8 +269,8 @@ class UniomChat(models.Model):
     def get_outgoing_side(self):
         """Dashboard bubble side for the current user's conversations.
 
-        ``ir.config_parameter.get_param`` needs settings rights, which
-        Uniom users don't have — so the dashboard calls this instead.
+        ``ir.config_parameter`` reads need settings rights, which Uniom
+        users don't have — so the dashboard calls this instead.
         Returns "left" or "right" (default "right").
         """
         side = (
@@ -379,6 +393,12 @@ class UniomChat(models.Model):
         self.ensure_one()
         channel = self.discuss_channel_id.exists()
         if channel:
+            if not channel.is_uniom_mirror:
+                # a pre-existing/foreign channel must never be hijacked into
+                # forwarding an operator-visible thread to a messenger
+                raise UserError(
+                    _("The linked Discuss channel is not a Uniom mirror.")
+                )
             self._sync_discuss_channel(channel)
             return channel
         # has_group (not a groups_id domain): resolves implied groups and
@@ -399,6 +419,7 @@ class UniomChat(models.Model):
                 "channel_type": "group",
                 "image_128": self._discuss_channel_avatar(),
                 "channel_member_ids": [(0, 0, {"partner_id": p.id}) for p in members],
+                "is_uniom_mirror": True,
                 "description": "%s chat %s — replies here are sent via %s"
                 % (
                     self._platform_label(),
@@ -451,7 +472,6 @@ class UniomChat(models.Model):
         if not filename:
             return False
         try:
-            import base64
             import os
 
             path = os.path.join(
@@ -487,6 +507,40 @@ class UniomChat(models.Model):
                 values["image_128"] = avatar
         if values:
             channel.write(values)
+        self._reconcile_discuss_members(channel)
+        return True
+
+    def _expected_discuss_members(self):
+        """Partner ids allowed to read this mirror right now."""
+        self.ensure_one()
+        users = self.env["res.users"].search([("active", "=", True)]).filtered(
+            lambda u: u.has_group("uniom_connector.group_uniom_user")
+        )
+        if self.company_id:
+            users = users.filtered(
+                lambda u: not u.company_ids or self.company_id in u.company_ids
+            )
+        members = users.mapped("partner_id")
+        if self.partner_id:
+            members |= self.partner_id
+        return members
+
+    def _reconcile_discuss_members(self, channel):
+        """Mirror membership follows group/company changes both ways.
+
+        Losing the Uniom group (or company access) must also revoke read
+        access to the mirrored thread, not just stop new posts from
+        reaching the messenger.
+        """
+        self.ensure_one()
+        expected = self._expected_discuss_members()
+        current = channel.channel_member_ids.mapped("partner_id")
+        stale = current - expected
+        missing = expected - current
+        commands = [(3, partner.id) for partner in stale]
+        commands += [(0, 0, {"partner_id": partner.id}) for partner in missing]
+        if commands:
+            channel.write({"channel_member_ids": commands})
         return True
 
     def _mirror_to_discuss(self, message):
@@ -550,6 +604,22 @@ class UniomChat(models.Model):
                 exc_info=True,
             )
             return False
+        return True
+
+    def action_mark_unread(self):
+        """Flag the conversation unread again (client RPC).
+
+        ``unread_count`` is computed from incoming messages, so the badge
+        only comes back when the newest incoming row is marked unread.
+        """
+        self.ensure_one()
+        latest = self.message_ids.filtered(
+            lambda message: message.direction == "in"
+            and not message.deleted_on_messenger
+        ).sorted("date_sent", reverse=True)[:1]
+        if not latest:
+            raise UserError(_("There is no incoming message to mark unread."))
+        latest.write({"is_read": False})
         return True
 
     def action_mark_read(self):
@@ -626,8 +696,6 @@ class UniomChat(models.Model):
             _logger.info("Uniom: photo download failed for chat %s", self.id, exc_info=True)
             return True
         if content:
-            import base64
-
             self.write(
                 {
                     "messenger_photo": base64.b64encode(content),

@@ -962,6 +962,55 @@ T = {
     "Views Count": ("تعداد بازدید", "عدد المشاهدات"),
     "Webhook registration failed (%s); polling could not be started either (%s).": ("ثبت وب‌هوک ناموفق بود (%s)؛ نظرسنجی دوره‌ای هم شروع نشد (%s).", "فشل تسجيل webhook (%s)؛ وتعذّر بدء الاستطلاع أيضاً (%s)."),
     "Write the edited text first.": ("اول متن ویرایش‌شده را بنویسید.", "اكتب النص المعدّل أولاً."),
+    # --- security round (2026-11-26) ---
+    "Map numbered placeholders ({{1}}, {{2}}, ...) to model fields, like the WhatsApp template Variables tab.": ("جای‌نگه‌دارهای شماره‌دار ({{1}}، {{2}}، ...) را به فیلدهای مدل نگاشت کنید، مثل تب «متغیرها» در قالب واتساپ.", "اربط العناصر النائبة المرقمة ({{1}}، {{2}}، ...) بحقول النموذج، مثل تبويب «المتغيرات» في قالب واتساب."),
+    "Message id assigned by the messenger, needed to edit later. Stored as text: gateway ids exceed the 32-bit integer range.": ("شناسه پیام تخصیص‌یافته توسط پیام‌رسان، لازم برای ویرایش بعدی. به‌صورت متن ذخیره می‌شود: شناسه‌های دروازه از بازه عدد صحیح ۳۲ بیتی بیشترند.", "معرف الرسالة المخصص من المراسلة، لازم للتعديل لاحقاً. يُخزن كنص: معرفات البوابة تتجاوز نطاق العدد الصحيح 32 بت."),
+    "Messenger destination for this contact: phone (+989123456789), @username or numeric chat id. Leave empty to use the phone number.": ("مقصد پیام‌رسان این مخاطب: تلفن (+989123456789)، @نام‌کاربری یا شناسه عددی چت. خالی بگذارید تا از شماره تلفن استفاده شود.", "وجهة المراسلة لجهة الاتصال: الهاتف (+989123456789) أو @اسم_المستخدم أو معرف المحادثة الرقمي. اتركه فارغاً لاستخدام رقم الهاتف."),
+    "Optional translation language (ISO code) to select when sending out an email. If not set, the main partner's language will be used. This should usually be a placeholder expression that provides the appropriate language, e.g. {{ object.partner_id.lang }}.": ("زبان ترجمه اختیاری (کد ISO) هنگام ارسال ایمیل. اگر تنظیم نشود از زبان مخاطب اصلی استفاده می‌شود. معمولاً باید یک عبارت جای‌نگه‌دار باشد، مثلاً {{ object.partner_id.lang }}.", "لغة الترجمة الاختيارية (رمز ISO) عند إرسال بريد. إذا لم تُضبط تُستخدم لغة جهة الاتصال الرئيسية. وعادةً تكون تعبيراً نائباً مثل {{ object.partner_id.lang }}."),
+    "Send order, invoice, payment and delivery notifications to customers and channels on Bale, Rubika, Eitaa, Soroush+ and Telegram through the Uniom gateway.": ("ارسال اطلاع‌رسانی سفارش، فاکتور، پرداخت و تحویل به مشتریان و کانال‌ها در بله، روبیکا، ایتا، سروش‌پلاس و تلگرام از طریق دروازهٔ یونیوم.", "إرسال إشعارات الطلب والفاتورة والدفع والتسليم إلى العملاء والقنوات في بله وروبيكا وإيتا وسروش‌پلاس وتلغرام عبر بوابة Uniom."),
+    "Messenger Gateway": ("دروازه پیام‌رسان", "بوابة المراسلة"),
+    "A Discuss channel can mirror only one Uniom conversation.": ("هر کانال Discuss فقط می‌تواند آینهٔ یک گفت‌وگوی یونیوم باشد.", "يمكن لقناة Discuss أن تعكس محادثة Uniom واحدة فقط."),
+    "Approval Hash": ("اثر انگشت تأیید", "بصمة الموافقة"),
+    "Approved Uid": ("تأییدکننده", "المستخدم الموافق"),
+    "Connection: %s": ("اتصال: %s", "الاتصال: %s"),
+    "Demo Value": ("مقدار نمونه", "قيمة تجريبية"),
+    "Dotted field path on the template's model, e.g. partner_id.name or amount_total.": ("مسیر فیلد با نقطه روی مدل قالب، مثلاً partner_id.name یا amount_total.", "مسار الحقل المنقّط على نموذج القالب، مثل partner_id.name أو amount_total."),
+    "Field Path": ("مسیر فیلد", "مسار الحقل"),
+    "Files sent with the message (images go out as photos, other files as documents).": ("فایل‌هایی که با پیام فرستاده می‌شوند (تصویرها به‌صورت عکس و بقیه به‌صورت سند).", "الملفات المرسلة مع الرسالة (الصور كصور، والبقية كمستندات)."),
+    "Is Uniom Mirror": ("آینهٔ یونیوم", "آينة Uniom"),
+    "Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the same idea as the WhatsApp template Variables tab. Leave this empty to use only the standard {{ object.field }} syntax above.": ("جای‌نگه‌دارهای شماره‌دار ({{1}}، {{2}}، ...) را به فیلدهای مدل نگاشت کنید — همان ایدهٔ تب «متغیرها» در قالب واتساپ. اگر خالی بماند فقط از نحو استاندارد {{ object.field }} بالا استفاده می‌شود.", "اربط العناصر النائبة المرقمة ({{1}}، {{2}}، ...) بحقول النموذج — كفكرة تبويب «المتغيرات» في قالب واتساب. اتركه فارغاً لاستخدام صيغة {{ object.field }} القياسية فقط."),
+    "Messenger Verification Code": ("کد تأیید پیام‌رسان", "رمز تحقق المراسلة"),
+    "No": ("خیر", "لا"),
+    "Only HTTPS gateway URLs are accepted (credentials and message content travel in the clear over HTTP).": ("فقط نشانی‌های HTTPS برای دروازه پذیرفته می‌شود (روی HTTP اعتبارنامه و متن پیام آشکارا منتقل می‌شود).", "تُقبل عناوين HTTPS فقط للبوابة (عبر HTTP تنتقل بيانات الاعتماد ونص الرسالة مكشوفة)."),
+    "PDF attached: %s": ("پیوست PDF: %s", "مرفق PDF: %s"),
+    "Pick a template to fill the message; you can still edit it.": ("یک قالب انتخاب کنید تا پیام پر شود؛ بعد هم می‌توانید ویرایشش کنید.", "اختر قالباً لملء الرسالة؛ ويمكنك تعديلها بعد ذلك."),
+    "Placeholder": ("جای‌نگه‌دار", "العنصر النائب"),
+    "Placeholder as written in the body, e.g. {{1}}.": ("جای‌نگه‌دار همان‌گونه که در متن نوشته شده، مثلاً {{1}}.", "العنصر النائب كما كُتب في النص، مثل {{1}}."),
+    "Preview (nothing was sent)": ("پیش‌نمایش (چیزی ارسال نشد)", "معاينة (لم يُرسل شيء)"),
+    "Raw getMe payload; may identify the sender account, so it is limited to Uniom managers.": ("پاسخ خام getMe؛ ممکن است حساب فرستنده را افشا کند، بنابراین فقط برای مدیران یونیوم نمایش داده می‌شود.", "حمولة getMe الخام؛ قد تكشف حساب المرسل، لذا تقتصر على مديري Uniom."),
+    "Recipients: %s": ("گیرندگان: %s", "المستلمون: %s"),
+    "Record: %s": ("رکورد: %s", "السجل: %s"),
+    "Rule: %s": ("قانون: %s", "القاعدة: %s"),
+    "Sample value used in the preview when the record is empty.": ("مقدار نمونه‌ای که در پیش‌نمایش وقتی رکورد خالی است استفاده می‌شود.", "قيمة تجريبية تُستخدم في المعاينة عندما يكون السجل فارغاً."),
+    "Set a template on this rule first.": ("اول یک قالب برای این قانون انتخاب کنید.", "اختر قالباً لهذه القاعدة أولاً."),
+    "Set on channels the Uniom connector created to mirror a messenger conversation. Only these forward posts back to Uniom.": ("روی کانال‌هایی تنظیم می‌شود که ماژول یونیوم برای آینه‌کردن گفت‌وگو ساخته است. فقط این‌ها پیام‌ها را به یونیوم برمی‌گردانند.", "يُضبط على القنوات التي أنشأها موصل Uniom لعكس محادثة المراسلة. هذه فقط تعيد إرسال المنشورات إلى Uniom."),
+    "The attachment is not bound to this message; it was not sent.": ("پیوست به این پیام متصل نیست؛ ارسال نشد.", "المرفق غير مرتبط بهذه الرسالة؛ لم يُرسل."),
+    "The connection belongs to another company than the message.": ("اتصال به شرکت دیگری غیر از شرکت پیام تعلق دارد.", "الاتصال يخص شركة أخرى غير شركة الرسالة."),
+    "The linked Discuss channel is not a Uniom mirror.": ("کانال Discuss متصل‌شده آینهٔ یونیوم نیست.", "قناة Discuss المرتبطة ليست آينة Uniom."),
+    "The user who authorised this message is archived.": ("کاربری که این پیام را تأیید کرده بایگانی شده است.", "المستخدم الذي وافق على هذه الرسالة مؤرشف."),
+    "These fields are managed by Uniom actions and cannot be edited directly: %s": ("این فیلدها با عملیات یونیوم مدیریت می‌شوند و مستقیم قابل ویرایش نیستند: %s", "تُدار هذه الحقول بإجراءات Uniom ولا يمكن تعديلها مباشرة: %s"),
+    "This message was modified after it was authorised. Open it, review the content and send it again.": ("این پیام پس از تأیید تغییر کرده است. آن را باز کنید، محتوا را بررسی و دوباره ارسال کنید.", "عُدّلت هذه الرسالة بعد الموافقة. افتحها وراجع المحتوى ثم أرسلها مجدداً."),
+    "Uniom Sign-In Code": ("کد ورود یونیوم", "رمز الدخول إلى Uniom"),
+    "Uniom Template Variable": ("متغیر قالب یونیوم", "متغير قالب Uniom"),
+    "Use Shared Contacts": ("استفاده از مخاطبان مشترک", "استخدام جهات اتصال مشتركة"),
+    "User who authorised the current queued content. Cleared when the body, destination, document or attachment changes.": ("کاربری که محتوای در صف را تأیید کرده است. با تغییر متن، مقصد، سند یا پیوست پاک می‌شود.", "المستخدم الذي وافق على المحتوى المنتظر. يُمسح عند تغيير النص أو الوجهة أو المستند أو المرفق."),
+    "Variable path '%(path)s' is not a readable field of %(model)s.": ("مسیر متغیر «%(path)s» فیلد خواندنی مدل %(model)s نیست.", "مسار المتغير '%(path)s' ليس حقلاً قابلاً للقراءة في %(model)s."),
+    "Variables": ("متغیرها", "المتغيرات"),
+    "When enabled, an inbound chat may also match contacts that have no company (shared across companies). Off by default so a message never lands in another company's thread.": ("وقتی فعال باشد، چت ورودی می‌تواند با مخاطبان بدون شرکت (مشترک بین شرکت‌ها) هم تطبیق داده شود. به‌صورت پیش‌فرض خاموش است تا پیام هرگز در گفت‌وگوی شرکت دیگر نیفتد.", "عند التفعيل، قد تطابق محادثة واردة جهات اتصال بلا شركة (مشتركة). معطّل افتراضياً حتى لا تقع الرسالة في محادثة شركة أخرى."),
+    "no": ("خیر", "لا"),
+    "none": ("هیچ‌کدام", "لا شيء"),
+    "none available": ("موجود نیست", "غير متوفر"),
+    "yes": ("بله", "نعم"),
     "edited": ("ویرایش‌شده", "معدّلة"),
     # poll poison-bound strings
     "Consecutive polls the same update id failed; past the bound the poison update is skipped so polling never wedges.": ("نظرسنجی‌های پیاپی که همان شناسه به‌روزرسانی ناموفق بود؛ پس از سقف، به‌روزرسانی مسموم رد می‌شود تا نظرسنجی گیر نکند.", "مرات الاستطلاع المتتالية التي فشل فيها نفس معرف التحديث؛ بعد الحد يُتخطى التحديث المسموم حتى لا يتعطل الاستطلاع."),
@@ -1050,9 +1099,20 @@ def _translate_arch(arch, index):
     table.update(T_EXTRA)
     if arch in table:
         return table[arch][index]
-    for key in sorted(table, key=len, reverse=True):
-        pattern = r"(?<!\w)" + re.escape(key) + r"(?!\w)"
-        arch = re.sub(pattern, lambda _m, v=table[key][index]: v, arch)
+    # view archs keep the source indentation inside multi-line text nodes, so
+    # compare whitespace-normalised forms before falling back to substrings
+    def norm(text):
+        return re.sub(r"\s+", " ", text or "").strip()
+
+    normalised = {norm(key): value for key, value in table.items()}
+    key = norm(arch)
+    if key and key in normalised:
+        return normalised[key][index]
+    for candidate in sorted(normalised, key=len, reverse=True):
+        if not candidate or candidate not in arch:
+            continue
+        pattern = r"(?<!\w)" + re.escape(candidate) + r"(?!\w)"
+        arch = re.sub(pattern, lambda _m, v=normalised[candidate][index]: v, arch)
     return arch
 
 

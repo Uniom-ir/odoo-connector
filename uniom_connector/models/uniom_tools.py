@@ -4,6 +4,7 @@
 validation and the API error type shared by every model."""
 
 import ipaddress
+import os
 import re
 import socket
 from urllib.parse import urlparse
@@ -94,6 +95,26 @@ def _private_ip_detected(hostname):
     return False
 
 
+def env_allow_http():
+    """Explicit opt-in for plain HTTP (test rigs / air-gapped LAN only).
+
+    Set the system parameter ``uniom_connector.allow_http`` to ``1`` on a
+    throwaway database; production installs stay HTTPS-only.
+    """
+    if os.environ.get("UNIOM_ALLOW_HTTP") == "1":
+        return True
+    try:
+        from odoo.http import request
+
+        return (
+            request and request.env["ir.config_parameter"].sudo().get_param(
+                "uniom_connector.allow_http"
+            ) == "1"
+        )
+    except Exception:  # noqa: BLE001 - no request/db in pure unit contexts
+        return False
+
+
 def validate_public_http_url(url, resolve_dns=True):
     """Validate a server-side request target. Only http/https is allowed and
     localhost, loopback, private, link-local and reserved targets are refused
@@ -107,6 +128,17 @@ def validate_public_http_url(url, resolve_dns=True):
     if any(char in url for char in "\\\t\r\n\0"):
         raise ValidationError(_("Invalid URL: control characters are not allowed."))
     parsed = urlparse(url)
+    allow_http = (
+        os.environ.get("UNIOM_ALLOW_HTTP") == "1"
+        or env_allow_http()
+    )
+    if parsed.scheme == "http" and not allow_http:
+        raise ValidationError(
+            _(
+                "Only HTTPS gateway URLs are accepted (credentials and message "
+                "content travel in the clear over HTTP)."
+            )
+        )
     if parsed.scheme not in ("http", "https"):
         raise ValidationError(
             _("Only http:// and https:// URLs are allowed, got: %s", url or _("empty"))

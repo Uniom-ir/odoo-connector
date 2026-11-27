@@ -3,18 +3,15 @@
      copyright and licensing details. -->
 <odoo>
     <!-- Demo data: a fake (invalid) API key — enough to explore the UI and
-         take screenshots without touching the real gateway. Admin needs the
-         Uniom group so the app is visible on demo databases (runbot,
-         screenshots, trial instances). -->
-    <record id="base.user_admin" model="res.users">
-        <field name="groups_id" eval="[(4, ref('group_uniom_manager'))]"/>
-    </record>
+         take screenshots without touching the real gateway. (Admin already
+         inherits Uniom management via base.group_system on Odoo 19.) -->
 
     <record id="demo_connection_bale" model="uniom.connection">
         <field name="name">Bale — Sales Notifications (Demo)</field>
         <field name="base_url">https://api.uniom.ir</field>
         <field name="api_key">uniom_000000000000000000000000000000000000000000000000</field>
         <field name="account_display">Uniom Demo Account (+98 912 000 0000)</field>
+        <field name="platform">bale</field>
     </record>
 
     <record id="demo_connection_rubika" model="uniom.connection">
@@ -22,11 +19,12 @@
         <field name="base_url">https://api.uniomi.ir</field>
         <field name="api_key">uniom_111111111111111111111111111111111111111111111111</field>
         <field name="account_display">Rubika Demo Account</field>
+        <field name="platform">rubika</field>
     </record>
 
     <record id="demo_partner_customer" model="res.partner">
         <field name="name">سارا محمدی (Demo)</field>
-        <field name="mobile">+989120000001</field>
+        <field name="phone">+989120000001</field>
         <field name="lang">fa_IR</field>
     </record>
 

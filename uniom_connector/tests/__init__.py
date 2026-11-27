@@ -12,3 +12,5 @@ from . import test_uniom_setup_wizard
 from . import test_uniom_link_wizard
 from . import test_uniom_messenger
 from . import test_uniom_review_fixes
+from . import test_uniom_security
+from . import test_uniom_message_actions

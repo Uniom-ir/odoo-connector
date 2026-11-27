@@ -17,7 +17,7 @@ Loop guards:
 import logging
 import re
 
-from odoo import models
+from odoo import fields, models
 
 _logger = logging.getLogger(__name__)
 
@@ -42,20 +42,43 @@ def _html_to_text(body):
 class DiscussChannel(models.Model):
     _inherit = "discuss.channel"
 
+    is_uniom_mirror = fields.Boolean(
+        readonly=True,
+        copy=False,
+        help="Set on channels the Uniom connector created to mirror a "
+        "messenger conversation. Only these forward posts back to Uniom.",
+    )
+
     def message_post(self, **kwargs):
         messages = super().message_post(**kwargs)
         if self.env.context.get("uniom_mirror_origin"):
             return messages
-        for channel in self:
-            chat = self.env["uniom.chat"].search(
-                [("discuss_channel_id", "=", channel.id)], limit=1
-            )
-            if not chat:
-                continue
-            for message in messages.filtered(
-                lambda m: m.model == "discuss.channel"
-                and m.res_id == channel.id
-                and m.message_type == "comment"
-            ):
-                chat._forward_from_discuss(message)
+        # a plain Discuss channel must never touch uniom.chat: users who
+        # cannot read Uniom records would otherwise get an AccessError that
+        # rolls back their unrelated post
+        mirrors = self.filtered(lambda c: c.is_uniom_mirror)
+        for channel in mirrors:
+            try:
+                chat = (
+                    self.env["uniom.chat"]
+                    .sudo()
+                    .search([("discuss_channel_id", "=", channel.id)], limit=1)
+                )
+                if not chat:
+                    continue
+                for message in messages.filtered(
+                    lambda m: m.model == "discuss.channel"
+                    and m.res_id == channel.id
+                    and m.message_type == "comment"
+                ):
+                    # forwarding is best effort: a gateway/queue failure must
+                    # not roll back the user's Discuss message
+                    with self.env.cr.savepoint():
+                        chat._forward_from_discuss(message)
+            except Exception:  # noqa: BLE001 - never break Discuss posting
+                _logger.warning(
+                    "Uniom: could not forward Discuss message on channel %s",
+                    channel.id,
+                    exc_info=True,
+                )
         return messages

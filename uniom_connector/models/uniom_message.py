@@ -9,15 +9,47 @@ means "dispatched, outcome unknown" and is deliberately *not* retried, per
 the Uniom Bot API documentation.
 """
 
+import hashlib
 import logging
+import threading
 
 from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 from .uniom_tools import MAX_RETRY_DELAY_MINUTES, REPORT_BY_MODEL, UniomAPIError
 
 _logger = logging.getLogger(__name__)
 
+# Server-side guard for writes that may touch gateway-owned fields. A
+# thread-local (not context) so RPC callers cannot set it.
+_INTERNAL_WRITE = threading.local()
+
 MAX_ATTEMPTS = 5
+
+# Fields that decide *what* leaves Odoo and *where* it goes. A change to any
+# of them invalidates the queue-time authorisation and forces a re-review.
+APPROVAL_FIELDS = (
+    "connection_id",
+    "chat_id",
+    "partner_id",
+    "record_res_model",
+    "record_res_id",
+    "report_ref",
+    "attachment_id",
+    "body",
+)
+# Gateway-owned fields: only the module's own actions may write them, never a
+# plain form/RPC write (an operator could otherwise rewrite history or reroute
+# a delivered message's identity).
+PROTECTED_FIELDS = {
+    "direction",
+    "body",
+    "state",
+    "uniom_message_id",
+    "uniom_update_id",
+    "date_sent",
+    "error_message",
+}
 # minutes: 5, 20, 80, 320 ... capped
 BACKOFF_MINUTES = [5, 15, 60, 240, 720]
 
@@ -32,7 +64,7 @@ class UniomMessage(models.Model):
             "connection_update_uniq",
             "unique(connection_id, uniom_update_id)",
             "This gateway update was already stored for this connection.",
-        )
+        ),
     ]
 
     display_label = fields.Char(compute="_compute_display_label")
@@ -146,6 +178,14 @@ class UniomMessage(models.Model):
         "e.g. account.account_invoices.",
     )
     attachment_id = fields.Many2one("ir.attachment", ondelete="set null")
+    approved_uid = fields.Many2one(
+        "res.users",
+        readonly=True,
+        copy=False,
+        help="User who authorised the current queued content. Cleared when "
+        "the body, destination, document or attachment changes.",
+    )
+    approval_hash = fields.Char(readonly=True, copy=False)
     company_id = fields.Many2one("res.company", default=lambda self: self.env.company, index=True)
 
     # ------------------------------------------------------------------
@@ -183,6 +223,85 @@ class UniomMessage(models.Model):
     # ------------------------------------------------------------------
     # Conversation grouping
     # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Authorisation of queued content
+    # ------------------------------------------------------------------
+    def _approval_token(self):
+        """Fingerprint of everything that decides what is delivered, where."""
+        self.ensure_one()
+        parts = []
+        for name in APPROVAL_FIELDS:
+            value = self[name]
+            if name in ("connection_id", "partner_id", "attachment_id"):
+                value = value.id if value else ""
+            parts.append(str(value or ""))
+        payload = "\x1f".join(parts).encode("utf-8")
+        secret = (self.env["ir.config_parameter"].sudo().get_param(
+            "database.uuid", ""
+        ) or "uniom").encode("utf-8")
+        return hashlib.sha256(secret + b"|" + payload).hexdigest()
+
+    def _approve(self, user=None):
+        """Record who authorised this exact queue content."""
+        user = user or self.env.user
+        for message in self:
+            message._backend_write(
+                {"approved_uid": user.id, "approval_hash": message._approval_token()}
+            )
+        return True
+
+    def _approval_is_valid(self):
+        self.ensure_one()
+        if not (self.approved_uid and self.approval_hash):
+            return False
+        return self.approval_hash == self._approval_token()
+
+    def _backend_write(self, vals):
+        """Internal write that may touch gateway-owned fields."""
+        depth = getattr(_INTERNAL_WRITE, "depth", 0)
+        _INTERNAL_WRITE.depth = depth + 1
+        try:
+            return self.write(vals)
+        finally:
+            _INTERNAL_WRITE.depth = depth
+
+    def _assert_dispatch_allowed(self):
+        """Refuse to deliver anything that changed (or lost access) since
+        it was authorised, and never read attachment bytes we may not see."""
+        self.ensure_one()
+        if not self._approval_is_valid():
+            raise UserError(
+                _(
+                    "This message was modified after it was authorised. "
+                    "Open it, review the content and send it again."
+                )
+            )
+        author = self.approved_uid
+        # OdooBot (uid 1) is archived by design and is the cron/test author
+        if author.id != 1 and not author.active:
+            raise UserError(_("The user who authorised this message is archived."))
+        # the authorising user must still be able to read the source document
+        if self.record_res_model and self.record_res_id:
+            model = self.env.get(self.record_res_model)
+            if model is not None:
+                model.with_user(author).browse(self.record_res_id).check_access("read")
+        # the connection/company boundary must hold at dispatch time
+        if self.connection_id.company_id and self.company_id:
+            if self.connection_id.company_id != self.company_id:
+                raise UserError(
+                    _("The connection belongs to another company than the message.")
+                )
+        attachment = self.attachment_id
+        if attachment:
+            attachment.with_user(author).check_access("read")
+            if not (
+                attachment.res_model == self._name and attachment.res_id == self.id
+            ):
+                raise UserError(
+                    _("The attachment is not bound to this message; it was not sent.")
+                )
+        return True
+
     @api.model_create_multi
     def create(self, vals_list):
         backfill = bool(self.env.context.get("uniom_backfill"))
@@ -198,6 +317,10 @@ class UniomMessage(models.Model):
                 )
             prepared.append(vals)
         messages = super().create(prepared)
+        for message in messages.filtered(
+            lambda m: m.direction == "out" and m.state == "outgoing"
+        ):
+            message._approve()
         for message in messages:
             # trust an explicit link (reply box, copies); only derive when
             # absent so a differently-spelled chat id never splits a thread
@@ -220,8 +343,24 @@ class UniomMessage(models.Model):
         return messages
 
     def write(self, vals):
+        internal = bool(getattr(_INTERNAL_WRITE, "depth", 0))
+        if not internal and not self.env.su:
+            blocked = sorted(set(vals) & PROTECTED_FIELDS)
+            if blocked:
+                raise UserError(
+                    _(
+                        "These fields are managed by Uniom actions and cannot "
+                        "be edited directly: %s",
+                        ", ".join(blocked),
+                    )
+                )
         old_states = {message.id: message.state for message in self} if "state" in vals else {}
         result = super().write(vals)
+        if not internal and set(vals) & set(APPROVAL_FIELDS):
+            # anything that changes what is delivered must be re-authorised
+            pending = self.filtered(lambda m: m.approved_uid or m.approval_hash)
+            if pending:
+                pending._backend_write({"approved_uid": False, "approval_hash": False})
         if "state" in vals:
             for message in self:
                 if old_states.get(message.id) == message.state:
@@ -247,16 +386,30 @@ class UniomMessage(models.Model):
         """
         self.ensure_one()
         try:
-            self.env["bus.bus"]._sendone(
-                self.env.ref("uniom_connector.group_uniom_user"),
-                "uniom.message/new",
-                {
-                    "chat_id": self.chat_session_id.id,
-                    "message_id": self.id,
-                    "direction": self.direction or "",
-                    "state": self.state or "",
-                },
+            payload = {
+                "chat_id": self.chat_session_id.id,
+                "message_id": self.id,
+                "direction": self.direction or "",
+                "state": self.state or "",
+            }
+            # company-scoped: only users of this message's company are told,
+            # never every Uniom user across the database
+            users = (
+                self.env["res.users"]
+                .sudo()
+                .search([("active", "=", True)])
+                .filtered(
+                    lambda u: u.has_group("uniom_connector.group_uniom_user")
+                    and (
+                        not self.company_id
+                        or not u.company_ids
+                        or self.company_id in u.company_ids
+                    )
+                )
             )
+            bus = self.env["bus.bus"].sudo()
+            for user in users:
+                bus._sendone(user.partner_id, "uniom.message/new", payload)
         except Exception:  # noqa: BLE001 - a bus hiccup must not lose a message
             _logger.warning("Uniom: could not notify bus for message %s", self.id, exc_info=True)
 
@@ -274,7 +427,7 @@ class UniomMessage(models.Model):
                 message._handle_failure(error)
             except Exception as error:  # noqa: BLE001 - one bad message must not block the queue
                 _logger.exception("Uniom: unexpected failure sending message %s", message.id)
-                message.write(
+                message._backend_write(
                     {
                         "state": "error",
                         "error_message": _("Unexpected error: %s", error),
@@ -285,9 +438,12 @@ class UniomMessage(models.Model):
 
     def _send_one(self):
         self.ensure_one()
+        # nothing leaves Odoo unless the queue content is still the content
+        # a user authorised, and every attached document is readable by them
+        self._assert_dispatch_allowed()
         # fresh attempt: clear stale notes, then let _ensure_document set a
         # new "document skipped" note that must survive a successful send
-        self.error_message = False
+        self._backend_write({"error_message": False})
         connection = self.connection_id.sudo()
         attachment = self._ensure_document()
         message_kind = "text"
@@ -316,7 +472,7 @@ class UniomMessage(models.Model):
                 payload={"chat_id": self.chat_id, "text": self.body or ""},
             )
         gateway_message_id = (result or {}).get("message_id")
-        self.write(
+        self._backend_write(
             {
                 "state": "sent",
                 "uniom_message_id": str(gateway_message_id) if gateway_message_id else False,
@@ -336,7 +492,7 @@ class UniomMessage(models.Model):
         if error.error_code == 504:
             # "Dispatched, outcome unknown": the gateway explicitly forbids
             # auto-retry. Record the doubt instead of risking a duplicate.
-            self.write(
+            self._backend_write(
                 {
                     "state": "sent",
                     "date_sent": fields.Datetime.now(),
@@ -351,7 +507,7 @@ class UniomMessage(models.Model):
         if error.transient:
             attempts = self.retry_count + 1
             if attempts > MAX_ATTEMPTS:
-                self.write(
+                self._backend_write(
                     {
                         "state": "error",
                         "next_attempt": False,
@@ -365,7 +521,7 @@ class UniomMessage(models.Model):
                 delay_minutes = min(max(int(error.retry_after) // 60, 1), MAX_RETRY_DELAY_MINUTES)
             else:
                 delay_minutes = BACKOFF_MINUTES[min(attempts - 1, len(BACKOFF_MINUTES) - 1)]
-            self.write(
+            self._backend_write(
                 {
                     "state": "outgoing",
                     "retry_count": attempts,
@@ -380,7 +536,7 @@ class UniomMessage(models.Model):
             return
         # 4xx (except 429): malformed request, unknown chat, auth or billing
         # problem — retrying the identical request cannot succeed.
-        self.write(
+        self._backend_write(
             {"state": "error", "next_attempt": False, "error_message": error_text}
         )
         self._create_failure_activity(error_text)
@@ -450,11 +606,12 @@ class UniomMessage(models.Model):
         try:
             # check_access covers ir.model.access AND ir.rule (verified in
             # odoo/models.py::_check_access) — the sudo render below is safe
-            model.with_user(self.create_uid).browse(self.record_res_id).check_access("read")
+            author = self.approved_uid or self.create_uid
+            model.with_user(author).browse(self.record_res_id).check_access("read")
         except Exception as error:  # noqa: BLE001 - AccessError expected
             _logger.warning(
                 "Uniom: user %s cannot read %s,%s, document not attached",
-                self.create_uid.id, self.record_res_model, self.record_res_id,
+                author.id, self.record_res_model, self.record_res_id,
             )
             self.error_message = _("Document not attached: %s", error)
             return self.env["ir.attachment"]
@@ -478,7 +635,10 @@ class UniomMessage(models.Model):
                 "mimetype": "application/pdf",
             }
         )
-        self.attachment_id = attachment
+        self._backend_write({"attachment_id": attachment.id})
+        # the render derives from the already-authorised record + report, so
+        # it is safe to keep the same authorisation
+        self._approve(self.approved_uid or self.create_uid)
         return attachment
 
     def _post_chatter(self, text):
@@ -516,7 +676,7 @@ class UniomMessage(models.Model):
             if error.transient:
                 raise
             return self._send_fresh_copy(new_body)
-        self.write(
+        self._backend_write(
             {
                 "body": new_body,
                 "edit_count": self.edit_count + 1,
@@ -547,12 +707,49 @@ class UniomMessage(models.Model):
         return self.read(["state", "body", "edit_count"])[0]
 
     def action_delete_message(self):
-        """Delete one message from the messenger (client RPC)."""
+        """Delete one message (client RPC).
+
+        Outgoing messages are removed on the messenger side; incoming ones
+        cannot be recalled from the gateway, so they are hidden locally.
+        """
         self.ensure_one()
-        if self.direction != "out":
-            raise UserError(_("Only outgoing messages can be deleted."))
-        self.action_delete_from_messenger()
+        if self.direction == "out":
+            self.action_delete_from_messenger()
+            return True
+        self._backend_write(
+            {
+                "deleted_on_messenger": True,
+                "body": "",
+                "attachment_id": False,
+                "message_kind": "text",
+            }
+        )
         return True
+
+    def action_forward(self, chat_ids):
+        """Copy this message into one or more conversations (client RPC)."""
+        self.ensure_one()
+        if self.deleted_on_messenger:
+            raise UserError(_("This message was deleted."))
+        targets = self.env["uniom.chat"].browse(chat_ids).exists()
+        if not targets:
+            raise UserError(_("Pick at least one conversation."))
+        created = self.env["uniom.message"]
+        for chat in targets:
+            if not chat.connection_id or not chat.chat_id:
+                continue
+            message = chat._queue_outbound(
+                self.body or "", attachment=self.attachment_id or None
+            )
+            if self.attachment_id and self.message_kind in (
+                "video",
+                "audio",
+                "voice",
+                "sticker",
+            ):
+                message._backend_write({"message_kind": self.message_kind})
+            created |= message
+        return {"forwarded": len(created), "chat_ids": targets.ids}
 
     # ------------------------------------------------------------------
     # Queue cron
@@ -614,16 +811,19 @@ class UniomMessage(models.Model):
         return [chat.id for chat, _count in rows if chat][:limit]
 
     def action_send_now(self):
-        self.filtered(lambda m: m.state in ("outgoing", "error")).write(
+        """Re-queue and send now, as the acting user (re-authorising)."""
+        targets = self.filtered(lambda m: m.state in ("outgoing", "error"))
+        targets._backend_write(
             {"state": "outgoing", "retry_count": 0, "next_attempt": fields.Datetime.now()}
         )
-        self._send_message()
+        targets._approve(self.env.user)
+        targets._send_message()
         return True
 
     def action_cancel(self):
         """Cancel queued rows; a failed row is dismissable from the dashboard
         too (the JS calls this for both states, not an ad-hoc write)."""
-        self.filtered(lambda m: m.state in ("outgoing", "error")).write(
+        self.filtered(lambda m: m.state in ("outgoing", "error"))._backend_write(
             {"state": "canceled"}
         )
         return True
@@ -690,7 +890,7 @@ class UniomMessage(models.Model):
                     values["edit_count"] = message.edit_count + 1
                 if item.get("deleted") or item.get("status") == "deleted":
                     values["deleted_on_messenger"] = True
-                message.write(values)
+                message._backend_write(values)
         return True
 
     def action_delete_from_messenger(self):
@@ -706,7 +906,7 @@ class UniomMessage(models.Model):
                     "deleteMessage",
                     {"chat_id": message.chat_id, "message_id": message.uniom_message_id},
                 )
-                message.write({"deleted_on_messenger": True})
+                message._backend_write({"deleted_on_messenger": True})
             except Exception:  # noqa: BLE001 - per-message best effort
                 _logger.info(
                     "Uniom: deleteMessage failed for %s", message.id, exc_info=True
