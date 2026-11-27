@@ -1099,9 +1099,20 @@ def _translate_arch(arch, index):
     table.update(T_EXTRA)
     if arch in table:
         return table[arch][index]
-    for key in sorted(table, key=len, reverse=True):
-        pattern = r"(?<!\w)" + re.escape(key) + r"(?!\w)"
-        arch = re.sub(pattern, lambda _m, v=table[key][index]: v, arch)
+    # view archs keep the source indentation inside multi-line text nodes, so
+    # compare whitespace-normalised forms before falling back to substrings
+    def norm(text):
+        return re.sub(r"\s+", " ", text or "").strip()
+
+    normalised = {norm(key): value for key, value in table.items()}
+    key = norm(arch)
+    if key and key in normalised:
+        return normalised[key][index]
+    for candidate in sorted(normalised, key=len, reverse=True):
+        if not candidate or candidate not in arch:
+            continue
+        pattern = r"(?<!\w)" + re.escape(candidate) + r"(?!\w)"
+        arch = re.sub(pattern, lambda _m, v=normalised[candidate][index]: v, arch)
     return arch
 
 

@@ -340,6 +340,11 @@ msgid "Bale"
 msgstr ""
 
 #. module: uniom_connector
+#: model:uniom.connection,name:uniom_connector.demo_connection_bale
+msgid "Bale — Sales Notifications (Demo)"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__base_url
 msgid ""
 "Base URL of the Uniom Bot API. Use https://api.uniom.ir (Iran) or "
@@ -1539,9 +1544,9 @@ msgstr ""
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid ""
-"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the\n"
-"                                same idea as the WhatsApp template Variables tab. Leave this empty\n"
-"                                to use only the standard {{ object.field }} syntax above."
+"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the same "
+"idea as the WhatsApp template Variables tab. Leave this empty to use only "
+"the standard {{ object.field }} syntax above."
 msgstr ""
 
 #. module: uniom_connector
@@ -2452,6 +2457,11 @@ msgstr ""
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_link_wizard__link_platform__rubika
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_setup_wizard__platform__rubika
 msgid "Rubika"
+msgstr ""
+
+#. module: uniom_connector
+#: model:uniom.connection,name:uniom_connector.demo_connection_rubika
+msgid "Rubika — Shop Channel (Demo)"
 msgstr ""
 
 #. module: uniom_connector
