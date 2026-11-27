@@ -1,5 +1,24 @@
 # Changelog
 
+## 20.0.1.1.0 (2026-11-27)
+
+Telegram-style message actions and Odoo 20 polish:
+
+* Every bubble gets a context menu: copy, forward, edit, mark as unread and
+  delete. Incoming rows are hidden locally (the gateway cannot recall them),
+  outgoing ones are deleted on the messenger.
+* Forward picker clones the body and attachment into any other conversation
+  through the normal queued pipeline.
+* "Mark as unread" flags the newest incoming message and survives bus and
+  polling refreshes until the conversation is opened again.
+* The dashboard follows the user language for direction (fa/ar RTL) instead
+  of relying on Odoo's global flag; narrow screens show one pane at a time
+  with a back button, like the messenger apps.
+* SCSS fixes: undefined variables and `min(px, vw)` broke compilation, so the
+  dashboard had been falling back to unstyled markup.
+* Bus notifications target res.users on 20 (res.partner channels no longer
+  deliver); the list/chrome styling now matches the Odoo 20 backend.
+
 ## 20.0.1.0.1 (2026-11-16)
 
 Verification round on the Odoo 20 port (same fixes as 18.0.2.0.3):

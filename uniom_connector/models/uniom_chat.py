@@ -591,6 +591,22 @@ class UniomChat(models.Model):
             return False
         return True
 
+    def action_mark_unread(self):
+        """Flag the conversation unread again (client RPC).
+
+        ``unread_count`` is computed from incoming messages, so the badge
+        only comes back when the newest incoming row is marked unread.
+        """
+        self.ensure_one()
+        latest = self.message_ids.filtered(
+            lambda message: message.direction == "in"
+            and not message.deleted_on_messenger
+        ).sorted("date_sent", reverse=True)[:1]
+        if not latest:
+            raise UserError(_("There is no incoming message to mark unread."))
+        latest.write({"is_read": False})
+        return True
+
     def action_mark_read(self):
         """Clear the unread badge and send the messenger read receipt."""
         self.ensure_one()

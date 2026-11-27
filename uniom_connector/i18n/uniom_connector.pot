@@ -554,6 +554,12 @@ msgid "Contact: %(name)s %(phone)s"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Conversation marked as unread"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__chat_session_id
 msgid "Conversation this message belongs to (kept for history)."
 msgstr ""
@@ -572,6 +578,18 @@ msgstr ""
 #: code:addons/uniom_connector/wizards/uniom_link_wizard.py:0
 #: code:addons/uniom_connector/wizards/uniom_setup_wizard.py:0
 msgid "Conversations could not be synchronized yet: %s"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copied to the clipboard"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copy text"
 msgstr ""
 
 #. module: uniom_connector
@@ -1016,6 +1034,18 @@ msgstr ""
 msgid ""
 "First update id that failed processing; the offset is held here for retry "
 "until it succeeds or exceeds the retry bound."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Forward"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Forward to"
 msgstr ""
 
 #. module: uniom_connector
@@ -1562,6 +1592,12 @@ msgid "Mark Read"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Mark as unread"
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
 msgid "Master switch for all automated Uniom messages."
 msgstr ""
@@ -1586,6 +1622,18 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__message_kind
 msgid "Message Kind"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Message actions"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Message forwarded"
 msgstr ""
 
 #. module: uniom_connector
@@ -1880,12 +1928,6 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
-msgid "Only outgoing messages can be deleted."
-msgstr ""
-
-#. module: uniom_connector
-#. odoo-python
-#: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "Only outgoing text messages can be edited."
 msgstr ""
 
@@ -2099,6 +2141,12 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_send_wizard__template_id
 msgid "Pick a template to fill the message; you can still edit it."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "Pick at least one conversation."
 msgstr ""
 
 #. module: uniom_connector
@@ -2392,6 +2440,12 @@ msgstr ""
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
 msgid "Remove Webhook"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Remove this message from the conversation?"
 msgstr ""
 
 #. module: uniom_connector
@@ -3012,6 +3066,12 @@ msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "There is no incoming message to mark unread."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid ""
 "These fields are managed by Uniom actions and cannot be edited directly: %s"
@@ -3041,6 +3101,18 @@ msgstr ""
 msgid ""
 "This login method opens the Uniom dashboard in a browser. Link this account "
 "at %(url)s, then connect it here with an API key."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "This message was deleted"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "This message was deleted."
 msgstr ""
 
 #. module: uniom_connector

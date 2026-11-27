@@ -134,10 +134,16 @@ export class UniomChatDashboard extends Component {
         this._polling = false;
         this._lastTypingAt = 0;
         this._lastErrorAt = 0;
+        this._manualUnread = new Set();
         this._attachmentCache = new Map();
         this._optionalChatFields = [];
         this._displayNameSearchable = false;
         this._locale = user.lang || "en-US";
+        // Odoo only flags the backend with `o_rtl`; it does not set the CSS
+        // direction, and our logical properties mirror off `direction`
+        this.isRtl = ["ar", "fa", "he", "ur", "ckb"].includes(
+            (user.lang || "").slice(0, 2).toLowerCase()
+        );
 
         this.state = proxy({
             chats: [],
@@ -161,6 +167,8 @@ export class UniomChatDashboard extends Component {
             hasMoreHistory: true,
             brokenAvatars: [],
             lastDirectionByChat: {},
+            menu: null,
+            forward: null,
         });
 
         onWillStart(async () => {
@@ -177,7 +185,14 @@ export class UniomChatDashboard extends Component {
             this.startPolling();
             this._onVisibilityChange = () => this.onVisibilityChange();
             this._onRouteChange = () => this.onRouteChange();
+            this._onKeydown = (ev) => {
+                if (ev.key === "Escape") {
+                    this.closeMessageMenu();
+                    this.closeForward();
+                }
+            };
             document.addEventListener("visibilitychange", this._onVisibilityChange);
+            document.addEventListener("keydown", this._onKeydown);
             routerBus.addEventListener("ROUTE_CHANGE", this._onRouteChange);
             const chatId = this.routeChatId();
             if (chatId) {
@@ -194,6 +209,9 @@ export class UniomChatDashboard extends Component {
             this.clearTimer("threadSync");
             if (this._onVisibilityChange) {
                 document.removeEventListener("visibilitychange", this._onVisibilityChange);
+            }
+            if (this._onKeydown) {
+                document.removeEventListener("keydown", this._onKeydown);
             }
             if (this._onRouteChange) {
                 routerBus.removeEventListener("ROUTE_CHANGE", this._onRouteChange);
@@ -239,6 +257,16 @@ export class UniomChatDashboard extends Component {
             delete: _t("Delete"),
             editPrompt: _t("Edit message"),
             deleteConfirm: _t("Delete this message from the messenger?"),
+            deleteIncomingConfirm: _t("Remove this message from the conversation?"),
+            messageMenu: _t("Message actions"),
+            copy: _t("Copy text"),
+            copyDone: _t("Copied to the clipboard"),
+            forward: _t("Forward"),
+            forwardTitle: _t("Forward to"),
+            forwarded: _t("Message forwarded"),
+            markUnread: _t("Mark as unread"),
+            markedUnread: _t("Conversation marked as unread"),
+            deletedMessage: _t("This message was deleted"),
             sent: _t("Sent"),
             delivered: _t("Delivered"),
             seen: _t("Seen"),
@@ -475,8 +503,19 @@ export class UniomChatDashboard extends Component {
             this.state.hasMoreHistory = true;
             await this.loadThread();
         }
+        // clicking the conversation clears a manual "mark unread", exactly
+        // like opening a chat in Telegram does
+        this._manualUnread.delete(chatId);
         this.markRead(chatId);
         this.focusComposer();
+    }
+
+    closeThread() {
+        this.state.activeId = null;
+        this.state.activeChat = null;
+        this.state.messages = [];
+        this.state.hasMoreHistory = true;
+        this.updateRoute(null);
     }
 
     async openChatById(chatId) {
@@ -682,6 +721,11 @@ export class UniomChatDashboard extends Component {
     }
 
     async markRead(chatId) {
+        if (this._manualUnread.has(chatId)) {
+            // the user asked for the badge on purpose; automatic refresh
+            // (bus, polling, tab focus) must not clear it again
+            return;
+        }
         try {
             await this.orm.call("uniom.chat", "action_mark_read", [[chatId]]);
         } catch {
@@ -1173,7 +1217,12 @@ export class UniomChatDashboard extends Component {
     }
 
     async deleteMessage(message) {
-        if (!window.confirm(this.labels.deleteConfirm)) {
+        this.closeMessageMenu();
+        const question =
+            message.direction === "out"
+                ? this.labels.deleteConfirm
+                : this.labels.deleteIncomingConfirm;
+        if (!window.confirm(question)) {
             return;
         }
         try {
@@ -1183,6 +1232,164 @@ export class UniomChatDashboard extends Component {
             return;
         }
         await Promise.all([this.refreshSidebar(), this.syncThread()]);
+    }
+
+    primeVideo(ev) {
+        // pull the first frame into view; Chromium keeps a black poster
+        // until the media is seeked, which looked like a broken attachment
+        const video = ev.target;
+        if (!video || video.currentTime) {
+            return;
+        }
+        try {
+            video.currentTime = Math.min(0.1, video.duration || 0.1);
+        } catch {
+            // some codecs refuse seeks before the buffer is ready
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Telegram-style message menu
+    // ------------------------------------------------------------------
+    openMessageMenu(ev, message) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const anchor = ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
+        const point = ev.clientX || (anchor && anchor.left) || 0;
+        const pointY = ev.clientY || (anchor && anchor.bottom) || 0;
+        this.state.menu = {
+            message,
+            x: Math.max(8, Math.min(point, window.innerWidth - 232)),
+            y: Math.max(8, Math.min(pointY, window.innerHeight - 276)),
+            canCopy: Boolean((message.body || "").trim()) && !message.deleted,
+            canEdit:
+                message.direction === "out" &&
+                message.message_kind === "text" &&
+                message.state === "sent" &&
+                !message.deleted,
+            canDelete: !message.optimistic,
+            canForward: !message.optimistic && !message.deleted,
+            canMarkUnread: Boolean(this.state.activeId),
+        };
+    }
+
+    closeMessageMenu() {
+        this.state.menu = null;
+    }
+
+    menuStyle() {
+        const menu = this.state.menu;
+        if (!menu) {
+            return "";
+        }
+        return `left:${menu.x}px;top:${menu.y}px;`;
+    }
+
+    async copyMessage() {
+        const menu = this.state.menu;
+        const text = ((menu && menu.message && menu.message.body) || "").trim();
+        this.closeMessageMenu();
+        if (!text) {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            try {
+                document.execCommand("copy");
+            } finally {
+                area.remove();
+            }
+        }
+        this.notificationService.add(this.labels.copyDone, { type: "success" });
+    }
+
+    editFromMenu() {
+        const menu = this.state.menu;
+        this.closeMessageMenu();
+        if (menu && menu.canEdit) {
+            this.editMessage(menu.message);
+        }
+    }
+
+    deleteFromMenu() {
+        const menu = this.state.menu;
+        if (!menu) {
+            return;
+        }
+        const message = menu.message;
+        this.closeMessageMenu();
+        this.deleteMessage(message);
+    }
+
+    openForward() {
+        const menu = this.state.menu;
+        this.closeMessageMenu();
+        if (!menu || !menu.canForward) {
+            return;
+        }
+        this.state.forward = { message: menu.message, busy: false };
+    }
+
+    closeForward() {
+        this.state.forward = null;
+    }
+
+    async doForward(chatId) {
+        const forward = this.state.forward;
+        if (!forward || forward.busy) {
+            return;
+        }
+        forward.busy = true;
+        try {
+            await this.orm.call("uniom.message", "action_forward", [
+                [forward.message.id],
+                [chatId],
+            ]);
+        } catch (error) {
+            forward.busy = false;
+            this.notifyError(error);
+            return;
+        }
+        this.state.forward = null;
+        this.notificationService.add(this.labels.forwarded, { type: "success" });
+        await this.refreshSidebar();
+        if (chatId === this.state.activeId) {
+            await this.syncThread();
+        }
+    }
+
+    async markUnread() {
+        const chatId = this.state.activeId;
+        this.closeMessageMenu();
+        if (!chatId) {
+            return;
+        }
+        this._manualUnread.add(chatId);
+        try {
+            await this.orm.call("uniom.chat", "action_mark_unread", [[chatId]]);
+        } catch (error) {
+            this._manualUnread.delete(chatId);
+            this.notifyError(error);
+            return;
+        }
+        const listed = this.state.chats.find((chat) => chat.id === chatId);
+        if (listed) {
+            listed.unread_count = Math.max(1, listed.unread_count || 0);
+        }
+        if (this.state.activeChat && this.state.activeChat.id === chatId) {
+            this.state.activeChat = {
+                ...this.state.activeChat,
+                unread_count: Math.max(1, this.state.activeChat.unread_count || 0),
+            };
+        }
+        this.notificationService.add(this.labels.markedUnread, { type: "info" });
     }
 
     // ------------------------------------------------------------------
@@ -1270,7 +1477,8 @@ export class UniomChatDashboard extends Component {
         message.timeLabel = sentAt ? sentAt.toFormat(this.timeFormat) : "";
         message.dayLabel = sentAt ? this.dayLabel(sentAt) : "";
         message.extra = this.buildExtra(message);
-        message.showBody = this.shouldShowBody(message);
+        message.deleted = Boolean(message.deleted_on_messenger);
+        message.showBody = !message.deleted && this.shouldShowBody(message);
         return message;
     }
 

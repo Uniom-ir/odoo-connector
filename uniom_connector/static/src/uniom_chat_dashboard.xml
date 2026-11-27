@@ -4,7 +4,8 @@
 <templates xml:space="preserve">
 
 <t t-name="uniom_connector.ChatDashboard">
-    <div class="o_uniom_chat d-flex">
+    <div class="o_uniom_chat d-flex" t-att-dir="this.isRtl ? 'rtl' : 'ltr'"
+         t-att-class="{ o_uniom_has_active: this.state.activeId !== null }">
         <aside class="o_uniom_sidebar d-flex flex-column" t-att-aria-label="this.labels.conversations">
             <div class="o_uniom_sidebar_head">
                 <div class="o_uniom_sidebar_title">
@@ -121,6 +122,8 @@
                                     <span class="o_uniom_chat_time"
                                           t-out="this.relativeTime(chat.last_message_date)"
                                           t-att-title="chat.last_message_date || ''"/>
+                                    <span t-if="chat.unread_count" class="o_uniom_chat_count"
+                                          t-out="this.formatUnread(chat.unread_count)"/>
                                 </div>
                                 <div class="o_uniom_chat_preview_row">
                                     <span class="o_uniom_chat_preview">
@@ -135,8 +138,6 @@
                                         <span class="o_uniom_preview_text"
                                               t-out="chat.last_message_preview || chat.chat_id"/>
                                     </span>
-                                    <span t-if="chat.unread_count" class="o_uniom_chat_count"
-                                          t-out="this.formatUnread(chat.unread_count)"/>
                                     <i t-if="this.isChatFailed(chat)"
                                        class="oi o_uniom_chat_failed" data-icon="warning"
                                        role="img" t-att-aria-label="this.labels.failedBadge"
@@ -165,6 +166,11 @@
         <main class="o_uniom_main d-flex flex-column flex-grow-1">
             <t t-if="this.state.activeChat">
                 <header class="o_uniom_thread_head">
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_back_btn"
+                            t-on-click="this.closeThread"
+                            t-att-title="this.labels.conversations" t-att-aria-label="this.labels.conversations">
+                        <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
+                    </button>
                     <div class="o_uniom_thread_identity">
                         <t t-if="this.chatAvatarUrl(this.state.activeChat) &amp;&amp; !this.state.brokenAvatars.includes(this.state.activeChat.id)">
                             <img class="o_uniom_avatar o_uniom_avatar_lg"
@@ -272,8 +278,17 @@
                                 <span class="o_uniom_day_label" t-out="msg.dayLabel"/>
                             </div>
                             <div t-att-class="'o_uniom_bubble_row ' + this.bubbleSide(msg.direction)">
-                                <div t-att-class="'o_uniom_bubble ' + (msg.direction === 'in' ? 'in' : 'out') + (msg.optimistic ? ' o_uniom_bubble_pending' : '')">
-                                    <div class="o_uniom_bubble_body" dir="auto">
+                                <div t-att-class="'o_uniom_bubble ' + (msg.direction === 'in' ? 'in' : 'out') + (msg.optimistic ? ' o_uniom_bubble_pending' : '')"
+                                     t-on-contextmenu="(ev) => this.openMessageMenu(ev, msg)">
+                                    <button t-if="!msg.optimistic" type="button"
+                                            class="o_uniom_bubble_menu_btn"
+                                            t-on-click="(ev) => this.openMessageMenu(ev, msg)"
+                                            t-att-title="this.labels.messageMenu"
+                                            t-att-aria-label="this.labels.messageMenu"
+                                            aria-haspopup="menu">
+                                        <i class="oi" data-icon="more_vert" aria-hidden="true"/>
+                                    </button>
+                                    <div t-if="!msg.deleted" class="o_uniom_bubble_body" dir="auto">
                                         <div t-if="msg.attachments.length" class="o_uniom_attachments">
                                             <t t-foreach="msg.attachments" t-as="att" t-key="att.id">
                                                 <a t-if="att.isImage" class="o_uniom_photo_link"
@@ -287,8 +302,9 @@
                                                        controls="controls" preload="metadata"
                                                        t-att-src="att.contentUrl"/>
                                                 <video t-elif="att.isVideo" class="o_uniom_video"
-                                                       controls="controls" preload="metadata"
-                                                       t-att-src="att.contentUrl"/>
+                                                       controls="controls" preload="auto"
+                                                       t-att-src="att.contentUrl"
+                                                       t-on-loadedmetadata="this.primeVideo"/>
                                                 <a t-else="" class="o_uniom_file" t-att-href="att.downloadUrl"
                                                    target="_blank" rel="noopener noreferrer"
                                                    t-att-title="att.name">
@@ -346,6 +362,10 @@
                                             <span class="o_uniom_text" t-out="msg.body"/>
                                         </t>
                                     </div>
+                                    <div t-else="" class="o_uniom_bubble_deleted">
+                                        <i class="oi" data-icon="block" aria-hidden="true"/>
+                                        <span t-out="this.labels.deletedMessage"/>
+                                    </div>
 
                                     <div class="o_uniom_bubble_meta">
                                         <span t-if="msg.date_edited or msg.edit_count" class="o_uniom_edited"
@@ -395,19 +415,6 @@
                                             <span t-out="this.labels.cancel"/>
                                         </button>
                                     </div>
-                                    <div t-if="msg.direction === 'out' &amp;&amp; msg.state === 'sent' &amp;&amp; !msg.optimistic &amp;&amp; !msg.deleted_on_messenger"
-                                         class="o_uniom_bubble_actions">
-                                        <button t-if="msg.message_kind === 'text'" type="button" class="btn btn-sm btn-link o_uniom_edit"
-                                                t-on-click="() => this.editMessage(msg)">
-                                            <i class="oi" data-icon="edit" aria-hidden="true"/>
-                                            <span t-out="this.labels.edit"/>
-                                        </button>
-                                        <button type="button" class="btn btn-sm btn-link text-muted o_uniom_delete"
-                                                t-on-click="() => this.deleteMessage(msg)">
-                                            <i class="oi" data-icon="delete" aria-hidden="true"/>
-                                            <span t-out="this.labels.delete"/>
-                                        </button>
-                                    </div>
                                 </div>
                             </div>
                         </t>
@@ -444,6 +451,74 @@
                 </div>
             </t>
         </main>
+
+        <div t-if="this.state.menu" class="o_uniom_menu_backdrop"
+             t-on-click="this.closeMessageMenu" t-on-contextmenu="(ev) => ev.preventDefault()"/>
+        <div t-if="this.state.menu" class="o_uniom_msg_menu" t-att-style="this.menuStyle()"
+             role="menu" t-att-aria-label="this.labels.messageMenu"
+             t-on-click="(ev) => ev.stopPropagation()">
+            <button t-if="this.state.menu.canCopy" type="button" class="o_uniom_msg_menu_item"
+                    role="menuitem" t-on-click="this.copyMessage">
+                <i class="oi" data-icon="content_copy" aria-hidden="true"/>
+                <span t-out="this.labels.copy"/>
+            </button>
+            <button t-if="this.state.menu.canForward" type="button" class="o_uniom_msg_menu_item"
+                    role="menuitem" t-on-click="this.openForward">
+                <i class="oi" data-icon="forward" aria-hidden="true"/>
+                <span t-out="this.labels.forward"/>
+            </button>
+            <button t-if="this.state.menu.canEdit" type="button" class="o_uniom_msg_menu_item"
+                    role="menuitem" t-on-click="this.editFromMenu">
+                <i class="oi" data-icon="edit" aria-hidden="true"/>
+                <span t-out="this.labels.edit"/>
+            </button>
+            <button t-if="this.state.menu.canMarkUnread" type="button" class="o_uniom_msg_menu_item"
+                    role="menuitem" t-on-click="this.markUnread">
+                <i class="oi" data-icon="forum" aria-hidden="true"/>
+                <span t-out="this.labels.markUnread"/>
+            </button>
+            <div t-if="this.state.menu.canDelete" class="o_uniom_msg_menu_sep" role="separator"/>
+            <button t-if="this.state.menu.canDelete" type="button"
+                    class="o_uniom_msg_menu_item o_danger" role="menuitem"
+                    t-on-click="this.deleteFromMenu">
+                <i class="oi" data-icon="delete" aria-hidden="true"/>
+                <span t-out="this.labels.delete"/>
+            </button>
+        </div>
+
+        <div t-if="this.state.forward" class="o_uniom_modal_backdrop" t-on-click="this.closeForward">
+            <div class="o_uniom_modal" role="dialog" aria-modal="true"
+                 t-att-aria-label="this.labels.forwardTitle"
+                 t-on-click="(ev) => ev.stopPropagation()">
+                <header class="o_uniom_modal_head">
+                    <h6 t-out="this.labels.forwardTitle"/>
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn"
+                            t-on-click="this.closeForward"
+                            t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
+                        <i class="oi" data-icon="close" aria-hidden="true"/>
+                    </button>
+                </header>
+                <div class="o_uniom_modal_list">
+                    <button t-foreach="this.state.chats" t-as="chat" t-key="chat.id"
+                            type="button" class="o_uniom_forward_chat"
+                            t-att-disabled="this.state.forward.busy"
+                            t-on-click="() => this.doForward(chat.id)">
+                        <span class="o_uniom_avatar o_uniom_avatar_initials"
+                              t-att-style="this.chatAvatarStyle(chat)">
+                            <t t-if="this.chatInitials(chat)" t-out="this.chatInitials(chat)"/>
+                            <i t-else="" class="oi" data-icon="forum" aria-hidden="true"/>
+                        </span>
+                        <span class="o_uniom_forward_meta">
+                            <span class="o_uniom_forward_name" t-out="chat.display_name"/>
+                            <span class="o_uniom_forward_preview"
+                                  t-out="chat.last_message_preview || chat.chat_id"/>
+                        </span>
+                    </button>
+                    <p t-if="!this.state.chats.length" class="o_uniom_modal_empty text-muted"
+                       t-out="this.labels.emptyTitle"/>
+                </div>
+            </div>
+        </div>
     </div>
 </t>
 
