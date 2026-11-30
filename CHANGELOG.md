@@ -14,6 +14,19 @@ Telegram-style message actions and UX polish, matching 19/20:
 * SCSS fixes so the dashboard keeps its real stylesheet; video bubbles seek
   to the first frame instead of showing a black poster.
 
+Security and customer-feature round (ported with the message-action release):
+
+* Queue authorisation: approved user + content fingerprint; any change to
+  body/destination/document/attachment invalidates it and dispatch refuses.
+* Gateway-owned fields can only be changed by module actions; attachments must
+  be bound to the message and readable by the approving user.
+* Discuss mirrors flagged and uniquely linked; inbound contacts and rules are
+  company-scoped; HTTPS-only gateway with a hardened session (CVE-2024-47081).
+* Rule "test" is a preview; the link wizard wipes secrets on cancel.
+* Send via Uniom template picker with file/PDF attachments and language
+  fallback; WhatsApp-style Variables tab for numbered placeholders.
+* Store: Persian description with privacy/retention, banner and screenshots.
+
 ## 18.0.2.0.3 (2026-11-16)
 
 Verification-team round (3 flow reviewers + 3 repo reviewers):
