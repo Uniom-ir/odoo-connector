@@ -16,9 +16,15 @@ import threading
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from .uniom_tools import MAX_RETRY_DELAY_MINUTES, REPORT_BY_MODEL, UniomAPIError
+from .uniom_tools import (
+    MAX_RETRY_DELAY_MINUTES,
+    REPORT_BY_MODEL,
+    UniomAPIError,
+    install_secret_redaction,
+)
 
 _logger = logging.getLogger(__name__)
+install_secret_redaction(_logger)
 
 # Server-side guard for writes that may touch gateway-owned fields. A
 # thread-local (not context) so RPC callers cannot set it.

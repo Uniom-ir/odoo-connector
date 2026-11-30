@@ -1,5 +1,20 @@
 # Changelog
 
+## 18.0.2.1.2 (2026-12-01)
+
+Developer-review follow-up (16-point report):
+
+* Mirrored Discuss membership is reconciled when a user's groups/company
+  change and by an hourly sweep — revoked operators lose thread access.
+* Raw inbound diagnostics are manager-only and expire after seven days.
+* Bot keys, PATs and webhook secrets are scrubbed from every log record.
+* "Mark unread" picks the newest incoming row deterministically.
+* Review items 1-6, 8-13 and 15 were already enforced by the 2.1.0 security
+  round and are covered by the suite.
+* CI now tests each branch against its own Odoo series (the manifest version
+  prefix is rejected by other series); 20.0 is the default branch.
+
+
 ## 18.0.2.1.1 (2026-12-01)
 
 * Fresh installs grant the installing user (and the admin account) the Uniom

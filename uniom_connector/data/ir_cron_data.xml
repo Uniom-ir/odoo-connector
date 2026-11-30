@@ -39,5 +39,23 @@
             <field name="interval_type">minutes</field>
             <field name="active" eval="True"/>
         </record>
+        <record id="ir_cron_uniom_reconcile_discuss" model="ir.cron">
+            <field name="name">Uniom: reconcile Discuss mirror members</field>
+            <field name="model_id" ref="model_uniom_chat"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_reconcile_discuss_members()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+        </record>
+        <record id="ir_cron_uniom_cleanup_diagnostics" model="ir.cron">
+            <field name="name">Uniom: expire inbound diagnostics</field>
+            <field name="model_id" ref="model_uniom_connection"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_cleanup_diagnostics()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+        </record>
     </data>
 </odoo>

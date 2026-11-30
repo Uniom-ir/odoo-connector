@@ -4,6 +4,7 @@
 validation and the API error type shared by every model."""
 
 import ipaddress
+import logging
 import os
 import re
 import socket
@@ -180,6 +181,44 @@ def validate_public_http_url(url, resolve_dns=True):
             _("Host %s resolves to a private or reserved address and is refused.", hostname)
         )
     return url
+
+
+_SECRET_PATTERNS = (
+    (re.compile(r"(bot)([0-9A-Za-z_-]{16,})"), r"\1***"),
+    (re.compile(r"(uniom_)[0-9A-Za-z_-]{16,}"), r"\1***"),
+    (re.compile(r"(pat_)[0-9A-Za-z_-]{16,}"), r"\1***"),
+)
+
+
+class SecretRedactor(logging.Filter):
+    """Strip bot keys, PATs and webhook secrets from log records.
+
+    Traces can carry the request URL (the key is a path segment) or a
+    serialized payload; redacting at the logger covers every call site,
+    including third-party libraries that format our exceptions.
+    """
+
+    def _scrub(self, value):
+        if not isinstance(value, str):
+            return value
+        for pattern, repl in _SECRET_PATTERNS:
+            value = pattern.sub(repl, value)
+        return value
+
+    def filter(self, record):
+        record.msg = self._scrub(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._scrub(arg) for arg in record.args)
+        elif isinstance(record.args, dict):
+            record.args = {k: self._scrub(v) for k, v in record.args.items()}
+        return True
+
+
+def install_secret_redaction(*loggers):
+    """Attach the filter once per logger (idempotent)."""
+    for target in loggers:
+        if not any(isinstance(f, SecretRedactor) for f in target.filters):
+            target.addFilter(SecretRedactor())
 
 
 class UniomAPIError(UserError):

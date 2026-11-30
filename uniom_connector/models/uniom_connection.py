@@ -21,9 +21,15 @@ from odoo.tools import html_escape
 from markupsafe import Markup
 
 from .uniom_tools import DEFAULT_BASE_URL  # noqa: F401 (re-exported for other models)
-from .uniom_tools import UniomAPIError, canonicalize_chat_id, validate_public_http_url
+from .uniom_tools import (
+    UniomAPIError,
+    canonicalize_chat_id,
+    install_secret_redaction,
+    validate_public_http_url,
+)
 
 _logger = logging.getLogger(__name__)
+install_secret_redaction(_logger)
 
 API_KEY_RE_PREFIX = "uniom_"
 # connection timeout, read timeout — the gateway streams long sends, so the
@@ -251,6 +257,7 @@ class UniomConnection(models.Model):
     poll_dead_update = fields.Text(
         readonly=True,
         copy=False,
+        groups="uniom_connector.group_uniom_manager",
         help="Raw payload of the last skipped poison update (JSON), kept "
         "for support replay after the retry bound gave up on it.",
     )
@@ -1388,6 +1395,22 @@ class UniomConnection(models.Model):
         return len(updates)
 
     @api.model
+    @api.model
+    def _cron_cleanup_diagnostics(self):
+        """Expire raw inbound payloads kept for support replay.
+
+        The skipped-update payload can carry contact data, so it is kept for
+        a week at most, then dropped; errors that are not needed anymore go
+        with it.
+        """
+        cutoff = fields.Datetime.subtract(fields.Datetime.now(), days=7)
+        stale = self.sudo().search(
+            [("poll_dead_update", "!=", False), ("write_date", "<", cutoff)]
+        )
+        if stale:
+            stale.write({"poll_dead_update": False})
+        return True
+
     def _cron_poll_updates(self):
         connections = self.search([("active", "=", True), ("inbound_mode", "=", "polling")])
         for connection in connections:
