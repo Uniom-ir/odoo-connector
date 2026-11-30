@@ -19,6 +19,27 @@ Telegram-style message actions and Odoo 20 polish:
 * Bus notifications target res.users on 20 (res.partner channels no longer
   deliver); the list/chrome styling now matches the Odoo 20 backend.
 
+## 20.0.1.0.2 (2026-11-24)
+
+Security, store and customer-feature round:
+
+* Queue authorisation: approved user + content fingerprint; any change to
+  body/destination/document/attachment invalidates it and dispatch refuses.
+* Gateway-owned fields can only be changed by module actions.
+* Attachments must be bound to the message and readable by the approving user.
+* Discuss mirrors are flagged, the link is readonly+unique, plain channels are
+  never touched, forwarding is savepoint-isolated.
+* Inbound contacts and rules are company-scoped; ambiguous phones stay unlinked.
+* HTTPS-only gateway, hardened requests session (CVE-2024-47081), sanitized
+  exception chains, company-scoped bus pushes, no remote avatar URLs.
+* Rule "test" is a preview and never sends to a customer.
+* Link wizard wipes cookies/OTP/2FA/tokens on cancel; distinct OTP labels.
+* Send via Uniom: template picker, file/PDF attachments, language fallback.
+* Templates: WhatsApp-style Variables tab ({{1}} mapped to safe field paths).
+* Store: Persian description with privacy/retention section; manifest name
+  <= 25 chars, support address; docs list supported versions and CVEs.
+* Suite: 133 tests green.
+
 ## 20.0.1.0.1 (2026-11-16)
 
 Verification round on the Odoo 20 port (same fixes as 18.0.2.0.3):
