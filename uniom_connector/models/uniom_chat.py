@@ -519,13 +519,56 @@ class UniomChat(models.Model):
         """
         self.ensure_one()
         expected = self._expected_discuss_members()
-        current = channel.channel_member_ids.mapped("partner_id")
-        stale = current - expected
-        missing = expected - current
-        commands = [(3, partner.id) for partner in stale]
-        commands += [(0, 0, {"partner_id": partner.id}) for partner in missing]
-        if commands:
-            channel.write({"channel_member_ids": commands})
+        # Discuss adds OdooBot to every channel on its own; it is not a
+        # participant we manage and removing it breaks mail's unlink path.
+        bot = self.env.ref("base.partner_root", raise_if_not_found=False)
+        current = channel.channel_member_ids
+        stale = current.filtered(
+            lambda member: member.partner_id not in expected
+            and (not bot or member.partner_id != bot)
+        )
+        # one by one: the bulk m2m command path can double-delete a member
+        # when the channel was just created in the same transaction
+        for member in stale:
+            try:
+                with self.env.cr.savepoint():
+                    member.unlink()
+            except Exception:  # noqa: BLE001 - membership is best effort
+                _logger.warning(
+                    "Uniom: could not remove Discuss member %s from channel %s",
+                    member.id,
+                    channel.id,
+                    exc_info=True,
+                )
+        missing = expected - channel.channel_member_ids.mapped("partner_id")
+        if missing:
+            channel.write(
+                {"channel_member_ids": [(0, 0, {"partner_id": partner.id}) for partner in missing]}
+            )
+        return True
+
+    @api.model
+    def _cron_reconcile_discuss_members(self):
+        """Hourly membership pass for every existing mirror.
+
+        Group/company changes happen outside this module; without a sweep a
+        removed operator keeps reading the mirrored history until someone
+        opens the thread again.
+        """
+        chats = self.sudo().search([("discuss_channel_id", "!=", False)])
+        for chat in chats:
+            channel = chat.discuss_channel_id
+            if not channel or not channel.exists():
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    chat._reconcile_discuss_members(channel)
+            except Exception:  # noqa: BLE001 - one broken mirror must not stop the sweep
+                _logger.warning(
+                    "Uniom: could not reconcile Discuss members for chat %s",
+                    chat.id,
+                    exc_info=True,
+                )
         return True
 
     def _mirror_to_discuss(self, message):
@@ -601,7 +644,10 @@ class UniomChat(models.Model):
         latest = self.message_ids.filtered(
             lambda message: message.direction == "in"
             and not message.deleted_on_messenger
-        ).sorted("date_sent", reverse=True)[:1]
+        ).sorted(
+            lambda message: (message.date_sent or message.create_date or "", message.id),
+            reverse=True,
+        )[:1]
         if not latest:
             raise UserError(_("There is no incoming message to mark unread."))
         latest.write({"is_read": False})
