@@ -3,6 +3,9 @@ name: CI
 on:
   push:
     branches: ["**"]
+    # release tags are tested too; the series expression below maps
+    # 18.0.x / 19.0.x / 20.0.x tag names to their Odoo series
+    tags: ["*"]
   pull_request:
 
 jobs:
