@@ -1080,13 +1080,13 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Forward"
-msgstr "بازفرست"
+msgstr "بازارسال"
 
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Forward to"
-msgstr "بازفرست به"
+msgstr "بازارسال به"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
@@ -1691,7 +1691,7 @@ msgstr "اقدامات پیام"
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Message forwarded"
-msgstr "پیام بازفرست شد"
+msgstr "پیام بازارسال شد"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__uniom_message_id

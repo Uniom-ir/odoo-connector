@@ -1,5 +1,14 @@
 # Changelog
 
+## 20.0.1.1.1 (2026-12-01)
+
+* Fresh installs grant the installing user (and the admin account) the Uniom
+  Administrator group, so the app is visible right after installation instead
+  of needing manual group assignment.
+* Persian wording: the message action is «بازارسال» (Eitaa's term), not
+  «بازفرست»; listing text and screenshots caption follow.
+
+
 ## 20.0.1.1.0 (2026-11-27)
 
 Telegram-style message actions and Odoo 20 polish:
