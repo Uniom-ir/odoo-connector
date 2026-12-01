@@ -7,6 +7,8 @@ reply box — the WhatsApp-connector style UI, on top of the same queue."""
 import json
 import logging
 
+from markupsafe import Markup, escape
+
 from psycopg2 import IntegrityError
 
 from odoo import _, api, fields, models
@@ -605,12 +607,36 @@ class UniomChat(models.Model):
                 author = message.create_uid.partner_id.id
             else:
                 author = self.env.user.partner_id.id
-            channel.with_context(uniom_mirror_origin=True).message_post(
-                body=message.body or "",
-                author_id=author,
-                message_type="comment",
-                subtype_xmlid="mail.mt_comment",
+            # media must survive the mirror: post the messenger file as a
+            # real Discuss attachment instead of only its text label
+            attachments = []
+            for attachment in (message.attachment_ids | message.attachment_id).sorted("id"):
+                if not attachment or not attachment.raw:
+                    continue
+                attachments.append(
+                    (
+                        attachment.name or "file",
+                        attachment.raw,
+                        {"mimetype": attachment.mimetype or "application/octet-stream"},
+                    )
+                )
+            text = message.body or ""
+            if not text and attachments:
+                # attachment-only messenger messages (voice notes, media)
+                # still need a visible line in Discuss
+                text = _("Attachment")
+            body_html = Markup("<br/>").join(
+                escape(line) for line in text.splitlines()
             )
+            values = {
+                "body": body_html,
+                "author_id": author,
+                "message_type": "comment",
+                "subtype_xmlid": "mail.mt_comment",
+            }
+            if attachments:
+                values["attachments"] = attachments
+            channel.with_context(uniom_mirror_origin=True).message_post(**values)
         except Exception:  # noqa: BLE001 - mirror is a courtesy
             _logger.warning(
                 "Uniom: could not mirror message %s to Discuss", message.id, exc_info=True
@@ -640,9 +666,31 @@ class UniomChat(models.Model):
             from .discuss_channel import _html_to_text
 
             body = _html_to_text(discuss_message.body)
-            if not body:
+            files = self.env["ir.attachment"]
+            for source in discuss_message.attachment_ids:
+                if not source.raw:
+                    continue
+                files |= self.env["ir.attachment"].create(
+                    {
+                        "name": source.name or "file",
+                        "raw": source.raw,
+                        "mimetype": source.mimetype or "application/octet-stream",
+                        "res_model": "uniom.chat",
+                        "res_id": self.id,
+                    }
+                )
+            if not body and not files:
                 return False
-            self.with_context(uniom_mirror_origin=True)._queue_outbound(body)
+            chat = self.with_context(uniom_mirror_origin=True)
+            if not files:
+                chat._queue_outbound(body)
+                return True
+            # one messenger message per file; the typed text becomes the
+            # caption of the first one, exactly like the dashboard composer
+            for index, attachment in enumerate(files):
+                chat._queue_outbound(
+                    body if index == 0 else "", attachment=attachment
+                )
         except Exception:  # noqa: BLE001 - never break the Discuss composer
             _logger.warning(
                 "Uniom: could not forward Discuss message %s", discuss_message.id,

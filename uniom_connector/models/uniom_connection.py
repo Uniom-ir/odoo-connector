@@ -973,23 +973,30 @@ class UniomConnection(models.Model):
                     author = reply.get("from") if isinstance(reply.get("from"), dict) else {}
                     values["reply_to_author"] = author.get("first_name") or ""
                     values["reply_to_direction"] = self._direction_for_sender(reply)
+        descriptor = self._get_media_descriptor(message, kind)
+        # media is downloaded after create(); mirror only once the file is
+        # attached so Discuss gets the picture, not an empty bubble
+        create_values = self.env["uniom.message"].with_context(
+            **({"uniom_no_discuss_mirror": True} if descriptor else {})
+        )
         try:
             with self.env.cr.savepoint():
-                message_record = self.env["uniom.message"].create(values)
+                message_record = create_values.create(values)
         except IntegrityError:
             # the polling cron and a webhook replay raced past the pre-check
             return False
 
-        try:
-            descriptor = self._get_media_descriptor(message, kind)
-            if descriptor:
+        if descriptor:
+            try:
                 self._download_inbound_media(message_record, descriptor)
-        except Exception:  # noqa: BLE001 - a file must never lose the message
-            _logger.warning(
-                "Uniom: could not download media for message %s",
-                message_record.id,
-                exc_info=True,
-            )
+            except Exception:  # noqa: BLE001 - a file must never lose the message
+                _logger.warning(
+                    "Uniom: could not download media for message %s",
+                    message_record.id,
+                    exc_info=True,
+                )
+            if message_record.chat_session_id:
+                message_record.chat_session_id._mirror_to_discuss(message_record)
 
         if message_record.direction == "in" and hasattr(partner, "message_post"):
             try:

@@ -36,7 +36,10 @@ def _html_to_text(body):
     text = re.sub(r"<\s*br\s*/?>", "\n", text, flags=re.IGNORECASE)
     text = re.sub(r"</\s*p\s*>", "\n", text, flags=re.IGNORECASE)
     text = re.sub(r"<[^>]+>", "", text)
-    return _WS_RE.sub(" ", _html.unescape(text)).strip()
+    # keep intentional line breaks (Telegram/Messenger render them); only
+    # collapse whitespace within a line and drop blank runs
+    lines = [_WS_RE.sub(" ", line).strip() for line in text.splitlines()]
+    return "\n".join(line for line in lines if line).strip()
 
 
 class DiscussChannel(models.Model):
