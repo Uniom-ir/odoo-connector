@@ -81,7 +81,7 @@ const TYPING_THROTTLE_MS = 5000;
 const PIN_TOLERANCE_PX = 48;
 const SIDEBAR_MIN_WIDTH = 280;
 const SIDEBAR_MAX_WIDTH = 560;
-const SIDEBAR_DEFAULT_WIDTH = 340;
+const SIDEBAR_DEFAULT_WIDTH = 420;
 const PRESENCE_REFRESH_MS = 5 * 60 * 1000;
 const STATE_SYNC_MS = 60 * 1000;
 const SIDEBAR_WIDTH_KEY = "uniom_sidebar_width";
@@ -152,6 +152,7 @@ export class UniomChatDashboard extends Component {
         this._dragDepth = 0;
         this._objectUrls = [];
         this._stickerMode = false;
+        this._voiceMode = false;
         this._manualUnread = new Set();
         this._attachmentCache = new Map();
         this._optionalChatFields = [];
@@ -197,6 +198,8 @@ export class UniomChatDashboard extends Component {
             dialog: null,
             chatMenu: null,
             showScrollDown: false,
+            hasComposerText: false,
+            emojiOpen: false,
         });
 
         onWillStart(async () => {
@@ -221,6 +224,7 @@ export class UniomChatDashboard extends Component {
                     this.closePinnedPanel();
                     this.cancelReply();
                     this.closeAttachMenu();
+                    this.closeEmojiPanel();
                     this.closeChatMenu();
                 }
                 if (this.state.lightbox) {
@@ -378,6 +382,8 @@ export class UniomChatDashboard extends Component {
             stickerNotSent: _t("The sticker could not be sent."),
             albumNotSent: _t("The album could not be sent."),
             scrollToBottom: _t("Scroll to the latest message"),
+            emoji: _t("Emoji"),
+            recordVoice: _t("Record a voice message"),
         };
     }
 
@@ -1390,7 +1396,42 @@ export class UniomChatDashboard extends Component {
 
     onComposerInput(ev) {
         this.autogrow(ev.target);
+        this.state.hasComposerText = Boolean(ev.target.value.trim());
         this.sendTypingAction();
+    }
+
+    toggleEmojiPanel() {
+        this.state.emojiOpen = !this.state.emojiOpen;
+    }
+
+    closeEmojiPanel() {
+        this.state.emojiOpen = false;
+    }
+
+    insertEmoji(emoji) {
+        const input = this.composerRef();
+        if (!input) {
+            return;
+        }
+        const start = input.selectionStart || 0;
+        const end = input.selectionEnd || 0;
+        const value = input.value || "";
+        input.value = value.slice(0, start) + emoji + value.slice(end);
+        input.selectionStart = input.selectionEnd = start + emoji.length;
+        this.state.hasComposerText = Boolean(input.value.trim());
+        this.autogrow(input);
+        this.focusComposer();
+    }
+
+    onSendOrVoice() {
+        if (this.state.hasComposerText || this.state.pendingFiles.length) {
+            this.sendReply();
+            return;
+        }
+        this._voiceMode = true;
+        if (this.fileInputRef()) {
+            this.fileInputRef().click();
+        }
     }
 
     onComposerKeydown(ev) {
@@ -1422,6 +1463,8 @@ export class UniomChatDashboard extends Component {
     clearComposer() {
         if (this.composerRef()) {
             this.composerRef().value = "";
+            this.state.hasComposerText = false;
+            this.state.emojiOpen = false;
             this.resetComposerHeight();
         }
     }
@@ -1429,6 +1472,7 @@ export class UniomChatDashboard extends Component {
     restoreComposer(body) {
         if (this.composerRef() && !this.composerRef().value.trim()) {
             this.composerRef().value = body;
+            this.state.hasComposerText = true;
             this.autogrow(this.composerRef());
             this.focusComposer();
         }
@@ -1590,6 +1634,15 @@ export class UniomChatDashboard extends Component {
         }
     }
 
+    get emojiList() {
+        return [
+            "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
+            "🤔", "😅", "🙃", "😉", "😢", "😭", "😡", "🥳",
+            "👍", "👎", "👏", "🙏", "💪", "🤝", "❤️", "💙",
+            "🔥", "✨", "🎉", "✅", "❌", "⚡", "🌹", "☕",
+        ];
+    }
+
     get timeFormat() {
         // Odoo 20 dropped localization.shortTimeFormat; derive HH:mm from the
         // locale time format (strip the seconds token and keep js/luxon as-is).
@@ -1640,6 +1693,7 @@ export class UniomChatDashboard extends Component {
         ev.target.value = "";
         if (this._stickerMode) {
             this._stickerMode = false;
+        this._voiceMode = false;
             if (files.length) {
                 this.sendStickerFile(files[0]);
             }
@@ -1740,6 +1794,37 @@ export class UniomChatDashboard extends Component {
             await Promise.all([this.refreshSidebar(), this.syncThread()]);
         } catch (error) {
             this.notifyError(error);
+        }
+    }
+
+    async sendVoiceFile(file) {
+        const chatId = this.state.activeId;
+        if (!chatId) {
+            return;
+        }
+        this.state.uploading = true;
+        try {
+            await this.orm
+                .call("uniom.chat", "action_send_chat_action", [[chatId]], { action: "upload_voice" })
+                .catch(() => {});
+            const attachment = await this.uploadAttachment(file, chatId);
+            const result = await this.orm.call(
+                "uniom.chat",
+                "action_send_dashboard_attachment",
+                [[chatId]],
+                { attachment_id: attachment.id, caption: "" }
+            );
+            if (result && (result.error_message || (result.state && result.state !== "sent"))) {
+                this.notificationService.add(
+                    result.error_message || _t("The file could not be sent."),
+                    { title: this.labels.messageNotSent, type: "warning", sticky: true }
+                );
+            }
+            await Promise.all([this.refreshSidebar(), this.syncThread()]);
+        } catch (error) {
+            this.notifyError(error);
+        } finally {
+            this.state.uploading = false;
         }
     }
 

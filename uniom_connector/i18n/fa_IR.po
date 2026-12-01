@@ -4278,3 +4278,15 @@ msgstr "آلبوم ارسال نشد."
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Scroll to the latest message"
 msgstr "رفتن به آخرین پیام"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Emoji"
+msgstr "ایموجی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Record a voice message"
+msgstr "ضبط پیام صوتی"
