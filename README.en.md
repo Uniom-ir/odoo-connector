@@ -9,10 +9,6 @@ is issued, a payment lands or a delivery ships, the customer gets a
 message on their phone; your channel stays in sync with product news and
 price updates — including **editing the price post in place**.
 
-Works with Odoo **18.0, 19.0 and 20.0** (Community & Enterprise). Every
-branch has its own green suite — 19.0 and 18.0: 144 tests each, 20.0: 146.
-Store screenshots were captured on Odoo 20 in Persian (RTL).
-
 ```mermaid
 flowchart LR
   A[Sale confirmed] --> Q
