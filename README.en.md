@@ -109,8 +109,8 @@ odoo-bin -d test --test-enable --stop-after-init \
 python3 scripts/gen_i18n.py
 ```
 
-CI (`.github/workflows/ci.yml`) runs the full suite on Odoo 17/18/19 with
-`fa_IR`/`ar_001` loaded. `screenshots.yml` (via workflow_dispatch)
+CI (`.github/workflows/ci.yml`) tests each branch on its own Odoo series
+(19.0 on Odoo 19, 18.0 on 18, 20.0 on 20) with `fa_IR`/`ar_001` loaded. `screenshots.yml` (via workflow_dispatch)
 boots Odoo with demo data and captures the store screenshots with
 Playwright.
 
