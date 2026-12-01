@@ -82,8 +82,6 @@ numbers are canonicalized automatically (`09123456789` ←
 
 * **Gateway address**: inside Iran `https://api.uniom.ir`, outside Iran
   `https://api.uniomi.ir`. Only public HTTPS hosts are accepted
-  (localhost/private addresses are rejected and redirects are never
-  followed).
 * **Webhook (inbound)**: your Odoo must be reachable on a public HTTPS
   URL. Press *Register Webhook* on the connection form — the module
   calls `setWebhook` with a generated `secret_token`, and Uniom later
