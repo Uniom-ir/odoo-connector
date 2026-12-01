@@ -9,21 +9,19 @@ is issued, a payment lands or a delivery ships, the customer gets a
 message on their phone; your channel stays in sync with product news and
 price updates — including **editing the price post in place**.
 
-Works with Odoo **19.0** (Community & Enterprise); same features on the
-`18.0` branch, `17.0` stays on the previous release. The `19.0` branch is
-**verified on a real installation**: full test suite green
-(`--test-tags /uniom_connector`, 106/106 with `fa_IR` loaded), complete
-Persian/Arabic translations (580/580 user-facing terms per language), live
-validation against api.uniom.ir
-(send/receive/polling/media/presence/history/Discuss/linking) and store
-screenshots captured from the live UI.
+Works with Odoo **18.0, 19.0 and 20.0** (Community & Enterprise). Every
+branch has its own green suite — 19.0 and 18.0: 144 tests each, 20.0: 146.
+Store screenshots were captured on Odoo 20 in Persian (RTL).
 
-```
-Sale confirmed ────┐
-Invoice posted ────┤
-Payment in ────────┼──▶ uniom.message queue ──▶ api.uniom.ir ──▶ customer phone
-Delivery done ─────┤     (retry + backoff)       Bot API        / @channel
-Price changed ─────┘                                            (editMessageText)
+```mermaid
+flowchart LR
+  A[Sale confirmed] --> Q
+  B[Invoice posted] --> Q
+  C[Payment in] --> Q
+  D[Delivery done] --> Q
+  E[Price changed] --> Q
+  Q[uniom.message queue<br>send · edit · delete<br>retry + backoff] --> G[api.uniom.ir<br>Bot API]
+  G --> P[Customer phone<br>conversation or @channel]
 ```
 
 ![Uniom chat dashboard](uniom_connector/static/description/uniom_chat_dashboard_screenshot.png)
