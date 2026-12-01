@@ -2557,7 +2557,8 @@ msgid "Rendering Model"
 msgstr "مدل رندر"
 
 #. module: uniom_connector
-#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Reply"
 msgstr "پاسخ"
 
@@ -4146,3 +4147,81 @@ msgstr "خطای ناشناخته"
 #: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "yes"
 msgstr "بله"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Pin"
+msgstr "سنجاق"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Unpin"
+msgstr "برداشتن سنجاق"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Pinned messages"
+msgstr "پیام‌های سنجاق‌شده"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "You"
+msgstr "شما"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "View media"
+msgstr "نمایش رسانه"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Download"
+msgstr "دانلود"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Previous"
+msgstr "قبلی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Next"
+msgstr "بعدی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Drop files here to attach them"
+msgstr "فایل‌ها را برای پیوست اینجا رها کنید"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Resize the conversation list"
+msgstr "تغییر اندازه فهرست گفتگوها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Replied message"
+msgstr "پیام پاسخ‌داده‌شده"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Message pinned"
+msgstr "پیام سنجاق شد"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Message unpinned"
+msgstr "سنجاق پیام برداشته شد"

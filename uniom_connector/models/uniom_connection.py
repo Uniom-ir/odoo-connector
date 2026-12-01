@@ -954,6 +954,25 @@ class UniomConnection(models.Model):
             "record_res_id": partner.id,
             "record_name": partner.display_name,
         }
+        if isinstance(message, dict):
+            entities = message.get("entities")
+            if entities:
+                values["entities_json"] = json.dumps(
+                    entities, ensure_ascii=False, default=str
+                )[:16000]
+            reply = message.get("reply_to_message")
+            reply_id = message.get("reply_to_message_id")
+            if reply_id is None and isinstance(reply, dict):
+                reply_id = reply.get("message_id")
+            if reply_id is not None:
+                values["reply_to_uniom_id"] = str(reply_id)
+                if isinstance(reply, dict):
+                    values["reply_to_preview"] = (
+                        reply.get("text") or reply.get("caption") or ""
+                    )[:140]
+                    author = reply.get("from") if isinstance(reply.get("from"), dict) else {}
+                    values["reply_to_author"] = author.get("first_name") or ""
+                    values["reply_to_direction"] = self._direction_for_sender(reply)
         try:
             with self.env.cr.savepoint():
                 message_record = self.env["uniom.message"].create(values)

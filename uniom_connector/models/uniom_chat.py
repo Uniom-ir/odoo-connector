@@ -4,6 +4,7 @@
 incoming and outgoing message into a messenger-like thread with a quick
 reply box — the WhatsApp-connector style UI, on top of the same queue."""
 
+import json
 import logging
 
 from psycopg2 import IntegrityError
@@ -208,7 +209,7 @@ class UniomChat(models.Model):
     # ------------------------------------------------------------------
     # Reply from the thread view / chat dashboard
     # ------------------------------------------------------------------
-    def _queue_outbound(self, body, attachment=None):
+    def _queue_outbound(self, body, attachment=None, reply_to=None):
         """Queue one outbound message through this conversation and attempt
         immediate delivery. Returns the uniom.message record."""
         self.ensure_one()
@@ -229,6 +230,20 @@ class UniomChat(models.Model):
             "record_res_id": self.partner_id.id,
             "record_name": self.partner_id.name,
         }
+        if reply_to:
+            replied = self.env["uniom.message"].browse(int(reply_to)).exists()
+            if replied and replied.chat_session_id == self and replied.uniom_message_id:
+                values.update(
+                    {
+                        "reply_to_uniom_id": replied.uniom_message_id or False,
+                        "reply_to_preview": (replied.body or "")[:140],
+                        "reply_to_author": (
+                            replied.partner_id.name if replied.direction == "in"
+                            else self.env.user.name
+                        ),
+                        "reply_to_direction": replied.direction,
+                    }
+                )
         if attachment:
             is_image = (attachment.mimetype or "").startswith("image/")
             values.update(
@@ -262,16 +277,16 @@ class UniomChat(models.Model):
         )
         return "left" if side == "left" else "right"
 
-    def action_send_dashboard_reply(self, body):
+    def action_send_dashboard_reply(self, body, reply_to_message_id=None):
         """Send one reply from the OWL chat dashboard (client action)."""
         self.ensure_one()
         body = (body or "").strip()
         if not body:
             raise UserError(_("Write a reply first."))
-        message = self._queue_outbound(body)
+        message = self._queue_outbound(body, reply_to=reply_to_message_id)
         return message.read(["state", "error_message"])[0]
 
-    def action_send_dashboard_attachment(self, attachment_id, caption=""):
+    def action_send_dashboard_attachment(self, attachment_id, caption="", reply_to_message_id=None):
         """Send a file from the OWL chat dashboard (client action)."""
         self.ensure_one()
         try:
@@ -293,7 +308,9 @@ class UniomChat(models.Model):
         if attachment.create_uid != self.env.user:
             raise UserError(_("Invalid attachment."))
         message = self._queue_outbound(
-            (caption or "").strip()[:1024], attachment=attachment
+            (caption or "").strip()[:1024],
+            attachment=attachment,
+            reply_to=reply_to_message_id,
         )
         return message.read(["state", "error_message"])[0]
 
@@ -651,6 +668,12 @@ class UniomChat(models.Model):
         if not latest:
             raise UserError(_("There is no incoming message to mark unread."))
         latest.write({"is_read": False})
+        try:
+            self.connection_id.sudo()._call(
+                "markChatUnread", {"chat_id": self.chat_id}
+            )
+        except Exception:  # noqa: BLE001 - local badge already reflects it
+            _logger.debug("Uniom: markChatUnread failed for chat %s", self.id, exc_info=True)
         return True
 
     def action_mark_read(self):
@@ -659,8 +682,24 @@ class UniomChat(models.Model):
         self.message_ids.filtered(
             lambda message: message.direction == "in" and not message.is_read
         ).write({"is_read": True})
+        latest = (
+            self.message_ids.filtered(
+                lambda message: message.direction == "in"
+                and message.uniom_message_id
+            )
+            .sorted(
+                lambda message: (message.date_sent or message.create_date or "", message.id),
+                reverse=True,
+            )[:1]
+        )
+        payload = {"chat_id": self.chat_id}
+        if latest:
+            try:
+                payload["message_id"] = int(latest.uniom_message_id)
+            except (TypeError, ValueError):
+                payload["message_id"] = latest.uniom_message_id
         try:
-            self.connection_id.sudo()._call("markChatRead", {"chat_id": self.chat_id})
+            self.connection_id.sudo()._call("markChatRead", payload)
         except Exception:  # noqa: BLE001 - read receipts are best effort
             # Bale self-chats (and some platforms) answer 404 here even
             # though the local badge is already cleared — never surface it.
@@ -720,18 +759,59 @@ class UniomChat(models.Model):
         best = max(sizes, key=lambda s: (s.get("file_size") or 0), default=None) or {}
         file_id = best.get("file_id")
         if not file_id:
+            self.write({"messenger_photo_updated_at": fields.Datetime.now()})
             return True
         try:
             content = self.connection_id.sudo()._download_file_bytes(file_id)
-        except Exception:  # noqa: BLE001 - download failures just skip
+        except Exception:  # noqa: BLE001 - some platforms (Bale) expose
+            # profile photos in getUserProfilePhotos but refuse getFile for
+            # them; do not hammer the gateway on every presence refresh
             _logger.info("Uniom: photo download failed for chat %s", self.id, exc_info=True)
+            self.write({"messenger_photo_updated_at": fields.Datetime.now()})
             return True
         if content:
-            self.write(
-                {
-                    "messenger_photo": BinaryBytes(content),
-                    "messenger_photo_updated_at": fields.Datetime.now(),
-                }
+            values = {
+                "messenger_photo": BinaryBytes(content),
+                "messenger_photo_updated_at": fields.Datetime.now(),
+            }
+            self.write(values)
+            # show the same picture on the linked contact when it has no
+            # custom avatar yet (Discuss, kanban and chatter use it too)
+            if self.partner_id and not self.partner_id.image_1920:
+                try:
+                    self.partner_id.sudo().write({"image_1920": BinaryBytes(content)})
+                except Exception:  # noqa: BLE001 - contact photo is a bonus
+                    pass
+        return True
+
+    def action_sync_pinned(self):
+        """Mirror the messenger's pinned message (getChat.pinned_message)."""
+        self.ensure_one()
+        try:
+            chat = (
+                self.connection_id.sudo()._call(
+                    "getChat", {"chat_id": self.chat_id}
+                )
+                or {}
+            )
+        except Exception:  # noqa: BLE001 - pins are cosmetic
+            _logger.info("Uniom: pinned sync failed for chat %s", self.id, exc_info=True)
+            return True
+        pinned = chat.get("pinned_message") if isinstance(chat, dict) else None
+        pinned_id = pinned.get("message_id") if isinstance(pinned, dict) else None
+        pinned_id = str(pinned_id) if pinned_id is not None else False
+        messages = self.message_ids.filtered(lambda message: message.is_pinned)
+        if not pinned_id:
+            # platforms that do not report pinned_message keep the local
+            # pin set by action_toggle_pin instead of clearing it silently
+            return False
+        target = messages.filtered(
+            lambda message: message.uniom_message_id == pinned_id
+        )[:1]
+        (messages - target)._backend_write({"is_pinned": False, "pinned_at": False})
+        if target and not target.is_pinned:
+            target._backend_write(
+                {"is_pinned": True, "pinned_at": fields.Datetime.now()}
             )
         return True
 
@@ -797,28 +877,45 @@ class UniomChat(models.Model):
                 continue
             kind = connection._detect_message_kind(item)
             body = connection._compose_message_body(item, kind)
+            values = {
+                "connection_id": connection.id,
+                "chat_session_id": self.id,
+                "direction": direction,
+                "state": "sent",
+                "chat_id": self.chat_id,
+                "partner_id": self.partner_id.id,
+                "body": body,
+                "message_kind": kind,
+                "uniom_message_id": message_key,
+                "is_read": True,
+                "date_sent": _datetime_from_timestamp(item.get("date"))
+                or fields.Datetime.now(),
+                "company_id": company.id,
+                "record_res_model": "res.partner" if self.partner_id else False,
+                "record_res_id": self.partner_id.id or False,
+                "record_name": self.partner_id.name or False,
+            }
+            entities = item.get("entities")
+            if entities:
+                values["entities_json"] = json.dumps(
+                    entities, ensure_ascii=False, default=str
+                )[:16000]
+            reply = item.get("reply_to_message")
+            reply_id = item.get("reply_to_message_id")
+            if reply_id is None and isinstance(reply, dict):
+                reply_id = reply.get("message_id")
+            if reply_id is not None:
+                values["reply_to_uniom_id"] = str(reply_id)
+                if isinstance(reply, dict):
+                    values["reply_to_preview"] = (
+                        reply.get("text") or reply.get("caption") or ""
+                    )[:140]
+                    author = reply.get("from") if isinstance(reply.get("from"), dict) else {}
+                    values["reply_to_author"] = author.get("first_name") or ""
+                    values["reply_to_direction"] = connection._direction_for_sender(reply)
             # uniom_backfill tells create() the whole page is historical and
             # must not repopulate the unread badge
-            self.env["uniom.message"].with_context(uniom_backfill=True).create(
-                {
-                    "connection_id": connection.id,
-                    "chat_session_id": self.id,
-                    "direction": direction,
-                    "state": "sent",
-                    "chat_id": self.chat_id,
-                    "partner_id": self.partner_id.id,
-                    "body": body,
-                    "message_kind": kind,
-                    "uniom_message_id": message_key,
-                    "is_read": True,
-                    "date_sent": _datetime_from_timestamp(item.get("date"))
-                    or fields.Datetime.now(),
-                    "company_id": company.id,
-                    "record_res_model": "res.partner" if self.partner_id else False,
-                    "record_res_id": self.partner_id.id or False,
-                    "record_name": self.partner_id.name or False,
-                }
-            )
+            self.env["uniom.message"].with_context(uniom_backfill=True).create(values)
             existing.add(message_key)
             loaded += 1
         return {"loaded": loaded, "fixed": fixed}

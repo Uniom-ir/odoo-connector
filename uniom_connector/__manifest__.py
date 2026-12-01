@@ -44,7 +44,7 @@ Highlights
     "support": "support@uniom.ir",
     "website": "https://uniom.ir",
     "category": "Discuss",
-    "version": "20.0.1.1.3",
+    "version": "20.0.1.2.0",
     "license": "LGPL-3",
     "development_status": "Production/Stable",
     "depends": [
@@ -87,9 +87,6 @@ Highlights
         "views/account_move_views.xml",
         "views/stock_picking_views.xml",
         "views/uniom_menus.xml",
-    ],
-    "demo": [
-        "demo/uniom_demo.xml",
     ],
     "images": [
         "static/description/banner.png",

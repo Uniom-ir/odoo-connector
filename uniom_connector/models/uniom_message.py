@@ -170,6 +170,17 @@ class UniomMessage(models.Model):
     deleted_on_messenger = fields.Boolean(
         copy=False, help="The message was deleted on the messenger side."
     )
+    reply_to_uniom_id = fields.Char(
+        copy=False, help="Gateway id of the message this one replies to."
+    )
+    reply_to_preview = fields.Char(copy=False)
+    reply_to_author = fields.Char(copy=False)
+    reply_to_direction = fields.Char(copy=False)
+    is_pinned = fields.Boolean(copy=False, index=True)
+    pinned_at = fields.Datetime(copy=False)
+    entities_json = fields.Text(
+        copy=False, help="Raw Telegram-style entities of the message body."
+    )
     error_message = fields.Text(copy=False)
     retry_count = fields.Integer(default=0, copy=False)
     next_attempt = fields.Datetime(
@@ -451,17 +462,35 @@ class UniomMessage(models.Model):
         self._backend_write({"error_message": False})
         connection = self.connection_id.sudo()
         attachment = self._ensure_document()
+        reply_payload = {}
+        reply_id = (self.reply_to_uniom_id or "").strip()
+        if reply_id:
+            try:
+                reply_payload["reply_to_message_id"] = int(reply_id)
+            except (TypeError, ValueError):
+                reply_payload["reply_to_message_id"] = reply_id
         message_kind = "text"
         if attachment:
-            is_image = (attachment.mimetype or "").startswith("image/")
-            message_kind = "photo" if is_image else "document"
-            method = "sendPhoto" if is_image else "sendDocument"
-            file_field = "photo" if is_image else "document"
+            mimetype = (attachment.mimetype or "").lower()
+            method = "sendDocument"
+            file_field = "document"
+            message_kind = "document"
+            if mimetype.startswith("image/") and mimetype != "image/gif":
+                method, file_field, message_kind = "sendPhoto", "photo", "photo"
+            elif mimetype == "image/gif":
+                method, file_field, message_kind = "sendAnimation", "animation", "video"
+            elif mimetype.startswith("video/"):
+                method, file_field, message_kind = "sendVideo", "video", "video"
+            elif mimetype in ("audio/ogg", "audio/opus", "audio/webm"):
+                method, file_field, message_kind = "sendVoice", "voice", "voice"
+            elif mimetype.startswith("audio/"):
+                method, file_field, message_kind = "sendAudio", "audio", "audio"
             result = connection._call(
                 method,
                 payload={
                     "chat_id": self.chat_id,
                     "caption": (self.body or "")[:1024] or None,
+                    **reply_payload,
                 },
                 files={
                     file_field: (
@@ -474,7 +503,11 @@ class UniomMessage(models.Model):
         else:
             result = connection._call(
                 "sendMessage",
-                payload={"chat_id": self.chat_id, "text": self.body or ""},
+                payload={
+                    "chat_id": self.chat_id,
+                    "text": self.body or "",
+                    **reply_payload,
+                },
             )
         gateway_message_id = (result or {}).get("message_id")
         self._backend_write(
@@ -740,21 +773,106 @@ class UniomMessage(models.Model):
         if not targets:
             raise UserError(_("Pick at least one conversation."))
         created = self.env["uniom.message"]
+        gateway_forwarded = 0
         for chat in targets:
             if not chat.connection_id or not chat.chat_id:
                 continue
-            message = chat._queue_outbound(
-                self.body or "", attachment=self.attachment_id or None
-            )
-            if self.attachment_id and self.message_kind in (
-                "video",
-                "audio",
-                "voice",
-                "sticker",
-            ):
-                message._backend_write({"message_kind": self.message_kind})
+            message = None
+            if self.uniom_message_id:
+                try:
+                    result = self.connection_id.sudo()._call(
+                        "forwardMessage",
+                        {
+                            "chat_id": chat.chat_id,
+                            "from_chat_id": self.chat_id,
+                            "message_id": int(self.uniom_message_id),
+                        },
+                    ) or {}
+                except Exception:  # noqa: BLE001 - fall back to a plain copy
+                    result = {}
+                forwarded_id = result.get("message_id")
+                if forwarded_id:
+                    message = self.env["uniom.message"].create(
+                        {
+                            "connection_id": chat.connection_id.id,
+                            "chat_session_id": chat.id,
+                            "direction": "out",
+                            "state": "sent",
+                            "chat_id": chat.chat_id,
+                            "partner_id": chat.partner_id.id,
+                            "body": self.body or "",
+                            "message_kind": self.message_kind or "text",
+                            "uniom_message_id": str(forwarded_id),
+                            "date_sent": fields.Datetime.now(),
+                            "company_id": (chat.company_id or self.company_id).id,
+                            "record_res_model": "res.partner",
+                            "record_res_id": chat.partner_id.id,
+                            "record_name": chat.partner_id.name,
+                        }
+                    )
+                    chat._touch_from(message)
+                    gateway_forwarded += 1
+            if not message:
+                message = chat._queue_outbound(
+                    self.body or "", attachment=self.attachment_id or None
+                )
+                if self.attachment_id and self.message_kind in (
+                    "video",
+                    "audio",
+                    "voice",
+                    "sticker",
+                ):
+                    message._backend_write({"message_kind": self.message_kind})
             created |= message
-        return {"forwarded": len(created), "chat_ids": targets.ids}
+        return {
+            "forwarded": len(created),
+            "gateway_forwarded": gateway_forwarded,
+            "chat_ids": targets.ids,
+        }
+
+    def action_toggle_pin(self):
+        """Pin/unpin this message on the messenger and reflect it locally."""
+        self.ensure_one()
+        if not self.uniom_message_id:
+            raise UserError(_("This message is not on the messenger yet."))
+        pin = not self.is_pinned
+        payload = {"chat_id": self.chat_id}
+        try:
+            payload["message_id"] = int(self.uniom_message_id)
+        except (TypeError, ValueError):
+            payload["message_id"] = self.uniom_message_id
+        self.connection_id.sudo()._call(
+            "pinChatMessage" if pin else "unpinChatMessage", payload
+        )
+        siblings = self.search(
+            [("chat_session_id", "=", self.chat_session_id.id), ("is_pinned", "=", True)]
+        )
+        if siblings:
+            siblings._backend_write({"is_pinned": False, "pinned_at": False})
+        self._backend_write(
+            {"is_pinned": pin, "pinned_at": fields.Datetime.now() if pin else False}
+        )
+        return pin
+
+    @api.model
+    def action_sync_chat_states(self, chat_id):
+        """Refresh ticks for the visible thread (client polling)."""
+        try:
+            chat_id = int(chat_id)
+        except (TypeError, ValueError):
+            return True
+        messages = self.search(
+            [
+                ("chat_session_id", "=", chat_id),
+                ("direction", "=", "out"),
+                ("state", "=", "sent"),
+                ("uniom_message_id", "!=", False),
+            ],
+            limit=50,
+            order="date_sent desc",
+        )
+        messages.action_sync_states()
+        return True
 
     # ------------------------------------------------------------------
     # Queue cron

@@ -57,6 +57,12 @@ const MESSAGE_FIELDS = [
     "is_read",
     "attachment_ids",
     "chat_session_id",
+    "reply_to_uniom_id",
+    "reply_to_preview",
+    "reply_to_author",
+    "reply_to_direction",
+    "is_pinned",
+    "entities_json",
 ];
 
 const ATTACHMENT_FIELDS = ["name", "mimetype", "file_size"];
@@ -73,6 +79,13 @@ const SEARCH_DEBOUNCE_MS = 300;
 const POLL_INTERVAL_MS = 8000;
 const TYPING_THROTTLE_MS = 5000;
 const PIN_TOLERANCE_PX = 48;
+const SIDEBAR_MIN_WIDTH = 280;
+const SIDEBAR_MAX_WIDTH = 560;
+const SIDEBAR_DEFAULT_WIDTH = 340;
+const PRESENCE_REFRESH_MS = 5 * 60 * 1000;
+const STATE_SYNC_MS = 60 * 1000;
+const SIDEBAR_WIDTH_KEY = "uniom_sidebar_width";
+
 
 // Messenger platforms with a bundled official icon, mirroring the `platform`
 // selection on uniom.connection. Filenames follow the Uniom frontend assets
@@ -134,6 +147,10 @@ export class UniomChatDashboard extends Component {
         this._polling = false;
         this._lastTypingAt = 0;
         this._lastErrorAt = 0;
+        this._lastPresenceAt = 0;
+        this._lastStateSyncAt = 0;
+        this._dragDepth = 0;
+        this._objectUrls = [];
         this._manualUnread = new Set();
         this._attachmentCache = new Map();
         this._optionalChatFields = [];
@@ -169,6 +186,12 @@ export class UniomChatDashboard extends Component {
             lastDirectionByChat: {},
             menu: null,
             forward: null,
+            replyTo: null,
+            pinnedOpen: false,
+            sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
+            lightbox: null,
+            pendingFiles: [],
+            dragActive: false,
         });
 
         onWillStart(async () => {
@@ -189,11 +212,29 @@ export class UniomChatDashboard extends Component {
                 if (ev.key === "Escape") {
                     this.closeMessageMenu();
                     this.closeForward();
+                    this.closeLightbox();
+                    this.closePinnedPanel();
+                    this.cancelReply();
+                }
+                if (this.state.lightbox) {
+                    if (ev.key === "ArrowRight") {
+                        this.stepLightbox(1);
+                    } else if (ev.key === "ArrowLeft") {
+                        this.stepLightbox(-1);
+                    }
                 }
             };
             document.addEventListener("visibilitychange", this._onVisibilityChange);
             document.addEventListener("keydown", this._onKeydown);
             routerBus.addEventListener("ROUTE_CHANGE", this._onRouteChange);
+            try {
+                const saved = Number(window.localStorage.getItem(SIDEBAR_WIDTH_KEY));
+                if (saved >= SIDEBAR_MIN_WIDTH && saved <= SIDEBAR_MAX_WIDTH) {
+                    this.state.sidebarWidth = saved;
+                }
+            } catch {
+                // private mode without storage: keep the default width
+            }
             const chatId = this.routeChatId();
             if (chatId) {
                 this.openChatById(chatId);
@@ -202,6 +243,7 @@ export class UniomChatDashboard extends Component {
 
         onWillUnmount(() => {
             this._destroyed = true;
+            this.releaseObjectUrls();
             this.stopBus();
             this.stopPolling();
             this.clearTimer("search");
@@ -303,6 +345,18 @@ export class UniomChatDashboard extends Component {
             groupChat: _t("Group"),
             supergroupChat: _t("Supergroup"),
             channelChat: _t("Channel"),
+            reply: _t("Reply"),
+            repliedMessage: _t("Replied message"),
+            pin: _t("Pin"),
+            unpin: _t("Unpin"),
+            pinnedMessages: _t("Pinned messages"),
+            sentByYou: _t("You"),
+            viewPhoto: _t("View media"),
+            download: _t("Download"),
+            previous: _t("Previous"),
+            next: _t("Next"),
+            dropFiles: _t("Drop files here to attach them"),
+            resizeSidebar: _t("Resize the conversation list"),
         };
     }
 
@@ -507,6 +561,8 @@ export class UniomChatDashboard extends Component {
         // like opening a chat in Telegram does
         this._manualUnread.delete(chatId);
         this.markRead(chatId);
+        this.syncPinned();
+        this.syncThreadStates();
         this.focusComposer();
     }
 
@@ -646,6 +702,21 @@ export class UniomChatDashboard extends Component {
      * Paging by date_sent (not local id) is what makes backfilled history
      * land in the right place: the inserted rows carry new local ids.
      */
+    onThreadScroll() {
+        if (
+            this.state.loadingOlder ||
+            this.state.loadingMessages ||
+            !this.state.hasMoreHistory ||
+            !this.state.messages.length
+        ) {
+            return;
+        }
+        const element = this.threadRef();
+        if (element && element.scrollTop < 80) {
+            this.loadOlder();
+        }
+    }
+
     async loadOlder() {
         const chatId = this.state.activeId;
         if (!chatId || this.state.loadingOlder || !this.state.hasMoreHistory) {
@@ -753,19 +824,269 @@ export class UniomChatDashboard extends Component {
         }
     }
 
-    async syncPresence() {
-        if (!this.state.activeId || this.state.syncingPresence) {
+    backgroundPresence() {
+        const chatId = this.state.activeId;
+        if (!chatId || Date.now() - this._lastPresenceAt < PRESENCE_REFRESH_MS) {
             return;
         }
-        this.state.syncingPresence = true;
+        this._lastPresenceAt = Date.now();
+        this.orm
+            .call("uniom.chat", "action_sync_presence", [[chatId]])
+            .then(() => this.refreshSidebar())
+            .catch(() => {});
+    }
+
+    backgroundStateSync() {
+        const chatId = this.state.activeId;
+        if (!chatId || Date.now() - this._lastStateSyncAt < STATE_SYNC_MS) {
+            return;
+        }
+        this._lastStateSyncAt = Date.now();
+        this.syncThreadStates();
+    }
+
+    syncThreadStates() {
+        const chatId = this.state.activeId;
+        if (!chatId) {
+            return;
+        }
+        this.orm
+            .call("uniom.message", "action_sync_chat_states", [[chatId]])
+            .then(() => this.syncThread())
+            .catch(() => {});
+    }
+
+    syncPinned() {
+        const chatId = this.state.activeId;
+        if (!chatId || this._syncingPinned) {
+            return;
+        }
+        this._syncingPinned = true;
+        this.orm
+            .call("uniom.chat", "action_sync_pinned", [[chatId]])
+            .then(() => this.syncThread())
+            .catch(() => {})
+            .finally(() => {
+                this._syncingPinned = false;
+            });
+    }
+
+    // ------------------------------------------------------------------
+    // Reply / pin / lightbox
+    // ------------------------------------------------------------------
+    replyToMessage(message) {
+        this.closeMessageMenu();
+        if (!message || message.deleted || message.optimistic) {
+            return;
+        }
+        this.state.replyTo = message;
+        this.focusComposer();
+    }
+
+    cancelReply() {
+        this.state.replyTo = null;
+    }
+
+    replyPreviewBody() {
+        const message = this.state.replyTo;
+        if (!message) {
+            return "";
+        }
+        const body = (message.body || "").trim();
+        if (body) {
+            return body;
+        }
+        return this.kindLabel(message.kind || message.message_kind);
+    }
+
+    replyPreviewAuthor() {
+        const message = this.state.replyTo;
+        if (!message) {
+            return "";
+        }
+        return message.direction === "out"
+            ? _t("You")
+            : this.state.activeChat
+              ? this.state.activeChat.display_name
+              : "";
+    }
+
+    quoteAuthor(message) {
+        if (!message) {
+            return "";
+        }
+        if (message.reply_to_direction === "out") {
+            return _t("You");
+        }
+        return message.reply_to_author || this.labels.repliedMessage;
+    }
+
+    get pinnedMessages() {
+        return this.state.messages.filter((message) => message.is_pinned);
+    }
+
+    togglePinnedPanel() {
+        this.state.pinnedOpen = !this.state.pinnedOpen;
+    }
+
+    closePinnedPanel() {
+        this.state.pinnedOpen = false;
+    }
+
+    async togglePin(message) {
+        this.closeMessageMenu();
+        if (!message || !message.uniom_message_id) {
+            return;
+        }
         try {
-            await this.orm.call("uniom.chat", "action_sync_presence", [[this.state.activeId]]);
-            await this.refreshSidebar();
+            const pinned = await this.orm.call("uniom.message", "action_toggle_pin", [
+                [message.id],
+            ]);
+            message.is_pinned = Boolean(pinned);
+            this.notificationService.add(
+                pinned ? _t("Message pinned") : _t("Message unpinned"),
+                { type: "success" }
+            );
+            await this.syncThread();
         } catch (error) {
             this.notifyError(error);
-        } finally {
-            this.state.syncingPresence = false;
         }
+    }
+
+    scrollToMessage(target) {
+        this.state.pinnedOpen = false;
+        let message = target;
+        if (typeof target !== "object" && target !== null) {
+            message = this.state.messages.find(
+                (row) => String(row.uniom_message_id) === String(target)
+            );
+        }
+        if (!message) {
+            return;
+        }
+        const element = document.querySelector(
+            `[data-uniom-message-id="${message.id}"]`
+        );
+        if (element) {
+            element.scrollIntoView({ behavior: "smooth", block: "center" });
+            element.classList.add("o_uniom_bubble_flash");
+            window.setTimeout(() => element.classList.remove("o_uniom_bubble_flash"), 1200);
+        }
+    }
+
+    openLightbox(attachment, message) {
+        const items = [];
+        for (const row of this.state.messages) {
+            for (const att of row.attachments || []) {
+                if (att.isImage || att.isVideo) {
+                    items.push({ attachment: att, message: row });
+                }
+            }
+        }
+        const index = items.findIndex(
+            (item) => item.attachment.id === attachment.id
+        );
+        this.state.lightbox = {
+            items,
+            index: index >= 0 ? index : 0,
+        };
+    }
+
+    closeLightbox() {
+        this.state.lightbox = null;
+    }
+
+    stepLightbox(delta) {
+        const lightbox = this.state.lightbox;
+        if (!lightbox || !lightbox.items.length) {
+            return;
+        }
+        const count = lightbox.items.length;
+        lightbox.index = (lightbox.index + delta + count) % count;
+    }
+
+    lightboxItem() {
+        const lightbox = this.state.lightbox;
+        if (!lightbox || !lightbox.items.length) {
+            return null;
+        }
+        return lightbox.items[lightbox.index] || null;
+    }
+
+    // ------------------------------------------------------------------
+    // Entity rendering (Telegram message entities)
+    // ------------------------------------------------------------------
+    messageTokens(message) {
+        let entities = null;
+        try {
+            entities = message.entities_json ? JSON.parse(message.entities_json) : null;
+        } catch {
+            entities = null;
+        }
+        const body = message.body || "";
+        if (!Array.isArray(entities) || !entities.length || !body) {
+            return null;
+        }
+        const sorted = entities
+            .filter((entity) => entity && Number.isInteger(entity.offset))
+            .sort((first, second) => first.offset - second.offset);
+        const tokens = [];
+        let cursor = 0;
+        for (const entity of sorted) {
+            const start = entity.offset;
+            const end = start + (entity.length || 0);
+            if (start < cursor || start < 0 || end > body.length || end <= start) {
+                continue;
+            }
+            if (start > cursor) {
+                tokens.push({ text: body.slice(cursor, start), kind: "" });
+            }
+            const text = body.slice(start, end);
+            const type = entity.type || "";
+            const token = { text, kind: type, url: "" };
+            if (type === "text_link") {
+                token.url = this.safeEntityUrl(entity.url);
+            } else if (type === "url") {
+                token.url = this.safeEntityUrl(text);
+            } else if (type === "email") {
+                token.url = `mailto:${text}`;
+            } else if (type === "phone_number") {
+                token.url = `tel:${text.replace(/[^\d+]/g, "")}`;
+            }
+            tokens.push(token);
+            cursor = end;
+        }
+        if (cursor < body.length) {
+            tokens.push({ text: body.slice(cursor), kind: "" });
+        }
+        return tokens.length ? tokens : null;
+    }
+
+    safeEntityUrl(url) {
+        if (!url) {
+            return "";
+        }
+        const text = String(url);
+        return /^(https?:|tg:|mailto:|tel:)/i.test(text) ? text : "";
+    }
+
+    tokenClass(kind) {
+        const map = {
+            bold: "o_uniom_entity_bold",
+            italic: "o_uniom_entity_italic",
+            underline: "o_uniom_entity_underline",
+            strikethrough: "o_uniom_entity_strike",
+            code: "o_uniom_entity_code",
+            pre: "o_uniom_entity_pre",
+            spoiler: "o_uniom_entity_spoiler",
+            blockquote: "o_uniom_entity_quote",
+            expandable_blockquote: "o_uniom_entity_quote",
+            mention: "o_uniom_entity_mention",
+            hashtag: "o_uniom_entity_hashtag",
+            bot_command: "o_uniom_entity_mention",
+            cashtag: "o_uniom_entity_mention",
+        };
+        return map[kind] || "";
     }
 
     // ------------------------------------------------------------------
@@ -895,6 +1216,8 @@ export class UniomChatDashboard extends Component {
             await this.refreshSidebar();
             if (this.state.activeId) {
                 await this.syncThread();
+                this.backgroundPresence();
+                this.backgroundStateSync();
             }
         } finally {
             this._polling = false;
@@ -1015,31 +1338,51 @@ export class UniomChatDashboard extends Component {
     async sendReply() {
         const body = (this.composerRef() ? this.composerRef().value : "").trim();
         const chatId = this.state.activeId;
-        if (!body || !chatId || this.state.sending || this.state.uploading) {
+        const files = this.state.pendingFiles.slice();
+        if ((!body && !files.length) || !chatId || this.state.sending || this.state.uploading) {
             return;
         }
+        const replyId = this.state.replyTo ? this.state.replyTo.id : null;
         this.state.sending = true;
         this.clearComposer();
-        const pending = this.makePendingMessage(body);
-        this.state.messages = this.applyDayDividers([...this.state.messages, pending]);
-        this.state.lastDirectionByChat[chatId] = "out";
-        await this.nextFrame();
-        this.scrollToBottom();
-
-        let result = null;
-        try {
-            result = await this.orm.call("uniom.chat", "action_send_dashboard_reply", [[chatId]], {
-                body,
-            });
-        } catch (error) {
-            this.removePendingMessage(pending);
-            this.restoreComposer(body);
-            this.state.sending = false;
-            this.notifyError(error);
-            return;
+        let pending = null;
+        if (body) {
+            pending = this.makePendingMessage(body);
+            this.state.messages = this.applyDayDividers([...this.state.messages, pending]);
+            this.state.lastDirectionByChat[chatId] = "out";
+            await this.nextFrame();
+            this.scrollToBottom();
         }
-        this.removePendingMessage(pending);
-        this.state.sending = false;
+        try {
+            if (files.length) {
+                await this.sendFiles(chatId, files, body, replyId);
+            } else {
+                const result = await this.orm.call(
+                    "uniom.chat",
+                    "action_send_dashboard_reply",
+                    [[chatId]],
+                    { body, reply_to_message_id: replyId }
+                );
+                this.handleTextResult(result, body);
+            }
+            this.state.replyTo = null;
+        } catch (error) {
+            if (pending) {
+                this.removePendingMessage(pending);
+            }
+            this.restoreComposer(body);
+            this.notifyError(error);
+        } finally {
+            if (pending) {
+                this.removePendingMessage(pending);
+            }
+            this.state.sending = false;
+            await Promise.all([this.refreshSidebar(), this.syncThread()]);
+            this.focusComposer();
+        }
+    }
+
+    handleTextResult(result, body) {
         const state = result && result.state;
         if (!result || state === "error" || state === "canceled") {
             this.notificationService.add(
@@ -1050,9 +1393,8 @@ export class UniomChatDashboard extends Component {
                     sticky: true,
                 }
             );
+            this.restoreComposer(body);
         } else if (state !== "sent" || result.error_message) {
-            // Queued for an automatic retry, or the gateway outcome is
-            // unknown (HTTP 504): warn without pretending it failed.
             this.notificationService.add(
                 result.error_message ||
                     _t("The message is queued and will be retried automatically."),
@@ -1063,8 +1405,52 @@ export class UniomChatDashboard extends Component {
                 }
             );
         }
-        await Promise.all([this.refreshSidebar(), this.syncThread()]);
-        this.focusComposer();
+    }
+
+    handleAttachmentResult(result) {
+        const failed = result && ((result.state && result.state !== "sent") || result.error_message);
+        if (failed) {
+            this.notificationService.add(
+                result.error_message || _t("The attachment could not be sent."),
+                {
+                    title: this.labels.attachmentNotSent,
+                    type: "warning",
+                    sticky: true,
+                }
+            );
+        }
+    }
+
+    async sendFiles(chatId, files, caption, replyId) {
+        this.state.uploading = true;
+        try {
+            for (let index = 0; index < files.length; index += 1) {
+                const item = files[index];
+                const action = item.isImage
+                    ? "upload_photo"
+                    : item.isVideo
+                      ? "upload_video"
+                      : "upload_document";
+                await this.orm
+                    .call("uniom.chat", "action_send_chat_action", [[chatId]], { action })
+                    .catch(() => {});
+                const attachment = await this.uploadAttachment(item.file, chatId);
+                const result = await this.orm.call(
+                    "uniom.chat",
+                    "action_send_dashboard_attachment",
+                    [[chatId]],
+                    {
+                        attachment_id: attachment.id,
+                        caption: index === 0 ? caption : "",
+                        reply_to_message_id: replyId,
+                    }
+                );
+                this.handleAttachmentResult(result);
+                this.removePendingFile(item, false);
+            }
+        } finally {
+            this.state.uploading = false;
+        }
     }
 
     get timeFormat() {
@@ -1111,43 +1497,132 @@ export class UniomChatDashboard extends Component {
         }
     }
 
-    async onFilePicked(ev) {
-        const file = ev.target.files && ev.target.files[0];
+    onFilePicked(ev) {
+        // copy before resetting: the FileList is live and empties with value
+        const files = Array.from(ev.target.files || []);
         ev.target.value = "";
-        if (!file || !this.state.activeId || this.state.uploading) {
+        this.addFiles(files);
+    }
+
+    addFiles(fileList) {
+        if (!this.state.activeId) {
             return;
         }
-        const chatId = this.state.activeId;
-        const caption = (this.composerRef() ? this.composerRef().value : "").trim();
-        this.state.uploading = true;
-        try {
-            const attachment = await this.uploadAttachment(file, chatId);
-            const result = await this.orm.call(
-                "uniom.chat",
-                "action_send_dashboard_attachment",
-                [[chatId]],
-                { attachment_id: attachment.id, caption }
-            );
-            const failed =
-                result &&
-                ((result.state && result.state !== "sent") || result.error_message);
-            if (failed) {
-                this.notificationService.add(
-                    result.error_message || _t("The attachment could not be sent."),
-                    {
-                        title: this.labels.attachmentNotSent,
-                        type: "warning",
-                        sticky: true,
-                    }
-                );
-            } else if (this.state.activeId === chatId) {
-                this.clearComposer();
+        const room = 10 - this.state.pendingFiles.length;
+        if (room <= 0) {
+            return;
+        }
+        const accepted = [];
+        for (const file of Array.from(fileList || []).slice(0, room)) {
+            if (!file) {
+                continue;
             }
-            await Promise.all([this.refreshSidebar(), this.syncThread()]);
-        } catch (error) {
-            this.notifyError(error);
-        } finally {
-            this.state.uploading = false;
+            const isImage = (file.type || "").startsWith("image/");
+            const isVideo = (file.type || "").startsWith("video/");
+            const previewUrl = isImage || isVideo ? URL.createObjectURL(file) : "";
+            if (previewUrl) {
+                this._objectUrls.push(previewUrl);
+            }
+            accepted.push({
+                key: `upload-${++this._pendingSeq}`,
+                file,
+                name: file.name || _t("Attachment"),
+                size: file.size,
+                isImage,
+                isVideo,
+                previewUrl,
+            });
+        }
+        if (!accepted.length) {
+            return;
+        }
+        this.state.pendingFiles = [...this.state.pendingFiles, ...accepted];
+        this.state.uploading = false;
+        this.sendTypingAction();
+    }
+
+    removePendingFile(item, revoke = true) {
+        this.state.pendingFiles = this.state.pendingFiles.filter(
+            (pending) => pending.key !== item.key
+        );
+        if (revoke && item.previewUrl) {
+            try {
+                URL.revokeObjectURL(item.previewUrl);
+            } catch {
+                // already released
+            }
+            this._objectUrls = this._objectUrls.filter((url) => url !== item.previewUrl);
+        }
+    }
+
+    clearPendingFiles() {
+        for (const item of this.state.pendingFiles) {
+            if (item.previewUrl) {
+                try {
+                    URL.revokeObjectURL(item.previewUrl);
+                } catch {
+                    // already released
+                }
+            }
+        }
+        this.state.pendingFiles = [];
+        this._objectUrls = [];
+    }
+
+    releaseObjectUrls() {
+        for (const url of this._objectUrls) {
+            try {
+                URL.revokeObjectURL(url);
+            } catch {
+                // already released
+            }
+        }
+        this._objectUrls = [];
+    }
+
+    pendingPreviewStyle(item) {
+        return item.previewUrl ? `background-image:url("${item.previewUrl}")` : "";
+    }
+
+    onComposerPaste(ev) {
+        const files = ev.clipboardData && ev.clipboardData.files;
+        if (files && files.length) {
+            ev.preventDefault();
+            this.addFiles(files);
+        }
+    }
+
+    onThreadDragEnter(ev) {
+        ev.preventDefault();
+        if (!this.state.activeId) {
+            return;
+        }
+        this._dragDepth += 1;
+        this.state.dragActive = true;
+    }
+
+    onThreadDragOver(ev) {
+        ev.preventDefault();
+        if (ev.dataTransfer) {
+            ev.dataTransfer.dropEffect = "copy";
+        }
+    }
+
+    onThreadDragLeave(ev) {
+        ev.preventDefault();
+        this._dragDepth = Math.max(0, this._dragDepth - 1);
+        if (!this._dragDepth) {
+            this.state.dragActive = false;
+        }
+    }
+
+    onThreadDrop(ev) {
+        ev.preventDefault();
+        this._dragDepth = 0;
+        this.state.dragActive = false;
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        if (files && files.length) {
+            this.addFiles(files);
         }
     }
 
@@ -1270,6 +1745,9 @@ export class UniomChatDashboard extends Component {
             canDelete: !message.optimistic,
             canForward: !message.optimistic && !message.deleted,
             canMarkUnread: Boolean(this.state.activeId),
+            canReply: !message.optimistic && !message.deleted && Boolean(message.uniom_message_id),
+            canPin: !message.optimistic && !message.deleted && Boolean(message.uniom_message_id),
+            pinned: Boolean(message.is_pinned),
         };
     }
 
@@ -1326,6 +1804,22 @@ export class UniomChatDashboard extends Component {
         const message = menu.message;
         this.closeMessageMenu();
         this.deleteMessage(message);
+    }
+
+    replyFromMenu() {
+        const menu = this.state.menu;
+        this.closeMessageMenu();
+        if (menu && menu.canReply) {
+            this.replyToMessage(menu.message);
+        }
+    }
+
+    pinFromMenu() {
+        const menu = this.state.menu;
+        this.closeMessageMenu();
+        if (menu && menu.canPin) {
+            this.togglePin(menu.message);
+        }
     }
 
     openForward() {
@@ -1479,6 +1973,7 @@ export class UniomChatDashboard extends Component {
         message.extra = this.buildExtra(message);
         message.deleted = Boolean(message.deleted_on_messenger);
         message.showBody = !message.deleted && this.shouldShowBody(message);
+        message.tokens = message.showBody ? this.messageTokens(message) : null;
         return message;
     }
 
@@ -2062,6 +2557,43 @@ export class UniomChatDashboard extends Component {
         }
         const relative = this.relativeTime(chat.presence_updated_at);
         return relative ? _t("Presence updated %s", relative) : "";
+    }
+
+    // ------------------------------------------------------------------
+    // Sidebar resize
+    // ------------------------------------------------------------------
+    chatRootStyle() {
+        return `--o_uniom_sidebar-w:${this.state.sidebarWidth}px`;
+    }
+
+    startResize(ev) {
+        ev.preventDefault();
+        const startX = ev.clientX;
+        const startWidth = this.state.sidebarWidth;
+        const direction = this.isRtl ? -1 : 1;
+        const move = (event) => {
+            const delta = (event.clientX - startX) * direction;
+            this.state.sidebarWidth = Math.min(
+                SIDEBAR_MAX_WIDTH,
+                Math.max(SIDEBAR_MIN_WIDTH, Math.round(startWidth + delta))
+            );
+        };
+        const stop = () => {
+            document.removeEventListener("pointermove", move);
+            document.removeEventListener("pointerup", stop);
+            document.body.classList.remove("o_uniom_resizing");
+            try {
+                window.localStorage.setItem(
+                    SIDEBAR_WIDTH_KEY,
+                    String(this.state.sidebarWidth)
+                );
+            } catch {
+                // storage can be disabled
+            }
+        };
+        document.body.classList.add("o_uniom_resizing");
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", stop);
     }
 
     // ------------------------------------------------------------------

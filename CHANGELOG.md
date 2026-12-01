@@ -1,5 +1,31 @@
 # Changelog
 
+## 20.0.1.2.0 (2026-12-02)
+
+Messenger parity round:
+
+* Reply: quoting from the bubble menu, a composer preview and quoted blocks
+  in the thread; the reply id travels to the gateway (``reply_to_message_id``)
+  where the platform supports it.
+* Pin/unpin messages with a pinned bar, a pinned list, jump-to-message and
+  `getChat` reconciliation (platforms without pins keep the local pin).
+* Telegram-style media lightbox for photos/videos (arrows, Esc, download),
+  click-to-open from the bubble.
+* Paste and drag-and-drop attachments with thumbnail previews before sending;
+  uploads announce ``upload_photo``/``upload_video``/``upload_document``.
+* Resizable conversation list (drag handle, persisted per browser).
+* Message entities are stored and rendered safely (bold, italic, underline,
+  strike, code/pre, spoiler, quotes, mentions/hashtags, links).
+* Presence: last-activity is refreshed in the background instead of a manual
+  button; the placeholder no longer shows "presence unavailable" when the
+  gateway has no data. Profile photos are cached on the contact when the
+  platform allows their download.
+* Removed the manual refresh/presence buttons and the demo data file.
+* Read/delivery ticks refresh from ``getMessageStates`` while the thread is
+  open; older history keeps loading when scrolled to the top.
+* Chat list bottom no longer clips rows under the viewport edge.
+
+
 ## 20.0.1.1.3 (2026-12-01)
 
 * Link wizard: replay the gateway session cookies against the *current*

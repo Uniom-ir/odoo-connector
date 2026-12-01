@@ -164,22 +164,29 @@ def validate_public_http_url(url, resolve_dns=True):
             )
     except ImportError:
         pass
-    if hostname in ("localhost",) or hostname.endswith(".local") or hostname.endswith(".internal"):
-        raise ValidationError(
-            _("Host %s is not allowed: private or local hosts are refused.", hostname)
-        )
-    try:
-        ip = ipaddress.ip_address(hostname)
-    except ValueError:
-        ip = None
-    if ip is not None and not ip.is_global:
-        raise ValidationError(
-            _("IP address %s is not allowed: only public addresses are accepted.", hostname)
-        )
-    if ip is None and resolve_dns and _private_ip_detected(hostname):
-        raise ValidationError(
-            _("Host %s resolves to a private or reserved address and is refused.", hostname)
-        )
+    # Test rigs talk to a gateway running on the same machine. Opt in with
+    # UNIOM_ALLOW_PRIVATE=1 *and* the HTTP opt-in above; production leaves
+    # both unset, so loopback/private targets stay refused.
+    allow_private = (
+        os.environ.get("UNIOM_ALLOW_PRIVATE") == "1" and allow_http
+    )
+    if not allow_private:
+        if hostname in ("localhost",) or hostname.endswith(".local") or hostname.endswith(".internal"):
+            raise ValidationError(
+                _("Host %s is not allowed: private or local hosts are refused.", hostname)
+            )
+        try:
+            ip = ipaddress.ip_address(hostname)
+        except ValueError:
+            ip = None
+        if ip is not None and not ip.is_global:
+            raise ValidationError(
+                _("IP address %s is not allowed: only public addresses are accepted.", hostname)
+            )
+        if ip is None and resolve_dns and _private_ip_detected(hostname):
+            raise ValidationError(
+                _("Host %s resolves to a private or reserved address and is refused.", hostname)
+            )
     return url
 
 
