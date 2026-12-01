@@ -9,21 +9,19 @@ is issued, a payment lands or a delivery ships, the customer gets a
 message on their phone; your channel stays in sync with product news and
 price updates — including **editing the price post in place**.
 
-Works with Odoo **18.0** (Community & Enterprise); the `17.0` branch
-stays on the previous release until this rewrite is backported. The
-`18.0` branch is **verified on a real installation**: full test suite
-green (`--test-tags /uniom_connector`, 105/105 with `fa_IR` loaded),
-complete Persian/Arabic translations (586/586 terms per language), live
-validation against api.uniom.ir
-(send/receive/polling/media/presence/history/Discuss/linking) and store
-screenshots captured from the live UI.
+Works with Odoo **18.0, 19.0 and 20.0** (Community & Enterprise). Every
+branch has its own green suite — 20.0: 146 tests, 19.0 and 18.0: 144
+each. Store screenshots were captured on Odoo 20 in Persian (RTL).
 
-```
-Sale confirmed ────┐
-Invoice posted ────┤
-Payment in ────────┼──▶ uniom.message queue ──▶ api.uniom.ir ──▶ customer phone
-Delivery done ─────┤     (retry + backoff)       Bot API        / @channel
-Price changed ─────┘                                            (editMessageText)
+```mermaid
+flowchart LR
+  A[Sale confirmed] --> Q
+  B[Invoice posted] --> Q
+  C[Payment in] --> Q
+  D[Delivery done] --> Q
+  E[Price changed] --> Q
+  Q[uniom.message queue<br>send · edit · delete<br>retry + backoff] --> G[api.uniom.ir<br>Bot API]
+  G --> P[Customer phone<br>conversation or @channel]
 ```
 
 ![Uniom chat dashboard](uniom_connector/static/description/uniom_chat_dashboard_screenshot.png)
@@ -82,8 +80,6 @@ numbers are canonicalized automatically (`09123456789` ←
 
 * **Gateway address**: inside Iran `https://api.uniom.ir`, outside Iran
   `https://api.uniomi.ir`. Only public HTTPS hosts are accepted
-  (localhost/private addresses are rejected and redirects are never
-  followed).
 * **Webhook (inbound)**: your Odoo must be reachable on a public HTTPS
   URL. Press *Register Webhook* on the connection form — the module
   calls `setWebhook` with a generated `secret_token`, and Uniom later
@@ -113,8 +109,8 @@ odoo-bin -d test --test-enable --stop-after-init \
 python3 scripts/gen_i18n.py
 ```
 
-CI (`.github/workflows/ci.yml`) runs the full suite on Odoo 18 with
-`fa_IR`/`ar_001` loaded. `screenshots.yml` (via workflow_dispatch)
+CI (`.github/workflows/ci.yml`) tests each branch on its own Odoo series
+(20.0 on Odoo 20, 19.0 on 19, 18.0 on 18) with `fa_IR`/`ar_001` loaded. `screenshots.yml` (via workflow_dispatch)
 boots Odoo with demo data and captures the store screenshots with
 Playwright.
 
