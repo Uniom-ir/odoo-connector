@@ -23,7 +23,7 @@ never logged.
 import json
 import logging
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import requests
 
@@ -117,7 +117,7 @@ class UniomLinkWizard(models.TransientModel):
 
     base_url = fields.Char(
         string="Gateway URL",
-        default=lambda self: self.env["ir.config_parameter"].sudo().get_param(
+        default=lambda self: self.env["ir.config_parameter"].sudo().get_str(
             "uniom_connector.default_base_url", DEFAULT_BASE_URL
         ),
         required=True,
@@ -192,13 +192,21 @@ class UniomLinkWizard(models.TransientModel):
             ]
         elif not isinstance(stored, list):
             stored = []
+        # Replay the cookies against the gateway this wizard points at now:
+        # the stored domain/secure flags belong to the host that issued them,
+        # and a self-hosted gateway (or a dev tunnel) on another host — or on
+        # plain HTTP with the explicit allow_http opt-in — would silently drop
+        # every cookie and answer "missing authentication credentials".
+        target = urlparse(self.base_url or DEFAULT_BASE_URL)
+        secure_transport = target.scheme == "https"
         for item in stored:
             if not isinstance(item, dict) or not item.get("name"):
                 continue
-            cookie_kwargs = {"path": item.get("path") or "/"}
-            if item.get("domain"):
-                cookie_kwargs["domain"] = item["domain"]
-            if item.get("secure"):
+            # host-only cookie: no domain. requests treats a bare hostname
+            # domain ("localhost") as non-matching, and the stored domain
+            # belongs to whichever host issued it anyway.
+            cookie_kwargs = {"path": "/"}
+            if secure_transport and item.get("secure"):
                 cookie_kwargs["secure"] = True
             if item.get("expires") is not None:
                 cookie_kwargs["expires"] = item["expires"]
