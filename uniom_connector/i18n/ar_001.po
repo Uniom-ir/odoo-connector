@@ -4244,3 +4244,9 @@ msgstr "تعذر إرسال الملصق."
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "The album could not be sent."
 msgstr "تعذر إرسال الألبوم."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Scroll to the latest message"
+msgstr "الانتقال إلى أحدث رسالة"

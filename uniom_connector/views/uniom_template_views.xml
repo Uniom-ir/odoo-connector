@@ -48,7 +48,7 @@
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="placeholder" placeholder="{{1}}"/>
-                                    <field name="field_path" placeholder="partner_id.name"/>
+                                    <field name="field_path" placeholder="object.partner_id.name"/>
                                     <field name="demo_value" placeholder="Sample value"/>
                                 </list>
                             </field>

@@ -1883,3 +1883,78 @@
         border-block-start: 1px solid $o-gray-200;
     }
 }
+
+.o_uniom_chat {
+    .o_uniom_chat_item {
+        position: relative;
+
+        .o_uniom_chat_more {
+            position: absolute;
+            inset-block-start: calc(50% - 14px);
+            inset-inline-end: 6px;
+            inline-size: 28px;
+            block-size: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 0;
+            border-radius: 50%;
+            background: $o-view-background-color;
+            color: $o-main-color-muted;
+            opacity: 0;
+            transition: opacity 120ms ease;
+
+            &:hover,
+            &:focus-visible {
+                background: $o-gray-100;
+                color: $o-brand-primary;
+            }
+        }
+
+        &:hover .o_uniom_chat_more,
+        &:focus-within .o_uniom_chat_more {
+            opacity: 1;
+        }
+    }
+}
+
+// ------------------------------------------------------------------
+// Splus-style grouping, scroll pill
+// ------------------------------------------------------------------
+.o_uniom_chat {
+    .o_uniom_bubble.o_group_start:not(.o_group_end) {
+        margin-block-end: 2px;
+        border-end-start-radius: 6px;
+        border-end-end-radius: 6px;
+    }
+
+    .o_uniom_bubble.o_group_end:not(.o_group_start) {
+        border-start-start-radius: 6px;
+        border-start-end-radius: 6px;
+    }
+
+    .o_uniom_bubble.o_group_start.o_group_end {
+        border-radius: 15px;
+    }
+
+    .o_uniom_scroll_down {
+        position: absolute;
+        inset-block-end: 16px;
+        inset-inline-end: 18px;
+        z-index: 4;
+        inline-size: 40px;
+        block-size: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid $o-gray-300;
+        border-radius: 50%;
+        background: $o-view-background-color;
+        color: $o-main-text-color;
+        box-shadow: 0 4px 14px rgba($o-shadow-color, 0.18);
+
+        &:hover {
+            color: $o-brand-primary;
+        }
+    }
+}

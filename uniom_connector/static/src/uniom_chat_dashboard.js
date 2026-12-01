@@ -195,6 +195,8 @@ export class UniomChatDashboard extends Component {
             dragActive: false,
             attachMenuOpen: false,
             dialog: null,
+            chatMenu: null,
+            showScrollDown: false,
         });
 
         onWillStart(async () => {
@@ -219,6 +221,7 @@ export class UniomChatDashboard extends Component {
                     this.closePinnedPanel();
                     this.cancelReply();
                     this.closeAttachMenu();
+                    this.closeChatMenu();
                 }
                 if (this.state.lightbox) {
                     if (ev.key === "ArrowRight") {
@@ -374,6 +377,7 @@ export class UniomChatDashboard extends Component {
             pollOptions: _t("Options (one per line)"),
             stickerNotSent: _t("The sticker could not be sent."),
             albumNotSent: _t("The album could not be sent."),
+            scrollToBottom: _t("Scroll to the latest message"),
         };
     }
 
@@ -692,11 +696,13 @@ export class UniomChatDashboard extends Component {
             for (const message of messages) {
                 merged.set(message.id, message);
             }
-            this.state.messages = this.applyDayDividers(
-                this.sortMessages([
-                    ...merged.values(),
-                    ...this.state.messages.filter((message) => message.optimistic),
-                ])
+            this.state.messages = this.applyGrouping(
+                this.applyDayDividers(
+                    this.sortMessages([
+                        ...merged.values(),
+                        ...this.state.messages.filter((message) => message.optimistic),
+                    ])
+                )
             );
             if (loadedBefore <= THREAD_PAGE_SIZE) {
                 this.state.hasMoreHistory = rows.length >= THREAD_PAGE_SIZE;
@@ -729,8 +735,26 @@ export class UniomChatDashboard extends Component {
             return;
         }
         const element = this.threadRef();
-        if (element && element.scrollTop < 80) {
+        if (!element) {
+            return;
+        }
+        this.state.showScrollDown = !this.isPinnedToBottom();
+        if (element.scrollTop < 80) {
             this.loadOlder();
+        }
+    }
+
+    scrollToBottomAndClear() {
+        this.state.showScrollDown = false;
+        this.scrollToBottom();
+    }
+
+    resetSidebarWidth() {
+        this.state.sidebarWidth = SIDEBAR_DEFAULT_WIDTH;
+        try {
+            window.localStorage.removeItem(SIDEBAR_WIDTH_KEY);
+        } catch {
+            // storage can be disabled
         }
     }
 
@@ -789,11 +813,13 @@ export class UniomChatDashboard extends Component {
             for (const message of messages) {
                 merged.set(message.id, message);
             }
-            this.state.messages = this.applyDayDividers(
-                this.sortMessages([
-                    ...merged.values(),
-                    ...this.state.messages.filter((message) => message.optimistic),
-                ])
+            this.state.messages = this.applyGrouping(
+                this.applyDayDividers(
+                    this.sortMessages([
+                        ...merged.values(),
+                        ...this.state.messages.filter((message) => message.optimistic),
+                    ])
+                )
             );
             this.state.hasMoreHistory = pageRows.length >= THREAD_PAGE_SIZE;
             await this.nextFrame();
@@ -1137,6 +1163,77 @@ export class UniomChatDashboard extends Component {
             ev.preventDefault();
             this.openChat(chatId);
         }
+    }
+
+    openChatMenu(ev, chat) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const rect = ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
+        const pointX = ev.clientX || (rect && rect.left) || 8;
+        const pointY = ev.clientY || (rect && rect.bottom) || 8;
+        this.state.chatMenu = {
+            chat,
+            x: Math.max(8, Math.min(pointX, window.innerWidth - 232)),
+            y: Math.max(8, Math.min(pointY, window.innerHeight - 180)),
+        };
+    }
+
+    closeChatMenu() {
+        this.state.chatMenu = null;
+    }
+
+    chatMenuStyle() {
+        const menu = this.state.chatMenu;
+        return menu ? `left:${menu.x}px;top:${menu.y}px;` : "";
+    }
+
+    async markChatUnreadFromMenu() {
+        const menu = this.state.chatMenu;
+        this.closeChatMenu();
+        if (!menu) {
+            return;
+        }
+        const chat = menu.chat;
+        try {
+            await this.orm.call("uniom.chat", "action_mark_unread", [[chat.id]]);
+        } catch (error) {
+            this.notifyError(error);
+            return;
+        }
+        this._manualUnread.add(chat.id);
+        const listed = this.state.chats.find((row) => row.id === chat.id);
+        if (listed) {
+            listed.unread_count = Math.max(1, listed.unread_count || 0);
+        }
+        this.state.totalUnread += 1;
+        this.notificationService.add(this.labels.markedUnread, { type: "info" });
+    }
+
+    openPartnerFromMenu() {
+        const menu = this.state.chatMenu;
+        this.closeChatMenu();
+        if (!menu) {
+            return;
+        }
+        const chat = menu.chat;
+        this.orm
+            .call("uniom.chat", "action_open_partner", [[chat.id]])
+            .then((action) => {
+                if (action) {
+                    this.actionService.doAction(action);
+                } else if (!chat.partner_id) {
+                    this.actionService.doAction({
+                        type: "ir.actions.act_window",
+                        name: this.labels.linkPartner,
+                        res_model: "uniom.chat",
+                        res_id: chat.id,
+                        view_mode: "form",
+                        views: [[false, "form"]],
+                        target: "new",
+                    });
+                }
+            })
+            .catch((error) => this.notifyError(error));
     }
 
     onAvatarError(chatId) {
@@ -2117,7 +2214,9 @@ export class UniomChatDashboard extends Component {
     async decorateMessages(rows) {
         const attachmentMap = await this.resolveAttachments(rows);
         const messages = rows.map((row) => this.decorateMessage(row, attachmentMap));
-        return this.applyDayDividers(this.sortMessages(messages));
+        return this.applyGrouping(
+            this.applyDayDividers(this.sortMessages(messages))
+        );
     }
 
     decorateMessage(row, attachmentMap) {
@@ -2246,6 +2345,23 @@ export class UniomChatDashboard extends Component {
             return "document";
         }
         return "text";
+    }
+
+    applyGrouping(messages) {
+        const window = 10 * 60 * 1000;
+        const sameGroup = (first, second) =>
+            first &&
+            second &&
+            first.direction === second.direction &&
+            first.timestamp != null &&
+            second.timestamp != null &&
+            Math.abs(second.timestamp - first.timestamp) <= window;
+        for (let index = 0; index < messages.length; index += 1) {
+            const message = messages[index];
+            message.groupStart = !sameGroup(messages[index - 1], message);
+            message.groupEnd = !sameGroup(message, messages[index + 1]);
+        }
+        return messages;
     }
 
     applyDayDividers(messages) {

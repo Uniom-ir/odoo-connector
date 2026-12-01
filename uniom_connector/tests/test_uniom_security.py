@@ -293,12 +293,11 @@ class TestSendWizardFeatures(UniomTestCase):
         self.assertEqual(rendered[self.partner.id], "سلام %s" % self.partner.name)
 
     def test_variable_path_must_be_a_real_field(self):
-        self.template.variable_ids = [
-            (0, 0, {"placeholder": "{{1}}", "field_path": "__class__"}),
-        ]
-        self.template.body = "x {{1}}"
-        with self.assertRaises(UserError):
-            self.template._render_for(self.partner)
+        # invalid paths are rejected at save time, not only at send time
+        with self.assertRaises(ValidationError):
+            self.template.variable_ids = [
+                (0, 0, {"placeholder": "{{1}}", "field_path": "__class__"}),
+            ]
 
 
 class TestWizardSecretHygiene(UniomTestCase):

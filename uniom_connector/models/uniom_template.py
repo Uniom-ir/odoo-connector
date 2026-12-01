@@ -4,7 +4,7 @@
 placeholders, same syntax as Odoo mail/sms templates)."""
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 
 class UniomTemplate(models.Model):
@@ -147,6 +147,36 @@ class UniomTemplate(models.Model):
             )
             body = body.replace(placeholder, resolved or "")
         return body
+
+    @api.constrains("model_id", "variable_ids")
+    def _check_variable_paths(self):
+        """Fail at save time when a mapped path is not on the model."""
+        for template in self:
+            if not template.model_id:
+                continue
+            model = template.env[template.model_id.model]
+            for variable in template.variable_ids:
+                path = (variable.field_path or "").strip()
+                if path.startswith("object."):
+                    path = path[len("object."):]
+                if not path:
+                    continue
+                current = model
+                for part in path.split("."):
+                    part = part.strip()
+                    if current is None or not part or part.startswith("_") or part not in current._fields:
+                        raise ValidationError(
+                            _(
+                                "Variable path '%(path)s' is not a field of %(model)s.",
+                                path=variable.field_path,
+                                model=template.model_id.model,
+                            )
+                        )
+                    comodel = getattr(current._fields[part], "comodel_name", None)
+                    current = template.env[comodel] if comodel else None
+                    if current is None:
+                        break
+        return True
 
     def _variable_value(self, records, field_path, demo_value=False):
         """Resolve one dotted field path on the first record, safely."""
