@@ -636,7 +636,9 @@ class UniomChat(models.Model):
             }
             if attachments:
                 values["attachments"] = attachments
-            channel.with_context(uniom_mirror_origin=True).message_post(**values)
+            posted = channel.with_context(uniom_mirror_origin=True).message_post(**values)
+            if posted:
+                message._backend_write({"discuss_mail_message_id": posted.id})
         except Exception:  # noqa: BLE001 - mirror is a courtesy
             _logger.warning(
                 "Uniom: could not mirror message %s to Discuss", message.id, exc_info=True
@@ -749,9 +751,16 @@ class UniomChat(models.Model):
         try:
             self.connection_id.sudo()._call("markChatRead", payload)
         except Exception:  # noqa: BLE001 - read receipts are best effort
-            # Bale self-chats (and some platforms) answer 404 here even
-            # though the local badge is already cleared — never surface it.
-            _logger.debug("Uniom: markChatRead failed for chat %s", self.id, exc_info=True)
+            # some platforms refuse an explicit high-water mark but accept
+            # the whole-chat receipt: retry without message_id once
+            try:
+                self.connection_id.sudo()._call(
+                    "markChatRead", {"chat_id": self.chat_id}
+                )
+            except Exception:  # noqa: BLE001 - badge is already cleared locally
+                _logger.debug(
+                    "Uniom: markChatRead failed for chat %s", self.id, exc_info=True
+                )
         return True
 
     def action_sync_presence(self):

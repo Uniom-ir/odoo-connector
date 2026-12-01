@@ -176,6 +176,10 @@ class UniomMessage(models.Model):
     reply_to_preview = fields.Char(copy=False)
     reply_to_author = fields.Char(copy=False)
     reply_to_direction = fields.Char(copy=False)
+    discuss_mail_message_id = fields.Many2one(
+        "mail.message", readonly=True, copy=False,
+        help="Mirrored Discuss post, kept in sync with deletions.",
+    )
     is_pinned = fields.Boolean(copy=False, index=True)
     pinned_at = fields.Datetime(copy=False)
     entities_json = fields.Text(
@@ -744,6 +748,15 @@ class UniomMessage(models.Model):
         self._edit_message(new_body)
         return self.read(["state", "body", "edit_count"])[0]
 
+    def _remove_discuss_mirror(self):
+        self.ensure_one()
+        mirrored = self.discuss_mail_message_id.sudo().exists()
+        if mirrored:
+            try:
+                mirrored.unlink()
+            except Exception:  # noqa: BLE001 - Discuss history is a bonus
+                _logger.info("Uniom: could not remove Discuss mirror %s", mirrored.id)
+
     def action_delete_message(self):
         """Delete one message (client RPC).
 
@@ -753,6 +766,7 @@ class UniomMessage(models.Model):
         self.ensure_one()
         if self.direction == "out":
             self.action_delete_from_messenger()
+            self._remove_discuss_mirror()
             return True
         self._backend_write(
             {

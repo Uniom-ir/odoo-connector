@@ -232,7 +232,7 @@ class UniomConnection(models.Model):
         help="Next getUpdates offset: the first update id the gateway may return.",
     )
     poll_allowed_updates = fields.Text(
-        default='["message","edited_message","channel_post","edited_channel_post"]',
+        default='["message","edited_message","channel_post","edited_channel_post","deleted_messages"]',
         help="JSON list of update types the polling cron subscribes to.",
     )
     last_poll_at = fields.Datetime(readonly=True, copy=False)
@@ -583,6 +583,7 @@ class UniomConnection(models.Model):
                             "edited_message",
                             "channel_post",
                             "edited_channel_post",
+                            "deleted_messages",
                         ],
                         # NEVER drop the backlog on register: anything queued
                         # while polling (or while the webhook was down) must
@@ -879,6 +880,43 @@ class UniomConnection(models.Model):
             # webhook retry or the polling cron replaying an acknowledged page
             return False
 
+        deleted_payload = update.get("deleted_messages")
+        if isinstance(deleted_payload, dict):
+            deleted_chat = canonicalize_chat_id(
+                str(deleted_payload.get("chat_id") or "")
+            ) or str(deleted_payload.get("chat_id") or "")
+            raw_ids = (
+                deleted_payload.get("message_ids")
+                or deleted_payload.get("ids")
+                or []
+            )
+            if not deleted_chat or not isinstance(raw_ids, list):
+                return False
+            deleted_keys = [str(item) for item in raw_ids if item is not None]
+            if not deleted_keys:
+                return False
+            rows = self.env["uniom.message"].search(
+                [
+                    ("connection_id", "=", self.id),
+                    ("chat_id", "=", deleted_chat),
+                    ("uniom_message_id", "in", deleted_keys),
+                ]
+            )
+            for row in rows:
+                row.attachment_ids.unlink()
+                row._remove_discuss_mirror()
+                row._backend_write(
+                    {
+                        "deleted_on_messenger": True,
+                        "body": "",
+                        "attachment_id": False,
+                        "message_kind": "text",
+                    }
+                )
+                if row.chat_session_id:
+                    row.chat_session_id._touch_from(row)
+            return bool(rows)
+
         edited, message = self._extract_update_message(update)
         if not message:
             return False
@@ -1031,9 +1069,11 @@ class UniomConnection(models.Model):
         """Map a Telegram-shaped Message payload to our message_kind."""
         if message.get("photo"):
             return "photo"
-        if message.get("document"):
-            return "document"
-        if message.get("video") or message.get("video_note") or message.get("animation"):
+        # animation payloads also carry a document object (the GIF file);
+        # classify before document or every GIF lands as a plain file
+        if message.get("animation"):
+            return "video"
+        if message.get("video") or message.get("video_note"):
             return "video"
         if message.get("audio"):
             return "audio"
@@ -1041,6 +1081,8 @@ class UniomConnection(models.Model):
             return "voice"
         if message.get("sticker"):
             return "sticker"
+        if message.get("document"):
+            return "document"
         if message.get("location"):
             return "location"
         if message.get("contact"):
@@ -1321,6 +1363,10 @@ class UniomConnection(models.Model):
         except (TypeError, ValueError):
             allowed_updates = []
         if isinstance(allowed_updates, list) and allowed_updates:
+            # deleted_messages is needed for removals to reach the dashboard;
+            # existing connections saved the old default without it
+            if "deleted_messages" not in allowed_updates:
+                allowed_updates = allowed_updates + ["deleted_messages"]
             payload["allowed_updates"] = allowed_updates
         try:
             updates = self._call("getUpdates", payload) or []
