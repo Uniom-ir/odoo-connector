@@ -482,6 +482,56 @@ class TestManagementHelper(UniomTestCase):
         self.assertEqual(call["json"], {"phone": "+989123456789"})
         self.assertNotIn("Authorization", call["headers"])
 
+    def test_cookies_rebind_to_the_current_gateway_host(self):
+        # A stored cookie carries the issuing host's domain and secure flag.
+        # Replaying it verbatim on another host (self-hosted gateway, dev
+        # tunnel) or over plain HTTP drops it and the API answers
+        # "missing authentication credentials".
+        wizard = self.env["uniom.link.wizard"].create(
+            {
+                "base_url": "http://localhost:8000",
+                "mgmt_cookies": json.dumps(
+                    [
+                        {
+                            "name": "access_token",
+                            "value": "jwt",
+                            "domain": "localhost.local",
+                            "path": "/",
+                            "secure": True,
+                        }
+                    ]
+                ),
+            }
+        )
+        session = wizard._management_session()
+        cookie = next(c for c in session.cookies if c.name == "access_token")
+        self.assertEqual(cookie.value, "jwt")
+        self.assertFalse(cookie.domain)  # host-only, matched by requests
+        self.assertFalse(cookie.secure)
+
+    def test_cookies_keep_secure_flag_on_https(self):
+        wizard = self.env["uniom.link.wizard"].create(
+            {
+                "base_url": "https://api.uniom.ir",
+                "mgmt_cookies": json.dumps(
+                    [
+                        {
+                            "name": "access_token",
+                            "value": "jwt",
+                            "domain": "api.uniom.ir",
+                            "path": "/",
+                            "secure": True,
+                        }
+                    ]
+                ),
+            }
+        )
+        cookie = next(
+            c for c in wizard._management_session().cookies if c.name == "access_token"
+        )
+        self.assertTrue(cookie.secure)
+        self.assertFalse(cookie.domain)  # host-only
+
     def test_mgmt_get_never_sends_csrf_header(self):
         session = FakeSession(FakeResponse({"platforms": []}))
         connection = self._connection()

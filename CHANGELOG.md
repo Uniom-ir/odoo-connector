@@ -1,5 +1,15 @@
 # Changelog
 
+## 20.0.1.1.3 (2026-12-01)
+
+* Link wizard: replay the gateway session cookies against the *current*
+  gateway host as host-only cookies, and only keep the secure flag on HTTPS.
+  A cookie issued by another host (self-hosted gateway, dev backend on
+  localhost) — or the same host over the allow_http opt-in — was silently
+  dropped by requests, so every authenticated call answered "Missing
+  authentication credentials". Found and verified against a live gateway.
+
+
 ## 20.0.1.1.2 (2026-12-01)
 
 Developer-review follow-up (16-point report):
