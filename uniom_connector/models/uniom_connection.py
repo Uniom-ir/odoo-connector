@@ -340,9 +340,20 @@ class UniomConnection(models.Model):
             raise ValidationError(self._safe_error(error)) from None
         try:
             if files:
+                # multipart fields are strings; structured fields (album
+                # media arrays, poll options) must be JSON-encoded
+                form = {
+                    key: (
+                        json.dumps(value, ensure_ascii=False)
+                        if isinstance(value, (list, dict))
+                        else value
+                    )
+                    for key, value in (payload or {}).items()
+                    if value is not None
+                }
                 response = _request(
                     "POST",
-                    url, data=payload or {}, files=files, timeout=REQUEST_TIMEOUT, allow_redirects=False
+                    url, data=form, files=files, timeout=REQUEST_TIMEOUT, allow_redirects=False
                 )
             else:
                 response = _request(

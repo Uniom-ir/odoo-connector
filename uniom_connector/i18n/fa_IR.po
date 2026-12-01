@@ -1837,9 +1837,8 @@ msgid "Model"
 msgstr "مدل"
 
 #. module: uniom_connector
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__name
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__name
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__name
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Name"
 msgstr "نام"
 
@@ -4225,3 +4224,51 @@ msgstr "پیام سنجاق شد"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Message unpinned"
 msgstr "سنجاق پیام برداشته شد"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Photo, video or document"
+msgstr "عکس، ویدیو یا سند"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Latitude"
+msgstr "عرض جغرافیایی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Longitude"
+msgstr "طول جغرافیایی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Phone number"
+msgstr "شماره تلفن"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Question"
+msgstr "پرسش"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Options (one per line)"
+msgstr "گزینه‌ها (هر خط یک گزینه)"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "The sticker could not be sent."
+msgstr "استیکر ارسال نشد."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "The album could not be sent."
+msgstr "آلبوم ارسال نشد."

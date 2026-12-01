@@ -151,6 +151,7 @@ export class UniomChatDashboard extends Component {
         this._lastStateSyncAt = 0;
         this._dragDepth = 0;
         this._objectUrls = [];
+        this._stickerMode = false;
         this._manualUnread = new Set();
         this._attachmentCache = new Map();
         this._optionalChatFields = [];
@@ -192,6 +193,8 @@ export class UniomChatDashboard extends Component {
             lightbox: null,
             pendingFiles: [],
             dragActive: false,
+            attachMenuOpen: false,
+            dialog: null,
         });
 
         onWillStart(async () => {
@@ -215,6 +218,7 @@ export class UniomChatDashboard extends Component {
                     this.closeLightbox();
                     this.closePinnedPanel();
                     this.cancelReply();
+                    this.closeAttachMenu();
                 }
                 if (this.state.lightbox) {
                     if (ev.key === "ArrowRight") {
@@ -357,6 +361,19 @@ export class UniomChatDashboard extends Component {
             next: _t("Next"),
             dropFiles: _t("Drop files here to attach them"),
             resizeSidebar: _t("Resize the conversation list"),
+            attachFile: _t("Photo, video or document"),
+            attachSticker: _t("Sticker"),
+            attachLocation: _t("Location"),
+            attachContact: _t("Contact"),
+            attachPoll: _t("Poll"),
+            latitude: _t("Latitude"),
+            longitude: _t("Longitude"),
+            contactName: _t("Name"),
+            contactPhone: _t("Phone number"),
+            pollQuestion: _t("Question"),
+            pollOptions: _t("Options (one per line)"),
+            stickerNotSent: _t("The sticker could not be sent."),
+            albumNotSent: _t("The album could not be sent."),
         };
     }
 
@@ -1424,6 +1441,29 @@ export class UniomChatDashboard extends Component {
     async sendFiles(chatId, files, caption, replyId) {
         this.state.uploading = true;
         try {
+            const canAlbum =
+                files.length > 1 &&
+                files.every((item) => item.isImage || item.isVideo);
+            if (canAlbum && !replyId) {
+                const attachmentIds = [];
+                for (const item of files) {
+                    const attachment = await this.uploadAttachment(item.file, chatId);
+                    attachmentIds.push(attachment.id);
+                }
+                const result = await this.orm.call(
+                    "uniom.chat",
+                    "action_send_dashboard_album",
+                    [[chatId]],
+                    { attachment_ids: attachmentIds, caption }
+                );
+                if (!result || !result.sent) {
+                    throw new Error(_t("The album could not be sent."));
+                }
+                for (const item of files) {
+                    this.removePendingFile(item, false);
+                }
+                return;
+            }
             for (let index = 0; index < files.length; index += 1) {
                 const item = files[index];
                 const action = item.isImage
@@ -1501,7 +1541,140 @@ export class UniomChatDashboard extends Component {
         // copy before resetting: the FileList is live and empties with value
         const files = Array.from(ev.target.files || []);
         ev.target.value = "";
+        if (this._stickerMode) {
+            this._stickerMode = false;
+            if (files.length) {
+                this.sendStickerFile(files[0]);
+            }
+            return;
+        }
         this.addFiles(files);
+    }
+
+    toggleAttachMenu() {
+        this.state.attachMenuOpen = !this.state.attachMenuOpen;
+    }
+
+    closeAttachMenu() {
+        this.state.attachMenuOpen = false;
+    }
+
+    chooseAttach(kind) {
+        this.closeAttachMenu();
+        if (kind === "file") {
+            this.openFilePicker();
+            return;
+        }
+        if (kind === "sticker") {
+            this._stickerMode = true;
+            if (this.fileInputRef()) {
+                this.fileInputRef().click();
+            }
+            return;
+        }
+        this.state.dialog = {
+            type: kind,
+            lat: "",
+            lon: "",
+            name: "",
+            phone: "",
+            question: "",
+            options: "",
+            busy: false,
+        };
+    }
+
+    closeDialog() {
+        this.state.dialog = null;
+    }
+
+    updateDialog(field, ev) {
+        if (this.state.dialog) {
+            this.state.dialog[field] = ev.target.value;
+        }
+    }
+
+    async sendDialog() {
+        const dialog = this.state.dialog;
+        const chatId = this.state.activeId;
+        if (!dialog || !chatId || dialog.busy) {
+            return;
+        }
+        // close immediately like Telegram; the RPC continues in the
+        // background and failures surface as a toast
+        this.state.dialog = null;
+        try {
+            let result = null;
+            if (dialog.type === "location") {
+                result = await this.orm.call(
+                    "uniom.chat",
+                    "action_send_dashboard_location",
+                    [[chatId]],
+                    { latitude: dialog.lat, longitude: dialog.lon }
+                );
+            } else if (dialog.type === "contact") {
+                result = await this.orm.call(
+                    "uniom.chat",
+                    "action_send_dashboard_contact",
+                    [[chatId]],
+                    { name: dialog.name, phone: dialog.phone }
+                );
+            } else if (dialog.type === "poll") {
+                result = await this.orm.call(
+                    "uniom.chat",
+                    "action_send_dashboard_poll",
+                    [[chatId]],
+                    {
+                        question: dialog.question,
+                        options: (dialog.options || "")
+                            .split("\n")
+                            .map((line) => line.trim())
+                            .filter(Boolean),
+                    }
+                );
+            }
+            const failed = result && ((result.state && result.state !== "sent") || result.error_message);
+            if (failed) {
+                this.notificationService.add(
+                    result.error_message || _t("The message could not be sent."),
+                    { title: this.labels.messageNotSent, type: "warning", sticky: true }
+                );
+            }
+            await Promise.all([this.refreshSidebar(), this.syncThread()]);
+        } catch (error) {
+            this.notifyError(error);
+        }
+    }
+
+    async sendStickerFile(file) {
+        const chatId = this.state.activeId;
+        if (!chatId) {
+            return;
+        }
+        this.state.uploading = true;
+        try {
+            await this.orm
+                .call("uniom.chat", "action_send_chat_action", [[chatId]], { action: "upload_photo" })
+                .catch(() => {});
+            const attachment = await this.uploadAttachment(file, chatId);
+            const result = await this.orm.call(
+                "uniom.chat",
+                "action_send_dashboard_sticker",
+                [[chatId]],
+                { attachment_id: attachment.id }
+            );
+            if (result && (result.error_message || (result.state && result.state !== "sent"))) {
+                this.notificationService.add(
+                    result.error_message || _t("The sticker could not be sent."),
+                    { title: this.labels.messageNotSent, type: "warning", sticky: true }
+                );
+            }
+            await Promise.all([this.refreshSidebar(), this.syncThread()]);
+        } catch (error) {
+            this.notifyError(error);
+        } finally {
+            this.state.uploading = false;
+        }
     }
 
     addFiles(fileList) {
@@ -1974,6 +2147,9 @@ export class UniomChatDashboard extends Component {
         message.deleted = Boolean(message.deleted_on_messenger);
         message.showBody = !message.deleted && this.shouldShowBody(message);
         message.tokens = message.showBody ? this.messageTokens(message) : null;
+        if (message.kind === "sticker" && message.attachments.length) {
+            message.attachments[0].isSticker = true;
+        }
         return message;
     }
 
@@ -2197,7 +2373,7 @@ export class UniomChatDashboard extends Component {
         if (!text) {
             return null;
         }
-        const match = text.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+        const match = text.match(/^(-?\d+(?:\.\d+)?)\s*[,،]\s*(-?\d+(?:\.\d+)?)$/);
         if (!match) {
             return null;
         }
@@ -2355,6 +2531,14 @@ export class UniomChatDashboard extends Component {
             unknown: labels.unknown,
         };
         return map[kind] || labels.unknown;
+    }
+
+    chatPreview(chat) {
+        const kind = chat.last_message_kind;
+        if (["location", "contact", "poll", "sticker", "voice", "audio"].includes(kind)) {
+            return this.kindLabel(kind);
+        }
+        return chat.last_message_preview || "";
     }
 
     lastKindIcon(chat) {

@@ -108,7 +108,20 @@ class UniomTemplate(models.Model):
             )
         body = self.body or ""
         if self.variable_ids and "{{" in body:
-            body = self._expand_variables(records, body)
+            # numbered variables resolve per record; expanding the whole
+            # recordset at once would fill every row with the first one's
+            rendered = {}
+            for record in records:
+                expanded = self._expand_variables(record, body)
+                rendered.update(
+                    self._render_template(
+                        expanded,
+                        self.model,
+                        [record.id],
+                        engine="inline_template",
+                    )
+                )
+            return rendered
         rendered = self._render_template(
             body,
             self.model,
@@ -141,7 +154,13 @@ class UniomTemplate(models.Model):
         if not field_path:
             return demo_value or ""
         value = record
-        for part in (field_path or "").split("."):
+        path = (field_path or "").strip()
+        # accept the same "object." prefix used in the body syntax
+        if path == "object":
+            return value.display_name or ""
+        if path.startswith("object."):
+            path = path[len("object."):]
+        for part in path.split("."):
             part = part.strip()
             if not part or part.startswith("_") or part not in value._fields:
                 raise UserError(

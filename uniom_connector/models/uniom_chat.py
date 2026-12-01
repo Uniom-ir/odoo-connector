@@ -316,6 +316,186 @@ class UniomChat(models.Model):
         )
         return message.read(["state", "error_message"])[0]
 
+    def _queue_interactive(self, kind, body, extra=None, attachment=None):
+        """Queue a location/contact/poll/sticker message and try it now."""
+        self.ensure_one()
+        chat_id = canonicalize_chat_id(self.chat_id)
+        if not chat_id:
+            raise UserError(
+                _("This conversation has an invalid destination: %s", self.chat_id)
+            )
+        values = {
+            "connection_id": self.connection_id.id,
+            "chat_session_id": self.id,
+            "direction": "out",
+            "state": "outgoing",
+            "chat_id": chat_id,
+            "partner_id": self.partner_id.id,
+            "body": body,
+            "message_kind": kind,
+            "record_res_model": "res.partner",
+            "record_res_id": self.partner_id.id,
+            "record_name": self.partner_id.name,
+        }
+        values.update(extra or {})
+        if attachment:
+            values["attachment_id"] = attachment.id
+        message = self.env["uniom.message"].create(values)
+        if attachment:
+            # bind before dispatch: the queue refuses unbound files
+            attachment.write({"res_model": "uniom.message", "res_id": message.id})
+        message._send_message()
+        return message
+
+    def action_send_dashboard_location(self, latitude, longitude):
+        """Send a map point from the dashboard (client action)."""
+        self.ensure_one()
+        try:
+            latitude = float(latitude)
+            longitude = float(longitude)
+        except (TypeError, ValueError):
+            raise UserError(_("Enter valid coordinates."))
+        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            raise UserError(_("Coordinates are out of range."))
+        body = self.connection_id._compose_message_body(
+            {"location": {"latitude": latitude, "longitude": longitude}},
+            "location",
+        )
+        message = self._queue_interactive(
+            "location", body, {"latitude": latitude, "longitude": longitude}
+        )
+        return message.read(["state", "error_message"])[0]
+
+    def action_send_dashboard_contact(self, name, phone):
+        """Send a contact card from the dashboard (client action)."""
+        self.ensure_one()
+        name = (name or "").strip()
+        phone = (phone or "").strip()
+        if not name or not phone:
+            raise UserError(_("A contact needs a name and a phone number."))
+        body = self.connection_id._compose_message_body(
+            {"contact": {"first_name": name, "phone_number": phone}}, "contact"
+        )
+        message = self._queue_interactive(
+            "contact", body, {"contact_name": name, "contact_phone": phone}
+        )
+        return message.read(["state", "error_message"])[0]
+
+    def action_send_dashboard_poll(self, question, options):
+        """Send a poll from the dashboard (client action)."""
+        self.ensure_one()
+        question = (question or "").strip()
+        options = [str(option).strip() for option in (options or []) if str(option).strip()]
+        if not question:
+            raise UserError(_("Write the poll question."))
+        if len(options) < 2:
+            raise UserError(_("A poll needs at least two options."))
+        if len(options) > 10:
+            raise UserError(_("A poll can have at most ten options."))
+        body = self.connection_id._compose_message_body(
+            {"poll": {"question": question}}, "poll"
+        )
+        message = self._queue_interactive(
+            "poll",
+            body,
+            {"poll_question": question, "poll_options_json": json.dumps(options)},
+        )
+        return message.read(["state", "error_message"])[0]
+
+    def action_send_dashboard_sticker(self, attachment_id):
+        """Send an image as a sticker from the dashboard (client action)."""
+        self.ensure_one()
+        attachment = self._dashboard_attachment(attachment_id)
+        if not (attachment.mimetype or "").startswith("image/"):
+            raise UserError(_("Pick an image to send as a sticker."))
+        body = self.connection_id._compose_message_body({"sticker": {}}, "sticker")
+        message = self._queue_interactive("sticker", body, attachment=attachment)
+        return message.read(["state", "error_message"])[0]
+
+    def _dashboard_attachment(self, attachment_id):
+        try:
+            attachment_id = int(attachment_id)
+        except (TypeError, ValueError):
+            raise UserError(_("Invalid attachment."))
+        attachment = self.env["ir.attachment"].browse(attachment_id).exists()
+        if not attachment or not attachment.raw:
+            raise UserError(_("Attachment not found."))
+        if attachment.res_model not in (False, "uniom.chat", "uniom.message"):
+            raise UserError(_("Invalid attachment."))
+        if attachment.res_model == "uniom.chat" and attachment.res_id != self.id:
+            raise UserError(_("Invalid attachment."))
+        if attachment.create_uid != self.env.user:
+            raise UserError(_("Invalid attachment."))
+        return attachment
+
+    def action_send_dashboard_album(self, attachment_ids, caption=""):
+        """Send 2-10 photos/videos as one album (sendMediaGroup)."""
+        self.ensure_one()
+        attachments = self.env["ir.attachment"]
+        for attachment_id in attachment_ids or []:
+            attachments |= self._dashboard_attachment(attachment_id)
+        if len(attachments) < 2:
+            raise UserError(_("Pick at least two photos or videos for an album."))
+        if len(attachments) > 10:
+            raise UserError(_("An album can hold at most ten items."))
+        caption = (caption or "").strip()[:1024]
+        media = []
+        files = {}
+        for index, attachment in enumerate(attachments):
+            mimetype = (attachment.mimetype or "").lower()
+            is_video = mimetype.startswith("video/")
+            if not (is_video or mimetype.startswith("image/")):
+                raise UserError(_("Albums accept only photos and videos."))
+            field = "file%d" % index
+            item = {
+                "type": "video" if is_video else "photo",
+                "media": "attach://%s" % field,
+            }
+            if index == 0 and caption:
+                item["caption"] = caption
+            media.append(item)
+            files[field] = (
+                attachment.name or "file",
+                attachment.raw,
+                attachment.mimetype or "application/octet-stream",
+            )
+        result = self.connection_id.sudo()._call(
+            "sendMediaGroup",
+            payload={"chat_id": self.chat_id, "media": media},
+            files=files,
+        )
+        items = result if isinstance(result, list) else [result]
+        created = self.env["uniom.message"]
+        for index, attachment in enumerate(attachments):
+            item = items[index] if index < len(items) and isinstance(items[index], dict) else {}
+            message = self.env["uniom.message"].create(
+                {
+                    "connection_id": self.connection_id.id,
+                    "chat_session_id": self.id,
+                    "direction": "out",
+                    "state": "sent",
+                    "chat_id": self.chat_id,
+                    "partner_id": self.partner_id.id,
+                    "body": caption if index == 0 else "",
+                    "message_kind": (
+                        "video"
+                        if (attachment.mimetype or "").startswith("video/")
+                        else "photo"
+                    ),
+                    "uniom_message_id": (
+                        str(item.get("message_id")) if item.get("message_id") else False
+                    ),
+                    "date_sent": fields.Datetime.now(),
+                    "attachment_id": attachment.id,
+                    "record_res_model": "res.partner",
+                    "record_res_id": self.partner_id.id,
+                    "record_name": self.partner_id.name,
+                }
+            )
+            attachment.write({"res_model": "uniom.message", "res_id": message.id})
+            created |= message
+        return {"sent": len(created), "message_ids": created.ids}
+
     def action_send_reply(self):
         # validate every draft first: a mid-loop error must not roll back
         # replies the gateway already received

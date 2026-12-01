@@ -1782,3 +1782,104 @@
     0% { box-shadow: 0 0 0 3px rgba($o-brand-primary, 0.9); }
     100% { box-shadow: 0 0 0 3px rgba($o-brand-primary, 0); }
 }
+
+// ------------------------------------------------------------------
+// Attach menu, interactive dialogs, stickers
+// ------------------------------------------------------------------
+.o_uniom_chat {
+    .o_uniom_attach_wrap {
+        position: relative;
+        display: inline-flex;
+    }
+
+    .o_uniom_attach_menu {
+        position: absolute;
+        inset-block-end: calc(100% + 8px);
+        inset-inline-start: 0;
+        z-index: 10;
+        min-inline-size: 210px;
+        padding: 6px;
+        border: 1px solid $o-gray-300;
+        border-radius: 10px;
+        background: $o-view-background-color;
+        box-shadow: 0 10px 30px rgba($o-shadow-color, 0.18);
+    }
+
+    .o_uniom_attach_item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        inline-size: 100%;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: $o-main-text-color;
+        text-align: start;
+
+        &:hover,
+        &:focus-visible {
+            background: $o-gray-100;
+        }
+
+        .oi {
+            color: $o-brand-primary;
+            font-size: 1.1rem;
+        }
+    }
+
+    .o_uniom_photo.o_uniom_sticker {
+        max-inline-size: 180px;
+        max-block-size: 180px;
+        background: transparent;
+    }
+}
+
+.o_uniom_dialog {
+    inline-size: 440px;
+    max-inline-size: 92vw;
+
+    .o_uniom_dialog_body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px 16px;
+    }
+
+    .o_uniom_field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: $o-font-size-base-smaller;
+        color: $o-main-color-muted;
+
+        input,
+        textarea {
+            inline-size: 100%;
+            padding: 7px 9px;
+            border: 1px solid $o-gray-300;
+            border-radius: 8px;
+            background: $o-view-background-color;
+            color: $o-main-text-color;
+            font-size: $o-font-size-base;
+
+            &:focus {
+                outline: none;
+                border-color: $o-brand-primary;
+                box-shadow: 0 0 0 3px rgba($o-brand-primary, 0.12);
+            }
+        }
+
+        textarea {
+            resize: vertical;
+        }
+    }
+
+    .o_uniom_dialog_foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 10px 16px;
+        border-block-start: 1px solid $o-gray-200;
+    }
+}

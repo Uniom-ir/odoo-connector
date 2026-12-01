@@ -10,6 +10,7 @@ the Uniom Bot API documentation.
 """
 
 import hashlib
+import json
 import logging
 import threading
 
@@ -185,6 +186,12 @@ class UniomMessage(models.Model):
     entities_json = fields.Text(
         copy=False, help="Raw Telegram-style entities of the message body."
     )
+    latitude = fields.Float(copy=False)
+    longitude = fields.Float(copy=False)
+    contact_name = fields.Char(copy=False)
+    contact_phone = fields.Char(copy=False)
+    poll_question = fields.Char(copy=False)
+    poll_options_json = fields.Text(copy=False)
     error_message = fields.Text(copy=False)
     retry_count = fields.Integer(default=0, copy=False)
     next_attempt = fields.Datetime(
@@ -473,10 +480,57 @@ class UniomMessage(models.Model):
                 reply_payload["reply_to_message_id"] = int(reply_id)
             except (TypeError, ValueError):
                 reply_payload["reply_to_message_id"] = reply_id
-        message_kind = "text"
-        if attachment:
+        message_kind = self.message_kind or "text"
+        if message_kind == "location":
+            result = connection._call(
+                "sendLocation",
+                payload={
+                    "chat_id": self.chat_id,
+                    "latitude": self.latitude,
+                    "longitude": self.longitude,
+                    **reply_payload,
+                },
+            )
+        elif message_kind == "contact":
+            result = connection._call(
+                "sendContact",
+                payload={
+                    "chat_id": self.chat_id,
+                    "phone_number": self.contact_phone or "",
+                    "first_name": self.contact_name or "",
+                    **reply_payload,
+                },
+            )
+        elif message_kind == "poll":
+            try:
+                options = json.loads(self.poll_options_json or "[]")
+            except (TypeError, ValueError):
+                options = []
+            result = connection._call(
+                "sendPoll",
+                payload={
+                    "chat_id": self.chat_id,
+                    "question": self.poll_question or self.body or "",
+                    "options": options,
+                    **reply_payload,
+                },
+            )
+        elif message_kind == "sticker" and attachment:
+            result = connection._call(
+                "sendSticker",
+                payload={"chat_id": self.chat_id, **reply_payload},
+                files={
+                    "sticker": (
+                        attachment.name or "sticker",
+                        attachment.raw,
+                        attachment.mimetype or "image/webp",
+                    )
+                },
+            )
+        elif attachment:
             mimetype = (attachment.mimetype or "").lower()
             method = "sendDocument"
+            message_kind = "document"
             file_field = "document"
             message_kind = "document"
             if mimetype.startswith("image/") and mimetype != "image/gif":
