@@ -1916,8 +1916,9 @@
 // Pinned bar: override the earlier blue bar completely (white row attached
 // under the floating header, Splus HeaderPinnedMessage.full-width).
 .o_uniom_chat .o_uniom_pinned_bar {
-    padding: 0.125rem 0.5rem 0.125rem 0.75rem;
+    padding: 0.125rem 1rem;
     block-size: 2.5rem;
+    border-radius: 0;
     background: var(--sp-bg);
     color: var(--sp-text);
 
