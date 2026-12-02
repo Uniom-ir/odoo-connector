@@ -41,6 +41,22 @@ class TestTemplate(UniomTestCase):
             template._render_for(partner)[partner.id], "Hi Ali, phone +989120000010"
         )
 
+    def test_demo_value_is_preview_only(self):
+        template = self.env["uniom.template"].create(
+            {
+                "name": "Demo fallback",
+                "model_id": self.env.ref("base.model_res_partner").id,
+                "body": "Phone: {{1}}",
+            }
+        )
+        variable = template.variable_ids.filtered(lambda v: v.placeholder == "{{1}}")
+        variable.field_path = "phone"
+        variable.demo_value = "+989000000000"
+        partner = self.env["res.partner"].create({"name": "No Phone"})
+        self.assertEqual(template._render_for(partner)[partner.id], "Phone: ")
+        preview = template._render_for(partner, use_demo=True)[partner.id]
+        self.assertEqual(preview, "Phone: +989000000000")
+
     def test_unmapped_numbered_placeholder_renders_empty(self):
         template = self.env["uniom.template"].create(
             {

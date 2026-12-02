@@ -198,7 +198,7 @@ class UniomTemplate(models.Model):
     # ------------------------------------------------------------------
     # Rendering
     # ------------------------------------------------------------------
-    def _render_for(self, records):
+    def _render_for(self, records, use_demo=False):
         """Render the template body for *records* and return
         ``{record_id: text}``."""
         self.ensure_one()
@@ -217,7 +217,7 @@ class UniomTemplate(models.Model):
             # recordset at once would fill every row with the first one's
             rendered = {}
             for record in records:
-                expanded = self._expand_variables(record, body)
+                expanded = self._expand_variables(record, body, use_demo=use_demo)
                 rendered.update(
                     self._render_template(
                         expanded,
@@ -235,7 +235,7 @@ class UniomTemplate(models.Model):
         )
         return rendered
 
-    def _expand_variables(self, records, body):
+    def _expand_variables(self, records, body, use_demo=False):
         """Replace ``{{1}}``..``{{N}}`` with the mapped field values.
 
         Safe by construction: every path segment must be a real, non-private
@@ -248,7 +248,10 @@ class UniomTemplate(models.Model):
             if not raw:
                 raw = str(variable.sequence or "")
             resolved = self._variable_value(
-                records, variable.field_path, variable.demo_value
+                records,
+                variable.field_path,
+                variable.demo_value,
+                use_demo=use_demo,
             )
             # allow {{1}}, {{ 1 }}, {{name}}, {{ name }} and a bare name
             body = re.sub(
@@ -292,11 +295,12 @@ class UniomTemplate(models.Model):
                         break
         return True
 
-    def _variable_value(self, records, field_path, demo_value=False):
+    def _variable_value(self, records, field_path, demo_value=False, use_demo=False):
         """Resolve one dotted field path on the first record, safely."""
         record = records[:1]
+        fallback = (demo_value or "") if use_demo else ""
         if not field_path:
-            return demo_value or ""
+            return fallback
         value = record
         path = (field_path or "").strip()
         # accept the same "object." prefix used in the body syntax
@@ -318,15 +322,15 @@ class UniomTemplate(models.Model):
             if hasattr(value, "_name"):
                 value = value[:1]
                 if not value:
-                    return demo_value or ""
+                    return fallback
                 value.check_access("read")
             elif not value:
-                return demo_value or ""
+                return fallback
         if hasattr(value, "display_name"):
             try:
                 return value.display_name or ""
             except Exception:  # noqa: BLE001 - unreadable related record
-                return demo_value or ""
+                return fallback
         if isinstance(value, bool):
             return _("yes") if value else _("no")
         return str(value)
@@ -341,7 +345,7 @@ class UniomTemplate(models.Model):
             "tag": "display_notification",
             "params": {
                 "title": _("Uniom template preview"),
-                "message": self._render_for(records)[records.id][:350],
+                "message": self._render_for(records, use_demo=True)[records.id][:350],
                 "sticky": True,
             },
         }
