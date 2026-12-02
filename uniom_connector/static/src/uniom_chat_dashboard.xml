@@ -825,7 +825,7 @@
             </button>
             <button t-if="this.state.menu.canForward" type="button" class="o_uniom_msg_menu_item"
                     role="menuitem" t-on-click="this.openForward">
-                <i class="oi" data-icon="forward" aria-hidden="true"/>
+                <i class="oi" data-icon="arrow_forward" aria-hidden="true"/>
                 <span t-out="this.labels.forward"/>
             </button>
             <button t-if="this.state.menu.canPin" type="button" class="o_uniom_msg_menu_item"
@@ -835,7 +835,7 @@
             </button>
             <button t-if="this.state.menu.canMarkUnread" type="button" class="o_uniom_msg_menu_item"
                     role="menuitem" t-on-click="this.markUnread">
-                <i class="oi" data-icon="mark_email_unread" aria-hidden="true"/>
+                <i class="oi" data-icon="check_circle" aria-hidden="true"/>
                 <span t-out="this.labels.markUnread"/>
             </button>
             <div t-if="this.state.menu.canDelete" class="o_uniom_msg_menu_sep" role="separator"/>
