@@ -727,6 +727,10 @@ class UniomConnection(models.Model):
             if partner:
                 values["partner_id"] = partner.id
         if chat:
+            if (item.get("photo_url") or "") != (chat.messenger_photo_url or ""):
+                # a changed remote avatar must not keep serving the old cache
+                values["messenger_photo"] = False
+                values["messenger_photo_updated_at"] = False
             chat.write(values)
             return chat
         values.update(

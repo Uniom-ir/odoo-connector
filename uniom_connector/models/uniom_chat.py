@@ -16,7 +16,7 @@ from odoo.exceptions import UserError
 from odoo.tools.binary import BinaryBytes
 
 from .uniom_connection import _datetime_from_timestamp, _parse_iso_datetime
-from .uniom_tools import canonicalize_chat_id
+from .uniom_tools import UniomAPIError, canonicalize_chat_id
 
 _logger = logging.getLogger(__name__)
 
@@ -1070,13 +1070,17 @@ class UniomChat(models.Model):
         connection = self.connection_id.sudo()
         try:
             history = connection._call("getChatHistory", payload) or []
-        except Exception as error:  # noqa: BLE001 - gateway contract
-            # Bale only resolves offset_id inside a bounded recent window;
-            # an old local cursor (imported/backfilled earlier) then fails
-            # with "history cursor could not be resolved". There is nothing
-            # older to page through in that case: report exhaustion instead
-            # of surfacing a raw 400 every time the user scrolls to the top.
-            if "history cursor" in str(error).lower():
+        except UniomAPIError as error:
+            # Bale resolves offset_id only inside a bounded recent window; an
+            # old/seeded cursor then fails with a permanent 400. There is
+            # nothing older to page through: report exhaustion instead of a
+            # raw 400 toast on every scroll. A 503/transient "cursor
+            # resolution temporarily unavailable" must stay retryable.
+            if (
+                getattr(error, "error_code", None) == 400
+                and not getattr(error, "transient", True)
+                and "history cursor" in str(error).lower()
+            ):
                 _logger.info(
                     "Uniom: history exhausted for chat %s (%s)", self.id, error
                 )

@@ -17,7 +17,7 @@ import logging
 from urllib.parse import urlparse
 
 from odoo import fields, http
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tools.binary import BinaryBytes
 
 from ..models.uniom_connection import _request
@@ -58,7 +58,9 @@ def _fetch_photo(url):
         if response.status_code != 200:
             return None, None
         content_type = (response.headers.get("Content-Type") or "").split(";")[0].strip()
-        if not content_type.startswith("image/"):
+        # raster only: SVG in a browser <img> can execute script on our origin
+        # and Odoo 20 refuses to store SVG binaries for non-system users.
+        if content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
             return None, None
         chunks = []
         total = 0
@@ -95,6 +97,8 @@ class UniomAvatarController(http.Controller):
         chat.check_access("read")
         if chat.messenger_photo:
             raw = chat.messenger_photo
+            if hasattr(raw, "content"):
+                return self._stream(chat, raw.content, raw.mimetype or "image/jpeg")
             data = base64.b64decode(raw) if isinstance(raw, str) else bytes(raw)
             return self._stream(chat, data, "image/jpeg")
         if not chat.messenger_photo_url:
@@ -102,11 +106,16 @@ class UniomAvatarController(http.Controller):
         data, content_type = _fetch_photo(chat.messenger_photo_url)
         if not data:
             return request.not_found()
-        chat.sudo().write(
-            {
-                "messenger_photo": BinaryBytes(data),
-                "messenger_photo_updated_at": fields.Datetime.now(),
-            }
-        )
+        try:
+            chat.sudo().write(
+                {
+                    "messenger_photo": BinaryBytes(data),
+                    "messenger_photo_updated_at": fields.Datetime.now(),
+                }
+            )
+        except UserError:
+            # e.g. an SVG that slipped past the content-type gate: stream it
+            # without caching rather than turning the image into a 500
+            return self._stream(chat, data, content_type)
         return self._stream(chat, data, content_type)
 
