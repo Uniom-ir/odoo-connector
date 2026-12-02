@@ -3,8 +3,13 @@
 """Message templates rendered with the standard mail engine (``{{ object... }}``
 placeholders, same syntax as Odoo mail/sms templates)."""
 
+import re
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+
+PLACEHOLDER_RE = re.compile(r"{{\s*([^{}]+?)\s*}}")
+NAMED_PLACEHOLDER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
 
 
 class UniomTemplate(models.Model):
@@ -91,6 +96,106 @@ class UniomTemplate(models.Model):
         return True
 
     # ------------------------------------------------------------------
+    # Numbered / named placeholders ({{1}}, {{name}}, ...)
+    # ------------------------------------------------------------------
+    @api.model
+    def _placeholder_name(self, raw):
+        return (raw or "").strip()
+
+    def _body_placeholders(self, body):
+        """Return custom placeholders in body order, excluding Odoo's standard
+        ``{{ object.field }}`` expressions (those render through the mixin)."""
+        names = []
+        for match in PLACEHOLDER_RE.finditer(body or ""):
+            name = self._placeholder_name(match.group(1))
+            if not name or name in names:
+                continue
+            if name.startswith("object.") or name == "object":
+                continue
+            if not (name.isdigit() or NAMED_PLACEHOLDER_RE.match(name)):
+                continue
+            names.append(name)
+        return names
+
+    def _sync_body_placeholders(self):
+        """Create mapping rows for every numbered/named placeholder so the
+        Variables tab is populated and Odoo's inline engine never receives a
+        raw ``{{1}}``/``{{name}}`` it cannot evaluate."""
+        Variable = self.env["uniom.template.variable"]
+        for template in self:
+            names = template._body_placeholders(template.body)
+            if not names:
+                continue
+            existing = {
+                self._placeholder_name(
+                    (variable.placeholder or "").strip().strip("{}")
+                )
+                for variable in template.variable_ids
+            }
+            sequence = len(template.variable_ids) * 10 + 10
+            for name in names:
+                if name in existing:
+                    continue
+                field_path = name
+                if template.model_id:
+                    model = template.env[template.model_id.model]
+                    path = name[len("object."):] if name.startswith("object.") else name
+                    parts = [part for part in path.split(".") if part]
+                    valid = bool(parts)
+                    current = model
+                    for part in parts:
+                        if current is None or part not in current._fields:
+                            valid = False
+                            break
+                        comodel = getattr(current._fields[part], "comodel_name", None)
+                        current = template.env[comodel] if comodel else None
+                    if not valid:
+                        field_path = False
+                Variable.create(
+                    {
+                        "template_id": template.id,
+                        "sequence": sequence,
+                        "placeholder": "{{%s}}" % name,
+                        "field_path": field_path,
+                    }
+                )
+                existing.add(name)
+                sequence += 10
+        return True
+
+    @api.onchange("body")
+    def _onchange_body_placeholders(self):
+        # the form gets the numbered/named rows immediately, before save
+        preview = self.new({"body": self.body})
+        names = preview._body_placeholders(self.body)
+        existing = {
+            self._placeholder_name((v.placeholder or "").strip().strip("{}"))
+            for v in self.variable_ids
+        }
+        for name in names:
+            if name in existing:
+                continue
+            self.variable_ids |= self.variable_ids.new(
+                {
+                    "placeholder": "{{%s}}" % name,
+                    "sequence": (len(self.variable_ids) + 1) * 10,
+                }
+            )
+            existing.add(name)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        templates = super().create(vals_list)
+        templates._sync_body_placeholders()
+        return templates
+
+    def write(self, vals):
+        result = super().write(vals)
+        if "body" in vals:
+            self._sync_body_placeholders()
+        return result
+
+    # ------------------------------------------------------------------
     # Rendering
     # ------------------------------------------------------------------
     def _render_for(self, records):
@@ -107,7 +212,7 @@ class UniomTemplate(models.Model):
                 )
             )
         body = self.body or ""
-        if self.variable_ids and "{{" in body:
+        if "{{" in body and (self.variable_ids or self._body_placeholders(body)):
             # numbered variables resolve per record; expanding the whole
             # recordset at once would fill every row with the first one's
             rendered = {}
@@ -139,13 +244,22 @@ class UniomTemplate(models.Model):
         """
         self.ensure_one()
         for variable in self.variable_ids.sorted("sequence"):
-            placeholder = (variable.placeholder or "").strip()
-            if not (placeholder.startswith("{{") and placeholder.endswith("}}")):
-                placeholder = "{{%s}}" % (placeholder or variable.sequence)
+            raw = (variable.placeholder or "").strip().strip("{}").strip()
+            if not raw:
+                raw = str(variable.sequence or "")
             resolved = self._variable_value(
                 records, variable.field_path, variable.demo_value
             )
-            body = body.replace(placeholder, resolved or "")
+            # allow {{1}}, {{ 1 }}, {{name}}, {{ name }} and a bare name
+            body = re.sub(
+                r"{{\s*%s\s*}}" % re.escape(raw),
+                lambda _match, value=resolved or "": value,
+                body,
+            )
+        # never hand a raw {{1}}/{{name}} to the inline engine; unmapped
+        # placeholders resolve to an empty string instead of a traceback
+        for name in self._body_placeholders(body):
+            body = re.sub(r"{{\s*%s\s*}}" % re.escape(name), "", body)
         return body
 
     @api.constrains("model_id", "variable_ids")

@@ -236,10 +236,12 @@ class UniomChat(models.Model):
         }
         if reply_to:
             replied = self.env["uniom.message"].browse(int(reply_to)).exists()
-            if replied and replied.chat_session_id == self and replied.uniom_message_id:
+            if replied and replied.chat_session_id == self:
+                # keep the quote locally even when the target has no gateway
+                # id (seeded/pending row): the messenger cannot be told what
+                # to reply to, but the Odoo thread must still show it.
                 values.update(
                     {
-                        "reply_to_uniom_id": replied.uniom_message_id or False,
                         "reply_to_preview": (replied.body or "")[:140],
                         "reply_to_author": (
                             replied.partner_id.name if replied.direction == "in"
@@ -248,6 +250,8 @@ class UniomChat(models.Model):
                         "reply_to_direction": replied.direction,
                     }
                 )
+                if replied.uniom_message_id:
+                    values["reply_to_uniom_id"] = replied.uniom_message_id
         if attachment:
             is_image = (attachment.mimetype or "").startswith("image/")
             values.update(

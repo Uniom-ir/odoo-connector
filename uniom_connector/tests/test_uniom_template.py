@@ -18,6 +18,40 @@ class TestTemplate(UniomTestCase):
         rendered = template._render_for(partner)
         self.assertEqual(rendered[partner.id], "Hello Sara Test, phone +989120000009")
 
+    def test_numbered_and_named_placeholders(self):
+        template = self.env["uniom.template"].create(
+            {
+                "name": "Numbered + named",
+                "model_id": self.env.ref("base.model_res_partner").id,
+                "body": "Hi {{name}}, phone {{1}}",
+            }
+        )
+        self.assertEqual(
+            sorted(template.variable_ids.mapped("placeholder")),
+            ["{{1}}", "{{name}}"],
+        )
+        name_var = template.variable_ids.filtered(lambda v: v.placeholder == "{{name}}")
+        number_var = template.variable_ids.filtered(lambda v: v.placeholder == "{{1}}")
+        self.assertEqual(name_var.field_path, "name")
+        number_var.field_path = "phone"
+        partner = self.env["res.partner"].create(
+            {"name": "Ali", "phone": "+989120000010"}
+        )
+        self.assertEqual(
+            template._render_for(partner)[partner.id], "Hi Ali, phone +989120000010"
+        )
+
+    def test_unmapped_numbered_placeholder_renders_empty(self):
+        template = self.env["uniom.template"].create(
+            {
+                "name": "Unmapped",
+                "model_id": self.env.ref("base.model_res_partner").id,
+                "body": "Hi {{2}}!",
+            }
+        )
+        partner = self.env["res.partner"].create({"name": "Ali"})
+        self.assertEqual(template._render_for(partner)[partner.id], "Hi !")
+
     def test_render_invalid_model_raises(self):
         template = self.env["uniom.template"].create(
             {

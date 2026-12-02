@@ -104,6 +104,33 @@ class TestConversations(UniomTestCase):
         self.assertEqual(chat.message_count, 2)
         self.assertEqual(chat.last_message_preview, "سلام از داشبورد")
 
+    def test_dashboard_reply_sets_reply_to_message_id(self):
+        self._outbound()
+        chat = self.env["uniom.chat"].search([("chat_id", "=", "+989120000001")])
+        target = self.env["uniom.message"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_session_id": chat.id,
+                "direction": "in",
+                "state": "sent",
+                "chat_id": chat.chat_id,
+                "body": "پاسخ به این",
+                "uniom_message_id": "777123",
+            }
+        )
+        with patched_transport([FakeResponse(ok_response({"message_id": 89}))]) as transport:
+            result = chat.action_send_dashboard_reply(
+                "پاسخ من", reply_to_message_id=target.id
+            )
+        self.assertEqual(result["state"], "sent")
+        self.assertEqual(transport.calls[0]["json"]["reply_to_message_id"], 777123)
+        reply = self.env["uniom.message"].search(
+            [("chat_session_id", "=", chat.id), ("direction", "=", "out")],
+            order="id desc", limit=1,
+        )
+        self.assertEqual(reply.reply_to_uniom_id, "777123")
+        self.assertEqual(reply.reply_to_preview, "پاسخ به این")
+
     def test_dashboard_reply_empty_raises(self):
         self._outbound()
         chat = self.env["uniom.chat"].search([("chat_id", "=", "+989120000001")])

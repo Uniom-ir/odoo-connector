@@ -43,11 +43,11 @@
                     </p>
                     <notebook>
                         <page string="Variables" name="variables">
-                            <p class="text-muted">Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the same idea as the WhatsApp template Variables tab. Leave this empty to use only the standard {{ object.field }} syntax above.</p>
+                            <p class="text-muted">Map numbered or named placeholders ({{1}}, {{name}}, ...) to model fields — the same idea as the WhatsApp template Variables tab. Rows are created automatically from the body; leave a mapping empty to render an empty string. Standard {{ object.field }} syntax keeps working without any row.</p>
                             <field name="variable_ids">
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
-                                    <field name="placeholder" placeholder="{{1}}"/>
+                                    <field name="placeholder" placeholder="{{1}} or {{name}}"/>
                                     <field name="field_path" placeholder="object.partner_id.name"/>
                                     <field name="demo_value" placeholder="Sample value"/>
                                 </list>

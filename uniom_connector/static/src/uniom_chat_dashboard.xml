@@ -259,10 +259,16 @@
                     <button type="button" class="o_uniom_pinned_summary"
                             t-on-click="this.togglePinnedPanel"
                             t-att-title="this.labels.pinnedMessages">
-                        <i class="oi" data-icon="push_pin" aria-hidden="true"/>
+                        <t t-if="this.pinnedMessages[0].attachments.length &amp;&amp; this.pinnedMessages[0].attachments[0].isImage">
+                            <img class="o_uniom_pinned_thumb"
+                                 t-att-src="this.pinnedMessages[0].attachments[0].contentUrl"
+                                 alt=""/>
+                        </t>
+                        <i t-else="" class="oi" data-icon="push_pin" aria-hidden="true"/>
                         <span class="o_uniom_pinned_summary_text"
                               t-out="this.pinnedMessages[0].body || this.kindLabel(this.pinnedMessages[0].kind)"/>
-                        <span class="o_uniom_pinned_count" t-out="this.pinnedMessages.length"/>
+                        <span t-if="this.pinnedMessages.length > 1" class="o_uniom_pinned_count"
+                              t-out="this.pinnedMessages.length"/>
                     </button>
                     <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_pinned_unpin"
                             t-on-click="() => this.togglePin(this.pinnedMessages[0])"
@@ -362,7 +368,7 @@
                                             <span class="o_uniom_bubble_sender_name" t-out="this.ownDisplayName()"/>
                                             <span class="o_uniom_bubble_sender_avatar" t-out="this.ownInitials()"/>
                                         </div>
-                                        <div t-if="msg.reply_to_uniom_id" class="o_uniom_quote"
+                                        <div t-if="msg.reply_to_uniom_id or msg.reply_to_preview" class="o_uniom_quote"
                                              t-on-click="() => this.scrollToMessage(msg.reply_to_uniom_id)"
                                              role="button" tabindex="0">
                                             <span class="o_uniom_quote_author"
