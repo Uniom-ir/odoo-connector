@@ -363,10 +363,13 @@
                                         <i class="oi" data-icon="more_vert" aria-hidden="true"/>
                                     </button>
                                     <div t-if="!msg.deleted" class="o_uniom_bubble_body" dir="auto">
-                                        <div t-if="msg.direction === 'out' &amp;&amp; msg.groupStart"
-                                             class="o_uniom_bubble_sender">
-                                            <span class="o_uniom_bubble_sender_name" t-out="this.ownDisplayName()"/>
-                                            <span class="o_uniom_bubble_sender_avatar" t-out="this.ownInitials()"/>
+                                        <div t-if="msg.groupStart &amp;&amp; (msg.direction === 'out' || this.isGroupThread(this.state.activeChat))"
+                                             t-att-class="'o_uniom_bubble_sender ' + (msg.direction === 'out' ? 'o_own' : 'o_in')">
+                                            <span class="o_uniom_bubble_sender_name"
+                                                  t-out="msg.direction === 'out' ? this.ownDisplayName() : this.senderDisplayName(msg)"/>
+                                            <span class="o_uniom_bubble_sender_avatar"
+                                                  t-att-style="msg.direction === 'out' ? '' : this.senderAvatarStyle(msg)"
+                                                  t-out="msg.direction === 'out' ? this.ownInitials() : this.senderInitials(msg)"/>
                                         </div>
                                         <div t-if="msg.reply_to_uniom_id or msg.reply_to_preview" class="o_uniom_quote"
                                              t-on-click="() => this.scrollToMessage(msg.reply_to_uniom_id)"

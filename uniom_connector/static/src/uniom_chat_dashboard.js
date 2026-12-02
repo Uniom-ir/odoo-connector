@@ -61,6 +61,8 @@ const MESSAGE_FIELDS = [
     "reply_to_preview",
     "reply_to_author",
     "reply_to_direction",
+    "sender_name",
+    "sender_username",
     "is_pinned",
     "entities_json",
 ];
@@ -1282,6 +1284,44 @@ export class UniomChatDashboard extends Component {
 
     ownDisplayName() {
         return user.name || this.labels.sentByYou;
+    }
+
+    isGroupThread(chat) {
+        return Boolean(
+            chat &&
+            ["group", "supergroup", "channel"].includes(chat.chat_type)
+        );
+    }
+
+    senderDisplayName(message) {
+        return (
+            message.sender_name ||
+            (message.sender_username ? `@${message.sender_username}` : "") ||
+            this.labels.unknown
+        );
+    }
+
+    senderInitials(message) {
+        const parts = this.senderDisplayName(message)
+            .replace(/^@/, "")
+            .split(/\s+/)
+            .filter(Boolean);
+        if (!parts.length) {
+            return "?";
+        }
+        return (
+            (parts[0][0] || "") +
+            (parts.length > 1 ? parts[parts.length - 1][0] : "")
+        ).toUpperCase();
+    }
+
+    senderAvatarStyle(message) {
+        const key = message.sender_username || message.sender_name || String(message.id);
+        let hash = 0;
+        for (const character of key) {
+            hash = (hash * 31 + character.codePointAt(0)) % 360;
+        }
+        return `background-image: linear-gradient(180deg, hsl(${hash}, 65%, 72%) -125%, hsl(${hash}, 55%, 46%))`;
     }
 
     ownInitials() {
@@ -2709,10 +2749,16 @@ export class UniomChatDashboard extends Component {
 
     applyGrouping(messages) {
         const window = 10 * 60 * 1000;
+        const senderKey = (message) => (
+            message.direction === "out"
+                ? "self"
+                : (message.sender_name || message.sender_username || "")
+        );
         const sameGroup = (first, second) =>
             first &&
             second &&
             first.direction === second.direction &&
+            senderKey(first) === senderKey(second) &&
             first.timestamp != null &&
             second.timestamp != null &&
             Math.abs(second.timestamp - first.timestamp) <= window;

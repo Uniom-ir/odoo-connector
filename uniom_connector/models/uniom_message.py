@@ -171,6 +171,10 @@ class UniomMessage(models.Model):
     deleted_on_messenger = fields.Boolean(
         copy=False, help="The message was deleted on the messenger side."
     )
+    sender_name = fields.Char(
+        copy=False, help="Display name of the group/channel author reported by the messenger."
+    )
+    sender_username = fields.Char(copy=False)
     reply_to_uniom_id = fields.Char(
         copy=False, help="Gateway id of the message this one replies to."
     )

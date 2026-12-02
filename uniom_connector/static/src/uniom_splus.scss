@@ -1961,3 +1961,13 @@
         }
     }
 }
+
+.o_uniom_chat {
+    .o_uniom_bubble_sender.o_in {
+        color: var(--sp-primary);
+    }
+
+    .o_uniom_bubble_sender.o_in .o_uniom_bubble_sender_avatar {
+        color: #fff;
+    }
+}

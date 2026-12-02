@@ -946,6 +946,12 @@ class UniomConnection(models.Model):
         kind = self._detect_message_kind(message)
         body = self._compose_message_body(message, kind)
         sender = message.get("from") or {}
+        sender_chat = message.get("sender_chat") or {}
+        sender_name = " ".join(
+            part for part in (sender.get("first_name"), sender.get("last_name")) if part
+        ).strip()
+        sender_name = sender_name or (sender_chat.get("title") if isinstance(sender_chat, dict) else "") or ""
+        sender_username = (sender.get("username") if isinstance(sender, dict) else "") or ""
 
         if edited and message_key:
             existing = self.env["uniom.message"].search(
@@ -994,6 +1000,8 @@ class UniomConnection(models.Model):
             "state": "sent",
             "chat_id": chat_id,
             "partner_id": partner.id,
+            "sender_name": sender_name,
+            "sender_username": sender_username,
             "body": body,
             "message_kind": kind,
             "uniom_message_id": message_key,

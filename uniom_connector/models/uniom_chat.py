@@ -1137,6 +1137,11 @@ class UniomChat(models.Model):
                 continue
             kind = connection._detect_message_kind(item)
             body = connection._compose_message_body(item, kind)
+            sender = item.get("from") if isinstance(item.get("from"), dict) else {}
+            sender_chat = item.get("sender_chat") if isinstance(item.get("sender_chat"), dict) else {}
+            sender_name = " ".join(
+                part for part in (sender.get("first_name"), sender.get("last_name")) if part
+            ).strip() or (sender_chat.get("title") or "")
             values = {
                 "connection_id": connection.id,
                 "chat_session_id": self.id,
@@ -1144,6 +1149,8 @@ class UniomChat(models.Model):
                 "state": "sent",
                 "chat_id": self.chat_id,
                 "partner_id": self.partner_id.id,
+                "sender_name": sender_name,
+                "sender_username": sender.get("username") or "",
                 "body": body,
                 "message_kind": kind,
                 "uniom_message_id": message_key,
