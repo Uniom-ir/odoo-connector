@@ -121,9 +121,11 @@ class UniomChat(models.Model):
         for chat in self:
             if chat.messenger_photo:
                 chat.avatar_url = "/web/image/uniom.chat/%s/messenger_photo" % chat.id
-            # a remote URL is deliberately NOT used: loading it in the
-            # browser would tell an external host who reads which thread
-            # (IP/timing leak). Cached photos and the contact image only.
+            elif chat.messenger_photo_url:
+                # remote photo: never load it in the browser (IP/timing leak).
+                # The avatar controller fetches, validates and caches it
+                # server-side, then streams the bytes from our own origin.
+                chat.avatar_url = "/uniom/avatar/%s" % chat.id
             elif chat.partner_id and chat.partner_id.image_1920:
                 chat.avatar_url = "/web/image/res.partner/%s/image_128" % chat.partner_id.id
             else:
@@ -1066,7 +1068,20 @@ class UniomChat(models.Model):
         if before_uniom_id:
             payload["offset_id"] = str(before_uniom_id)
         connection = self.connection_id.sudo()
-        history = connection._call("getChatHistory", payload) or []
+        try:
+            history = connection._call("getChatHistory", payload) or []
+        except Exception as error:  # noqa: BLE001 - gateway contract
+            # Bale only resolves offset_id inside a bounded recent window;
+            # an old local cursor (imported/backfilled earlier) then fails
+            # with "history cursor could not be resolved". There is nothing
+            # older to page through in that case: report exhaustion instead
+            # of surfacing a raw 400 every time the user scrolls to the top.
+            if "history cursor" in str(error).lower():
+                _logger.info(
+                    "Uniom: history exhausted for chat %s (%s)", self.id, error
+                )
+                return {"loaded": 0, "fixed": 0, "exhausted": True}
+            raise
         if not isinstance(history, list):
             history = []
         # gateway pages are newest-first; create oldest-first so the thread

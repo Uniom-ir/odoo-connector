@@ -1660,7 +1660,8 @@ msgid "Master switch for all automated Uniom messages."
 msgstr "کلید اصلی همه پیام‌های خودکار یونیوم."
 
 #. module: uniom_connector
-#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_search
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Media"
 msgstr "رسانه"
 
@@ -2397,10 +2398,10 @@ msgid "Price Updated (Persian)"
 msgstr "به‌روزرسانی قیمت (فارسی)"
 
 #. module: uniom_connector
-#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_chat__chat_type__private
-#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_search
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Private"
-msgstr "خصوصی"
+msgstr "شخصی"
 
 #. module: uniom_connector
 #. odoo-python
@@ -4290,3 +4291,147 @@ msgstr "ایموجی"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Record a voice message"
 msgstr "ضبط پیام صوتی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Groups"
+msgstr "گروه‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Channels"
+msgstr "کانال‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Contacts"
+msgstr "تماس‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Services"
+msgstr "خدمات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "My account"
+msgstr "حساب من"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Assistant"
+msgstr "هوشواره"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Coming soon"
+msgstr "به‌زودی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Navigation"
+msgstr "ناوبری"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Last seen at %s"
+msgstr "آخرین بازدید در %s"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Profile info"
+msgstr "اطلاعات پروفایل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Files"
+msgstr "فایل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Links"
+msgstr "لینک"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Music"
+msgstr "موسیقی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Voice messages"
+msgstr "پیام صوتی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Phone"
+msgstr "تلفن"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Username"
+msgstr "نام کاربری"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Email"
+msgstr "ایمیل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Video call"
+msgstr "تماس تصویری"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Mute..."
+msgstr "بی‌صدا کردن..."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Select messages"
+msgstr "انتخاب پیام‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Report"
+msgstr "گزارش تخلف"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Gift A Pro Subscription"
+msgstr "Gift A Pro Subscription"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Block user"
+msgstr "مسدود کردن کاربر"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Delete chat"
+msgstr "حذف گفتگو"

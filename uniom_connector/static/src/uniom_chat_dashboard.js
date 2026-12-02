@@ -138,6 +138,7 @@ export class UniomChatDashboard extends Component {
         this.threadRef = signal.ref();
         this.composerRef = signal.ref();
         this.fileInputRef = signal.ref();
+        this.searchInputRef = signal.ref();
 
         this._timers = {};
         this._destroyed = false;
@@ -200,6 +201,9 @@ export class UniomChatDashboard extends Component {
             showScrollDown: false,
             hasComposerText: false,
             emojiOpen: false,
+            profileOpen: false,
+            profileTab: "media",
+            profilePartner: null,
         });
 
         onWillStart(async () => {
@@ -356,6 +360,23 @@ export class UniomChatDashboard extends Component {
             groupChat: _t("Group"),
             supergroupChat: _t("Supergroup"),
             channelChat: _t("Channel"),
+            privateChats: _t("Private"),
+            groupChats: _t("Groups"),
+            channelChats: _t("Channels"),
+            comingSoon: _t("Coming soon"),
+            navigation: _t("Navigation"),
+            editChat: _t("Edit"),
+            videoCall: _t("Video call"),
+            muteChat: _t("Mute..."),
+            selectMessages: _t("Select messages"),
+            report: _t("Report"),
+            giftPro: _t("Gift A Pro Subscription"),
+            blockUser: _t("Block user"),
+            deleteChat: _t("Delete chat"),
+            contacts: _t("Contacts"),
+            services: _t("Services"),
+            account: _t("My account"),
+            assistant: _t("Assistant"),
             reply: _t("Reply"),
             repliedMessage: _t("Replied message"),
             pin: _t("Pin"),
@@ -382,6 +403,16 @@ export class UniomChatDashboard extends Component {
             stickerNotSent: _t("The sticker could not be sent."),
             albumNotSent: _t("The album could not be sent."),
             scrollToBottom: _t("Scroll to the latest message"),
+            lastSeenAt: _t("Last seen at %s"),
+            profileInfo: _t("Profile info"),
+            media: _t("Media"),
+            files: _t("Files"),
+            links: _t("Links"),
+            music: _t("Music"),
+            voiceMessages: _t("Voice messages"),
+            phone: _t("Phone"),
+            username: _t("Username"),
+            email: _t("Email"),
             emoji: _t("Emoji"),
             recordVoice: _t("Record a voice message"),
         };
@@ -463,6 +494,12 @@ export class UniomChatDashboard extends Component {
             domain.push(["unread_count", ">", 0]);
         } else if (this.state.filter === "failed") {
             domain.push(["message_ids.state", "=", "error"]);
+        } else if (this.state.filter === "private") {
+            domain.push(["chat_type", "=", "private"]);
+        } else if (this.state.filter === "group") {
+            domain.push(["chat_type", "in", ["group", "supergroup"]]);
+        } else if (this.state.filter === "channel") {
+            domain.push(["chat_type", "=", "channel"]);
         }
         if (this.state.connectionId) {
             domain.push(["connection_id", "=", this.state.connectionId]);
@@ -567,6 +604,9 @@ export class UniomChatDashboard extends Component {
     // Conversations
     // ------------------------------------------------------------------
     async openChat(chatId) {
+        if (this.state.profileOpen) {
+            this.state.profileOpen = false;
+        }
         chatId = Number(chatId);
         if (!chatId) {
             return;
@@ -788,10 +828,16 @@ export class UniomChatDashboard extends Component {
         const previousTop = threadEl ? threadEl.scrollTop : 0;
         this.state.loadingOlder = true;
         try {
-            await this.orm.call("uniom.chat", "action_load_history", [[chatId]], {
+            const result = await this.orm.call("uniom.chat", "action_load_history", [[chatId]], {
                 limit: THREAD_PAGE_SIZE,
                 before_uniom_id: oldest.uniom_message_id || null,
             });
+            if (result && result.exhausted) {
+                if (!this._destroyed && this.state.activeId === chatId) {
+                    this.state.hasMoreHistory = false;
+                }
+                return;
+            }
             const rows = await this.orm.searchRead(
                 "uniom.message",
                 [
@@ -1150,6 +1196,104 @@ export class UniomChatDashboard extends Component {
         );
     }
 
+    get folderTabs() {
+        return [
+            { key: "all", label: this.labels.all },
+            { key: "private", label: this.labels.privateChats },
+            { key: "group", label: this.labels.groupChats },
+            { key: "channel", label: this.labels.channelChats },
+        ];
+    }
+
+    get bottomTabs() {
+        return [
+            { key: "chats", icon: "forum", label: this.labels.conversations, active: true },
+            { key: "contacts", icon: "person", label: this.labels.contacts },
+            { key: "assistant", icon: "wand_stars", label: this.labels.assistant, disabled: true },
+            { key: "services", icon: "apps", label: this.labels.services, disabled: true },
+            { key: "account", icon: "person", label: this.labels.account },
+        ];
+    }
+
+    folderUnreadCount(key) {
+        const chats = this.state.chats.filter((chat) => (chat.unread_count || 0) > 0);
+        if (key === "all") {
+            return chats.length;
+        }
+        if (key === "private") {
+            return chats.filter((chat) => chat.chat_type === "private").length;
+        }
+        if (key === "group") {
+            return chats.filter(
+                (chat) => chat.chat_type === "group" || chat.chat_type === "supergroup"
+            ).length;
+        }
+        if (key === "channel") {
+            return chats.filter((chat) => chat.chat_type === "channel").length;
+        }
+        return 0;
+    }
+
+    folderCount(key) {
+        if (key === "all") {
+            return this.state.chats.length;
+        }
+        if (key === "private") {
+            return this.state.chats.filter((chat) => chat.chat_type === "private").length;
+        }
+        if (key === "group") {
+            return this.state.chats.filter(
+                (chat) => chat.chat_type === "group" || chat.chat_type === "supergroup"
+            ).length;
+        }
+        if (key === "channel") {
+            return this.state.chats.filter((chat) => chat.chat_type === "channel").length;
+        }
+        return 0;
+    }
+
+    toggleUnreadFolder() {
+        this.setFilter(this.state.filter === "unread" ? "all" : "unread");
+    }
+
+    focusSearch() {
+        const input = this.searchInputRef();
+        if (input) {
+            input.focus();
+            input.select();
+        }
+    }
+
+    onBottomTab(key) {
+        if (key === "chats") {
+            if (this.state.filter !== "all") {
+                this.setFilter("all");
+            }
+            return;
+        }
+        if (key === "contacts") {
+            this.actionService.doAction("base.action_partner_form");
+            return;
+        }
+        if (key === "account") {
+            this.openManage();
+        }
+    }
+
+    ownDisplayName() {
+        return user.name || this.labels.sentByYou;
+    }
+
+    ownInitials() {
+        const parts = String(this.ownDisplayName()).trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) {
+            return "";
+        }
+        const first = parts[0][0] || "";
+        const second = parts.length > 1 ? parts[parts.length - 1][0] : "";
+        return (first + second).toUpperCase();
+    }
+
     setFilter(filter) {
         if (this.state.filter === filter) {
             return;
@@ -1186,6 +1330,30 @@ export class UniomChatDashboard extends Component {
 
     closeChatMenu() {
         this.state.chatMenu = null;
+    }
+
+    openChatHeaderMenu(ev) {
+        if (!this.state.activeChat) {
+            return;
+        }
+        this.openChatMenu(ev, this.state.activeChat);
+    }
+
+    openChatForm() {
+        const chat = this.state.chatMenu && this.state.chatMenu.chat;
+        if (!chat) {
+            return;
+        }
+        this.closeChatMenu();
+        this.actionService.doAction({
+            type: "ir.actions.act_window",
+            name: this.labels.editChat,
+            res_model: "uniom.chat",
+            res_id: chat.id,
+            view_mode: "form",
+            views: [[false, "form"]],
+            target: "new",
+        });
     }
 
     chatMenuStyle() {
@@ -2273,6 +2441,110 @@ export class UniomChatDashboard extends Component {
         }
     }
 
+    async openProfile() {
+        const chat = this.state.activeChat;
+        if (!chat) {
+            return;
+        }
+        this.state.profileOpen = true;
+        this.state.profileTab = "media";
+        this.state.profilePartner = null;
+        const partnerId = Array.isArray(chat.partner_id) ? chat.partner_id[0] : chat.partner_id;
+        if (!partnerId) {
+            return;
+        }
+        try {
+            const rows = await this.orm.read(
+                "res.partner",
+                [partnerId],
+                ["name", "phone", "email", "function"]
+            );
+            if (this.state.activeChat && this.state.activeChat.id === chat.id) {
+                this.state.profilePartner = rows && rows.length ? rows[0] : null;
+            }
+        } catch {
+            if (this.state.activeChat && this.state.activeChat.id === chat.id) {
+                this.state.profilePartner = null;
+            }
+        }
+    }
+
+    closeProfile() {
+        this.state.profileOpen = false;
+    }
+
+    openActiveChatForm() {
+        const chat = this.state.activeChat;
+        if (!chat) {
+            return;
+        }
+        this.closeProfile();
+        this.actionService.doAction({
+            type: "ir.actions.act_window",
+            name: this.labels.editChat,
+            res_model: "uniom.chat",
+            res_id: chat.id,
+            view_mode: "form",
+            views: [[false, "form"]],
+            target: "new",
+        });
+    }
+
+    setProfileTab(key) {
+        this.state.profileTab = key;
+    }
+
+    get profileTabs() {
+        return [
+            { key: "media", label: this.labels.media },
+            { key: "files", label: this.labels.files },
+            { key: "links", label: this.labels.links },
+            { key: "music", label: this.labels.music },
+            { key: "voice", label: this.labels.voiceMessages },
+        ];
+    }
+
+    profileItems() {
+        const items = [];
+        for (const message of this.state.messages) {
+            for (const attachment of message.attachments || []) {
+                if (this.state.profileTab === "media" && (attachment.isImage || attachment.isVideo)) {
+                    items.push({ attachment, message });
+                } else if (this.state.profileTab === "files" && attachment.isFile) {
+                    items.push({ attachment, message });
+                } else if (this.state.profileTab === "music" && attachment.isAudio && !attachment.isVoice) {
+                    items.push({ attachment, message });
+                } else if (this.state.profileTab === "voice" && attachment.isVoice) {
+                    items.push({ attachment, message });
+                }
+            }
+            if (this.state.profileTab === "links") {
+                for (const token of message.tokens || []) {
+                    if (token.url) {
+                        items.push({ url: token.url, text: token.text, message });
+                    }
+                }
+            }
+        }
+        return items;
+    }
+
+    profileRowValue(key) {
+        const partner = this.state.profilePartner || {};
+        const chat = this.state.activeChat || {};
+        if (key === "phone") {
+            const phone = partner.phone || "";
+            return this.isJalali ? this.toFaDigits(phone) : phone;
+        }
+        if (key === "email") {
+            return partner.email || "";
+        }
+        if (key === "username") {
+            return chat.messenger_username ? `@${chat.messenger_username}` : "";
+        }
+        return "";
+    }
+
     openNewChat() {
         this.actionService.doAction(
             {
@@ -2325,7 +2597,7 @@ export class UniomChatDashboard extends Component {
         message.kind = message.message_kind || this.inferKind(message);
         const sentAt = this.toDateTime(message.date_sent || message.create_date);
         message.timestamp = sentAt ? sentAt.toMillis() : null;
-        message.timeLabel = sentAt ? sentAt.toFormat(this.timeFormat) : "";
+        message.timeLabel = sentAt ? this.formatClock(sentAt) : "";
         message.dayLabel = sentAt ? this.dayLabel(sentAt) : "";
         message.extra = this.buildExtra(message);
         message.deleted = Boolean(message.deleted_on_messenger);
@@ -2409,6 +2681,9 @@ export class UniomChatDashboard extends Component {
             isImage: mimetype.startsWith("image/"),
             isAudio: mimetype.startsWith("audio/"),
             isVideo: mimetype.startsWith("video/"),
+            isFile: !!mimetype && !mimetype.startsWith("image/")
+                && !mimetype.startsWith("audio/") && !mimetype.startsWith("video/"),
+            isVoice: mimetype.includes("ogg") || mimetype.includes("opus"),
             contentUrl: `/web/content/${attachment.id}`,
             downloadUrl: `/web/content/${attachment.id}?download=true`,
             sizeLabel: this.formatFileSize(attachment.file_size),
@@ -2651,6 +2926,79 @@ export class UniomChatDashboard extends Component {
         }
     }
 
+    get isJalali() {
+        return (user.lang || "").toLowerCase().startsWith("fa");
+    }
+
+    toJalali(gy, gm, gd) {
+        const gDaysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        let gy2 = gm > 2 ? gy + 1 : gy;
+        let days =
+            355666 +
+            365 * gy +
+            Math.floor((gy2 + 3) / 4) -
+            Math.floor((gy2 + 99) / 100) +
+            Math.floor((gy2 + 399) / 400) +
+            gd +
+            gDaysInMonth.slice(0, gm - 1).reduce((sum, n) => sum + n, 0);
+        let jy = -1595 + 33 * Math.floor(days / 12053);
+        days %= 12053;
+        jy += 4 * Math.floor(days / 1461);
+        days %= 1461;
+        if (days > 365) {
+            jy += Math.floor((days - 1) / 365);
+            days = (days - 1) % 365;
+        }
+        const jm = days < 186 ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
+        const jd = 1 + (days < 186 ? days % 31 : (days - 186) % 30);
+        return { jy, jm, jd };
+    }
+
+    jalaliParts(dateTime) {
+        const { jy, jm, jd } = this.toJalali(dateTime.year, dateTime.month, dateTime.day);
+        const months = [
+            "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+            "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+        ];
+        return { year: jy, month: jm, day: jd, monthName: months[jm - 1] };
+    }
+
+    toFaDigits(value) {
+        return String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
+    }
+
+    formatClock(dateTime) {
+        if (!dateTime) {
+            return "";
+        }
+        const text = dateTime.toFormat("HH:mm");
+        return this.isJalali ? this.toFaDigits(text) : text;
+    }
+
+    /** Splus chat-list stamp: clock today, «دیروز», short date, else full date. */
+    listTimestamp(value) {
+        const dateTime = this.toDateTime(value);
+        if (!dateTime) {
+            return "";
+        }
+        const day = dateTime.startOf("day");
+        const today = DateTime.local().startOf("day");
+        if (day.equals(today)) {
+            return this.formatClock(dateTime);
+        }
+        if (day.equals(today.minus({ days: 1 }))) {
+            return this.labels.yesterday;
+        }
+        if (!this.isJalali) {
+            return day.year === today.year ? day.toFormat("d MMM") : day.toFormat("yyyy/M/d");
+        }
+        const parts = this.jalaliParts(dateTime);
+        if (parts.year === this.jalaliParts(today).year) {
+            return `${this.toFaDigits(parts.day)} ${parts.monthName}`;
+        }
+        return this.toFaDigits(`${parts.year}/${parts.month}/${parts.day}`);
+    }
+
     relativeTime(value) {
         const dateTime = this.toDateTime(value);
         if (!dateTime) {
@@ -2670,13 +3018,22 @@ export class UniomChatDashboard extends Component {
         }
         const day = dateTime.startOf("day");
         const today = DateTime.local().startOf("day");
-        if (day.equals(today)) {
-            return this.labels.today;
+        if (!this.isJalali) {
+            if (day.equals(today)) {
+                return this.labels.today;
+            }
+            if (day.equals(today.minus({ days: 1 }))) {
+                return this.labels.yesterday;
+            }
+            return formatDate(day);
         }
-        if (day.equals(today.minus({ days: 1 }))) {
-            return this.labels.yesterday;
+        // Splus always prints the Jalali date in the sticky divider, even
+        // for today («۲۶ اردیبهشت»).
+        const parts = this.jalaliParts(dateTime);
+        if (parts.year === this.jalaliParts(today).year) {
+            return `${this.toFaDigits(parts.day)} ${parts.monthName}`;
         }
-        return formatDate(day);
+        return this.toFaDigits(`${parts.year}/${parts.month}/${parts.day}`);
     }
 
     formatUnread(value) {
@@ -2808,7 +3165,19 @@ export class UniomChatDashboard extends Component {
     }
 
     chatAvatarStyle(chat) {
-        return `background-color: hsl(${this.chatHue(chat)}, 45%, 45%)`;
+        const hue = this.chatHue(chat);
+        return `background-image: linear-gradient(180deg, hsl(${hue}, 65%, 72%) -125%, hsl(${hue}, 55%, 46%))`;
+    }
+
+    chatFallbackIcon(chat) {
+        const type = chat && chat.chat_type;
+        if (type === "group" || type === "supergroup") {
+            return "group";
+        }
+        if (type === "channel") {
+            return "campaign";
+        }
+        return "person";
     }
 
     connectionStyle(chat) {
@@ -2907,9 +3276,9 @@ export class UniomChatDashboard extends Component {
             return this.labels.online;
         }
         if (chat.last_seen_is_exact && chat.last_seen_at) {
-            const relative = this.relativeTime(chat.last_seen_at);
-            if (relative) {
-                return _t("Last seen %s", relative);
+            const exact = this.listTimestamp(chat.last_seen_at);
+            if (exact) {
+                return _t("Last seen at %s", exact);
             }
         }
         const map = {

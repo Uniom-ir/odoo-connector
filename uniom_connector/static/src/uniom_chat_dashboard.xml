@@ -9,52 +9,49 @@
          t-att-class="{ o_uniom_has_active: this.state.activeId !== null }">
         <aside class="o_uniom_sidebar d-flex flex-column" t-att-aria-label="this.labels.conversations">
             <div class="o_uniom_sidebar_head">
-                <div class="o_uniom_sidebar_title">
-                    <span class="o_uniom_sidebar_title_text" t-out="this.labels.conversations"/>
-                    <span t-if="this.state.totalUnread" class="badge o_uniom_total_unread"
-                          t-out="this.formatUnread(this.state.totalUnread)"
-                          t-att-title="this.labels.unread"/>
+                <div class="o_uniom_search">
+                    <i class="oi o_uniom_search_icon" data-icon="search" aria-hidden="true"/>
+                    <input type="search" class="o_uniom_search_input" t-ref="this.searchInputRef"
+                           t-att-placeholder="this.labels.searchPlaceholder"
+                           t-att-aria-label="this.labels.searchPlaceholder"
+                           t-on-input="this.onSearchInput"/>
                 </div>
                 <div class="o_uniom_sidebar_actions">
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_favorites"
+                            t-att-class="{ active: this.state.filter === 'unread' }"
+                            t-on-click="this.toggleUnreadFolder"
+                            t-att-title="this.labels.unread" t-att-aria-label="this.labels.unread">
+                        <i class="oi" data-icon="star" aria-hidden="true"/>
+                    </button>
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_refresh"
+                            t-on-click="this.refresh" t-att-title="this.labels.refresh"
+                            t-att-aria-label="this.labels.refresh">
+                        <i class="oi" t-att-class="this.state.loadingChats ? 'oi-spin' : ''"
+                           t-att-data-icon="this.state.loadingChats ? 'progress_activity' : 'refresh'" aria-hidden="true"/>
+                    </button>
                     <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_new_chat"
                             t-on-click="this.openNewChat" t-att-title="this.labels.newChat"
                             t-att-aria-label="this.labels.newChat">
-                        <i class="oi" data-icon="add" aria-hidden="true"/>
-                    </button>
-                    <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_manage"
-                            t-on-click="this.openManage" t-att-title="this.labels.manage"
-                            t-att-aria-label="this.labels.manage">
-                        <i class="oi" data-icon="settings" aria-hidden="true"/>
+                        <i class="oi" data-icon="edit_square" aria-hidden="true"/>
                     </button>
                 </div>
             </div>
 
             <div class="o_uniom_sidebar_filters">
-                <div class="o_uniom_search">
-                    <i class="oi o_uniom_search_icon" data-icon="search" aria-hidden="true"/>
-                    <input type="search" class="o_uniom_search_input"
-                           t-att-placeholder="this.labels.searchPlaceholder"
-                           t-att-aria-label="this.labels.searchPlaceholder"
-                           t-on-input="this.onSearchInput"/>
-                </div>
                 <div class="o_uniom_tabs" role="tablist" t-att-aria-label="this.labels.all">
-                    <button type="button" role="tab" class="o_uniom_tab"
-                            t-att-class="{ active: this.state.filter === 'all' }"
-                            t-att-aria-selected="this.state.filter === 'all'"
-                            t-on-click="() => this.setFilter('all')"
-                            t-out="this.labels.all"/>
-                    <button type="button" role="tab" class="o_uniom_tab"
-                            t-att-class="{ active: this.state.filter === 'unread' }"
-                            t-att-aria-selected="this.state.filter === 'unread'"
-                            t-on-click="() => this.setFilter('unread')"
-                            t-out="this.labels.unread"/>
-                    <button type="button" role="tab" class="o_uniom_tab"
-                            t-att-class="{ active: this.state.filter === 'failed' }"
-                            t-att-aria-selected="this.state.filter === 'failed'"
-                            t-on-click="() => this.setFilter('failed')"
-                            t-out="this.labels.failed"/>
+                    <button t-foreach="this.folderTabs" t-as="tab" t-key="tab.key"
+                            type="button" role="tab" class="o_uniom_tab"
+                            t-att-class="{ active: this.state.filter === tab.key }"
+                            t-att-aria-selected="this.state.filter === tab.key"
+                            t-on-click="() => this.setFilter(tab.key)">
+                        <span t-out="tab.label"/>
+                        <span t-if="this.folderCount(tab.key)"
+                              t-att-class="'o_uniom_tab_count' + (this.folderUnreadCount(tab.key) ? ' o_primary' : '')"
+                              t-out="this.formatUnread(this.folderCount(tab.key))"/>
+                    </button>
                 </div>
-                <select class="o_uniom_conn_select" t-on-change="this.onConnectionChange"
+                <select t-if="this.connectionOptions.length > 1" class="o_uniom_conn_select"
+                        t-on-change="this.onConnectionChange"
                         t-att-aria-label="this.labels.allConnections">
                     <option value="" t-att-selected="!this.state.connectionId" t-out="this.labels.allConnections"/>
                     <t t-foreach="this.connectionOptions" t-as="connection" t-key="connection.id">
@@ -100,26 +97,27 @@
                              role="button" tabindex="0"
                              t-att-aria-label="chat.display_name"
                              t-att-aria-current="chat.id === this.state.activeId">
-                            <t t-if="this.chatAvatarUrl(chat) &amp;&amp; !this.state.brokenAvatars.includes(chat.id)">
-                                <img class="o_uniom_avatar" t-att-src="this.chatAvatarUrl(chat)"
-                                     t-att-alt="chat.display_name"
-                                     t-on-error="() => this.onAvatarError(chat.id)"/>
-                            </t>
-                            <t t-else="">
-                                <span class="o_uniom_avatar o_uniom_avatar_initials"
-                                      t-att-style="this.chatAvatarStyle(chat)">
-                                    <t t-if="this.chatInitials(chat)" t-out="this.chatInitials(chat)"/>
-                                    <i t-else="" class="oi" data-icon="forum" aria-hidden="true"/>
-                                </span>
-                            </t>
+                            <span class="o_uniom_avatar_wrap">
+                                <t t-if="this.chatAvatarUrl(chat) &amp;&amp; !this.state.brokenAvatars.includes(chat.id)">
+                                    <img class="o_uniom_avatar" t-att-src="this.chatAvatarUrl(chat)"
+                                         t-att-alt="chat.display_name"
+                                         t-on-error="() => this.onAvatarError(chat.id)"/>
+                                </t>
+                                <t t-else="">
+                                    <span class="o_uniom_avatar o_uniom_avatar_initials"
+                                          t-att-style="this.chatAvatarStyle(chat)">
+                                        <i class="oi oi-filled" t-att-data-icon="this.chatFallbackIcon(chat)" aria-hidden="true"/>
+                                    </span>
+                                </t>
+                                <span t-if="this.presenceClass(chat) === 'o_uniom_presence_online'"
+                                      class="o_uniom_online_dot"/>
+                            </span>
                             <div class="flex-grow-1 o_uniom_chat_meta">
                                 <div class="o_uniom_chat_name_row">
                                     <span class="o_uniom_chat_name" t-out="chat.display_name"/>
                                     <span class="o_uniom_chat_time"
-                                          t-out="this.relativeTime(chat.last_message_date)"
+                                          t-out="this.listTimestamp(chat.last_message_date)"
                                           t-att-title="chat.last_message_date || ''"/>
-                                    <span t-if="chat.unread_count" class="o_uniom_chat_count"
-                                          t-out="this.formatUnread(chat.unread_count)"/>
                                 </div>
                                 <div class="o_uniom_chat_preview_row">
                                     <span class="o_uniom_chat_preview">
@@ -138,6 +136,8 @@
                                        class="oi o_uniom_chat_failed" data-icon="warning"
                                        role="img" t-att-aria-label="this.labels.failedBadge"
                                        t-att-title="this.labels.failedBadge"/>
+                                    <span t-if="chat.unread_count" class="o_uniom_chat_count"
+                                          t-out="this.formatUnread(chat.unread_count)"/>
                                 </div>
                                 <div class="o_uniom_conn">
                                     <t t-if="this.platformIconUrl(this.connectionPlatformKey(chat))">
@@ -163,6 +163,21 @@
                     </t>
                 </t>
             </div>
+
+            <nav class="o_uniom_bottom_tabs" t-att-aria-label="this.labels.navigation">
+                <button t-foreach="this.bottomTabs" t-as="tab" t-key="tab.key"
+                        type="button" class="o_uniom_bottom_tab"
+                        t-att-class="{ active: tab.active, disabled: tab.disabled }"
+                        t-att-disabled="tab.disabled"
+                        t-on-click="() => this.onBottomTab(tab.key)"
+                        t-att-title="tab.disabled ? this.labels.comingSoon : tab.label"
+                        t-att-aria-label="tab.label">
+                    <span class="o_uniom_bottom_icon">
+                        <i class="oi" t-att-data-icon="tab.icon" aria-hidden="true"/>
+                    </span>
+                    <span t-out="tab.label"/>
+                </button>
+            </nav>
         </aside>
 
         <div class="o_uniom_resizer" role="separator" aria-orientation="vertical"
@@ -178,7 +193,8 @@
                             t-att-title="this.labels.conversations" t-att-aria-label="this.labels.conversations">
                         <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
                     </button>
-                    <div class="o_uniom_thread_identity">
+                    <div class="o_uniom_thread_identity" t-on-click="this.openProfile" role="button" tabindex="0"
+                         t-att-aria-label="this.labels.profileInfo">
                         <t t-if="this.chatAvatarUrl(this.state.activeChat) &amp;&amp; !this.state.brokenAvatars.includes(this.state.activeChat.id)">
                             <img class="o_uniom_avatar o_uniom_avatar_lg"
                                  t-att-src="this.chatAvatarUrl(this.state.activeChat)"
@@ -188,8 +204,7 @@
                         <t t-else="">
                             <span class="o_uniom_avatar o_uniom_avatar_lg o_uniom_avatar_initials"
                                   t-att-style="this.chatAvatarStyle(this.state.activeChat)">
-                                <t t-if="this.chatInitials(this.state.activeChat)" t-out="this.chatInitials(this.state.activeChat)"/>
-                                <i t-else="" class="oi" data-icon="forum" aria-hidden="true"/>
+                                <i class="oi oi-filled" t-att-data-icon="this.chatFallbackIcon(this.state.activeChat)" aria-hidden="true"/>
                             </span>
                         </t>
                         <div class="o_uniom_thread_meta">
@@ -222,17 +237,20 @@
                         </div>
                     </div>
                     <div class="o_uniom_thread_actions">
-                        <button type="button" class="btn btn-sm btn-light o_uniom_icon_btn o_uniom_load_older_btn"
-                                t-on-click="this.loadOlder"
-                                t-att-disabled="!this.state.hasMoreHistory || this.state.loadingOlder || this.state.loadingMessages"
-                                t-att-title="this.labels.loadOlder" t-att-aria-label="this.labels.loadOlder">
-                            <i class="oi" t-att-class="this.state.loadingOlder ? 'oi-spin' : ''" t-att-data-icon="this.state.loadingOlder ? 'progress_activity' : 'history'"
-                               aria-hidden="true"/>
+                        <button type="button" class="btn btn-sm btn-light o_uniom_icon_btn o_uniom_header_search"
+                                t-on-click="this.focusSearch" t-att-title="this.labels.searchPlaceholder"
+                                t-att-aria-label="this.labels.searchPlaceholder">
+                            <i class="oi" data-icon="search" aria-hidden="true"/>
                         </button>
                         <button type="button" class="btn btn-sm btn-light o_uniom_icon_btn o_uniom_open_partner"
                                 t-on-click="this.openPartner" t-att-title="this.labels.openPartner"
                                 t-att-aria-label="this.labels.openPartner">
-                            <i class="oi" data-icon="person" aria-hidden="true"/>
+                            <i class="oi" data-icon="phone" aria-hidden="true"/>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light o_uniom_icon_btn o_uniom_header_more"
+                                t-on-click="this.openChatHeaderMenu" t-att-title="this.labels.messageMenu"
+                                t-att-aria-label="this.labels.messageMenu">
+                            <i class="oi" data-icon="more_vert" aria-hidden="true"/>
                         </button>
                     </div>
                 </header>
@@ -339,6 +357,11 @@
                                         <i class="oi" data-icon="more_vert" aria-hidden="true"/>
                                     </button>
                                     <div t-if="!msg.deleted" class="o_uniom_bubble_body" dir="auto">
+                                        <div t-if="msg.direction === 'out' &amp;&amp; msg.groupStart"
+                                             class="o_uniom_bubble_sender">
+                                            <span class="o_uniom_bubble_sender_name" t-out="this.ownDisplayName()"/>
+                                            <span class="o_uniom_bubble_sender_avatar" t-out="this.ownInitials()"/>
+                                        </div>
                                         <div t-if="msg.reply_to_uniom_id" class="o_uniom_quote"
                                              t-on-click="() => this.scrollToMessage(msg.reply_to_uniom_id)"
                                              role="button" tabindex="0">
@@ -614,19 +637,169 @@
             </t>
         </main>
 
+        <aside t-if="this.state.profileOpen &amp;&amp; this.state.activeChat" class="o_uniom_profile"
+               role="dialog" t-att-aria-label="this.labels.profileInfo">
+            <div class="o_uniom_profile_top">
+                <button type="button" class="o_uniom_profile_back"
+                        t-on-click="this.closeProfile"
+                        t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
+                    <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
+                </button>
+                <button type="button" class="o_uniom_profile_edit"
+                        t-on-click="this.openActiveChatForm"
+                        t-att-title="this.labels.editChat" t-att-aria-label="this.labels.editChat">
+                    <i class="oi" data-icon="edit" aria-hidden="true"/>
+                </button>
+                <span class="o_uniom_profile_top_title" t-out="this.labels.profileInfo"/>
+                <button type="button" class="o_uniom_profile_close"
+                        t-on-click="this.closeProfile"
+                        t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
+                    <i class="oi" data-icon="close" aria-hidden="true"/>
+                </button>
+            </div>
+            <div class="o_uniom_profile_scroll">
+                <div class="o_uniom_profile_avatar_wrap">
+                    <t t-if="this.chatAvatarUrl(this.state.activeChat) &amp;&amp; !this.state.brokenAvatars.includes(this.state.activeChat.id)">
+                        <img class="o_uniom_profile_avatar" t-att-src="this.chatAvatarUrl(this.state.activeChat)"
+                             t-att-alt="this.state.activeChat.display_name"
+                             t-on-error="() => this.onAvatarError(this.state.activeChat.id)"/>
+                    </t>
+                    <span t-else="" class="o_uniom_profile_avatar o_uniom_avatar_initials"
+                          t-att-style="this.chatAvatarStyle(this.state.activeChat)">
+                        <i class="oi oi-filled" t-att-data-icon="this.chatFallbackIcon(this.state.activeChat)" aria-hidden="true"/>
+                    </span>
+                </div>
+                <div class="o_uniom_profile_name">
+                    <span t-out="this.state.activeChat.display_name"/>
+                    <i t-if="this.state.activeChat.messenger_username" class="oi o_uniom_verified"
+                       data-icon="check_circle" aria-hidden="true"/>
+                </div>
+                <div class="o_uniom_profile_status" t-out="this.presenceText(this.state.activeChat)"/>
+
+                <div class="o_uniom_profile_rows">
+                    <div t-if="this.profileRowValue('phone')" class="o_uniom_profile_row">
+                        <span class="o_uniom_profile_row_value" dir="ltr" t-out="this.profileRowValue('phone')"/>
+                        <span class="o_uniom_profile_row_icon o_phone">
+                            <i class="oi" data-icon="phone" aria-hidden="true"/>
+                        </span>
+                    </div>
+                    <div t-if="this.profileRowValue('username')" class="o_uniom_profile_row">
+                        <span class="o_uniom_profile_row_value" dir="ltr" t-out="this.profileRowValue('username')"/>
+                        <span class="o_uniom_profile_row_icon o_username">
+                            <i class="oi" data-icon="link" aria-hidden="true"/>
+                        </span>
+                    </div>
+                    <div t-if="this.profileRowValue('email')" class="o_uniom_profile_row">
+                        <span class="o_uniom_profile_row_value" dir="ltr" t-out="this.profileRowValue('email')"/>
+                        <span class="o_uniom_profile_row_icon o_email">
+                            <i class="oi" data-icon="mail" aria-hidden="true"/>
+                        </span>
+                    </div>
+                    <div t-if="this.state.profilePartner &amp;&amp; this.state.profilePartner.function" class="o_uniom_profile_row">
+                        <span class="o_uniom_profile_row_value" t-out="this.state.profilePartner.function"/>
+                        <span class="o_uniom_profile_row_icon o_work">
+                            <i class="oi" data-icon="business" aria-hidden="true"/>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="o_uniom_profile_tabs" role="tablist">
+                    <button t-foreach="this.profileTabs" t-as="tab" t-key="tab.key"
+                            type="button" role="tab" class="o_uniom_profile_tab"
+                            t-att-class="{ active: this.state.profileTab === tab.key }"
+                            t-att-aria-selected="this.state.profileTab === tab.key"
+                            t-on-click="() => this.setProfileTab(tab.key)"
+                            t-out="tab.label"/>
+                </div>
+
+                <div t-if="this.profileItems().length" class="o_uniom_profile_items">
+                    <t t-if="this.state.profileTab === 'media'">
+                        <button t-foreach="this.profileItems()" t-as="item" t-key="item.attachment.id"
+                                type="button" class="o_uniom_profile_media"
+                                t-on-click="() => this.openLightbox(item.attachment, item.message)">
+                            <img t-if="item.attachment.isImage" t-att-src="item.attachment.contentUrl"
+                                 t-att-alt="item.attachment.name"/>
+                            <span t-else="" class="o_uniom_profile_media_video">
+                                <i class="oi" data-icon="play_circle" aria-hidden="true"/>
+                            </span>
+                        </button>
+                    </t>
+                    <t t-elif="this.state.profileTab === 'links'">
+                        <a t-foreach="this.profileItems()" t-as="item" t-key="item_index"
+                           class="o_uniom_profile_link" t-att-href="item.url" target="_blank"
+                           rel="noopener noreferrer" t-out="item.text || item.url"/>
+                    </t>
+                    <t t-elif="this.state.profileTab === 'music' or this.state.profileTab === 'voice'">
+                        <div t-foreach="this.profileItems()" t-as="item" t-key="item.attachment.id"
+                             class="o_uniom_profile_audio">
+                            <i class="oi" t-att-data-icon="this.state.profileTab === 'voice' ? 'mic' : 'music_note'"
+                               aria-hidden="true"/>
+                            <span class="o_uniom_profile_audio_name" t-out="item.attachment.name"/>
+                            <audio controls="controls" preload="metadata" t-att-src="item.attachment.contentUrl"/>
+                        </div>
+                    </t>
+                    <t t-else="">
+                        <a t-foreach="this.profileItems()" t-as="item" t-key="item.attachment.id"
+                           class="o_uniom_profile_file" t-att-href="item.attachment.downloadUrl"
+                           target="_blank" rel="noopener noreferrer">
+                            <i class="oi" data-icon="description" aria-hidden="true"/>
+                            <span class="o_uniom_profile_file_meta">
+                                <span class="o_uniom_profile_file_name" t-out="item.attachment.name"/>
+                                <span class="o_uniom_profile_file_size" t-out="item.attachment.sizeLabel"/>
+                            </span>
+                        </a>
+                    </t>
+                </div>
+                <div t-else="" class="o_uniom_profile_empty"
+                     t-out="this.labels.profileInfo"/>
+            </div>
+        </aside>
+
         <div t-if="this.state.chatMenu" class="o_uniom_menu_backdrop"
              t-on-click="this.closeChatMenu"/>
-        <div t-if="this.state.chatMenu" class="o_uniom_msg_menu" t-att-style="this.chatMenuStyle()"
-             role="menu" t-on-click="(ev) => ev.stopPropagation()">
+        <div t-if="this.state.chatMenu" class="o_uniom_msg_menu o_uniom_chat_menu"
+             t-att-style="this.chatMenuStyle()" role="menu"
+             t-on-click="(ev) => ev.stopPropagation()">
             <button type="button" class="o_uniom_msg_menu_item" role="menuitem"
-                    t-on-click="this.markChatUnreadFromMenu">
-                <i class="oi" data-icon="forum" aria-hidden="true"/>
-                <span t-out="this.labels.markUnread"/>
+                    t-on-click="this.openChatForm">
+                <i class="oi" data-icon="edit" aria-hidden="true"/>
+                <span t-out="this.labels.editChat"/>
             </button>
-            <button type="button" class="o_uniom_msg_menu_item" role="menuitem"
-                    t-on-click="this.openPartnerFromMenu">
-                <i class="oi" data-icon="person" aria-hidden="true"/>
-                <span t-out="this.state.chatMenu.chat.partner_id ? this.labels.openPartner : this.labels.linkPartner"/>
+            <button type="button" class="o_uniom_msg_menu_item disabled" role="menuitem" disabled="disabled"
+                    t-att-title="this.labels.comingSoon">
+                <i class="oi" data-icon="videocam" aria-hidden="true"/>
+                <span t-out="this.labels.videoCall"/>
+            </button>
+            <button type="button" class="o_uniom_msg_menu_item disabled" role="menuitem" disabled="disabled"
+                    t-att-title="this.labels.comingSoon">
+                <i class="oi" data-icon="mic_off" aria-hidden="true"/>
+                <span t-out="this.labels.muteChat"/>
+            </button>
+            <button type="button" class="o_uniom_msg_menu_item disabled" role="menuitem" disabled="disabled"
+                    t-att-title="this.labels.comingSoon">
+                <i class="oi" data-icon="check_circle" aria-hidden="true"/>
+                <span t-out="this.labels.selectMessages"/>
+            </button>
+            <button type="button" class="o_uniom_msg_menu_item disabled" role="menuitem" disabled="disabled"
+                    t-att-title="this.labels.comingSoon">
+                <i class="oi" data-icon="flag" aria-hidden="true"/>
+                <span t-out="this.labels.report"/>
+            </button>
+            <button type="button" class="o_uniom_msg_menu_item disabled" role="menuitem" disabled="disabled"
+                    t-att-title="this.labels.comingSoon">
+                <i class="oi" data-icon="card_giftcard" aria-hidden="true"/>
+                <span t-out="this.labels.giftPro"/>
+            </button>
+            <button type="button" class="o_uniom_msg_menu_item disabled" role="menuitem" disabled="disabled"
+                    t-att-title="this.labels.comingSoon">
+                <i class="oi" data-icon="person_remove" aria-hidden="true"/>
+                <span t-out="this.labels.blockUser"/>
+            </button>
+            <div class="o_uniom_msg_menu_sep" role="separator"/>
+            <button type="button" class="o_uniom_msg_menu_item o_danger disabled" role="menuitem"
+                    disabled="disabled" t-att-title="this.labels.comingSoon">
+                <i class="oi" data-icon="delete" aria-hidden="true"/>
+                <span t-out="this.labels.deleteChat"/>
             </button>
         </div>
 
@@ -640,15 +813,15 @@
                 <i class="oi" data-icon="reply" aria-hidden="true"/>
                 <span t-out="this.labels.reply"/>
             </button>
+            <button t-if="this.state.menu.canEdit" type="button" class="o_uniom_msg_menu_item"
+                    role="menuitem" t-on-click="this.editFromMenu">
+                <i class="oi" data-icon="edit" aria-hidden="true"/>
+                <span t-out="this.labels.edit"/>
+            </button>
             <button t-if="this.state.menu.canCopy" type="button" class="o_uniom_msg_menu_item"
                     role="menuitem" t-on-click="this.copyMessage">
                 <i class="oi" data-icon="content_copy" aria-hidden="true"/>
                 <span t-out="this.labels.copy"/>
-            </button>
-            <button t-if="this.state.menu.canMarkUnread" type="button" class="o_uniom_msg_menu_item"
-                    role="menuitem" t-on-click="this.markUnread">
-                <i class="oi" data-icon="forum" aria-hidden="true"/>
-                <span t-out="this.labels.markUnread"/>
             </button>
             <button t-if="this.state.menu.canForward" type="button" class="o_uniom_msg_menu_item"
                     role="menuitem" t-on-click="this.openForward">
@@ -660,12 +833,12 @@
                 <i class="oi" data-icon="push_pin" aria-hidden="true"/>
                 <span t-out="this.state.menu.pinned ? this.labels.unpin : this.labels.pin"/>
             </button>
-            <div t-if="this.state.menu.canEdit or this.state.menu.canDelete" class="o_uniom_msg_menu_sep" role="separator"/>
-            <button t-if="this.state.menu.canEdit" type="button" class="o_uniom_msg_menu_item"
-                    role="menuitem" t-on-click="this.editFromMenu">
-                <i class="oi" data-icon="edit" aria-hidden="true"/>
-                <span t-out="this.labels.edit"/>
+            <button t-if="this.state.menu.canMarkUnread" type="button" class="o_uniom_msg_menu_item"
+                    role="menuitem" t-on-click="this.markUnread">
+                <i class="oi" data-icon="mark_email_unread" aria-hidden="true"/>
+                <span t-out="this.labels.markUnread"/>
             </button>
+            <div t-if="this.state.menu.canDelete" class="o_uniom_msg_menu_sep" role="separator"/>
             <button t-if="this.state.menu.canDelete" type="button"
                     class="o_uniom_msg_menu_item o_danger" role="menuitem"
                     t-on-click="this.deleteFromMenu">
