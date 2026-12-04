@@ -141,6 +141,7 @@ export class UniomChatDashboard extends Component {
         this.composerRef = signal.ref();
         this.fileInputRef = signal.ref();
         this.searchInputRef = signal.ref();
+        this.editInputRef = signal.ref();
 
         this._timers = {};
         this._destroyed = false;
@@ -153,6 +154,9 @@ export class UniomChatDashboard extends Component {
         this._lastPresenceAt = 0;
         this._lastStateSyncAt = 0;
         this._dragDepth = 0;
+        this._stickToBottom = true;
+        this._userScrolling = false;
+        this._userScrollTimer = null;
         this._objectUrls = [];
         this._stickerMode = false;
         this._voiceMode = false;
@@ -206,6 +210,8 @@ export class UniomChatDashboard extends Component {
             profileOpen: false,
             profileTab: "media",
             profilePartner: null,
+            editDialog: null,
+            confirmDialog: null,
         });
 
         onWillStart(async () => {
@@ -232,6 +238,8 @@ export class UniomChatDashboard extends Component {
                     this.closeAttachMenu();
                     this.closeEmojiPanel();
                     this.closeChatMenu();
+                    this.closeEditDialog();
+                    this.closeConfirmDialog();
                 }
                 if (this.state.lightbox) {
                     if (ev.key === "ArrowRight") {
@@ -677,6 +685,8 @@ export class UniomChatDashboard extends Component {
             return;
         }
         this.state.loadingMessages = true;
+        this._stickToBottom = true;
+        this._userScrolling = false;
         try {
             const rows = await this.orm.searchRead(
                 "uniom.message",
@@ -696,6 +706,13 @@ export class UniomChatDashboard extends Component {
             this.rememberLastDirection(chatId, messages);
             await this.nextFrame();
             this.scrollToBottom();
+            // photos load after the first layout and grow the thread; keep
+            // a freshly opened conversation glued to the latest message
+            window.setTimeout(() => {
+                if (!this._destroyed && this.state.activeId === chatId && this._stickToBottom) {
+                    this.scrollToBottom();
+                }
+            }, 250);
         } catch (error) {
             this.notifyError(error);
         } finally {
@@ -786,13 +803,36 @@ export class UniomChatDashboard extends Component {
         if (!element) {
             return;
         }
+        if (this._userScrolling) {
+            this._stickToBottom = this.isPinnedToBottom();
+        }
         this.state.showScrollDown = !this.isPinnedToBottom();
         if (element.scrollTop < 80) {
             this.loadOlder();
         }
     }
 
+    markUserScroll() {
+        this._userScrolling = true;
+        window.clearTimeout(this._userScrollTimer);
+        this._userScrollTimer = window.setTimeout(() => {
+            this._userScrolling = false;
+        }, 350);
+    }
+
+    onThreadMediaLoad() {
+        // images/thumbnails are not laid out until they decode; without this
+        // the "open at the latest message" position drifts upward by the
+        // height of every media bubble
+        if (this._stickToBottom) {
+            this.scrollToBottom();
+        } else {
+            this.state.showScrollDown = !this.isPinnedToBottom();
+        }
+    }
+
     scrollToBottomAndClear() {
+        this._stickToBottom = true;
         this.state.showScrollDown = false;
         this.scrollToBottom();
     }
@@ -1363,8 +1403,8 @@ export class UniomChatDashboard extends Component {
         const pointY = ev.clientY || (rect && rect.bottom) || 8;
         this.state.chatMenu = {
             chat,
-            x: Math.max(8, Math.min(pointX, window.innerWidth - 232)),
-            y: Math.max(8, Math.min(pointY, window.innerHeight - 180)),
+            x: Math.max(8, Math.min(pointX, window.innerWidth - 332)),
+            y: Math.max(8, Math.min(pointY, window.innerHeight - 440)),
         };
     }
 
@@ -2233,43 +2273,84 @@ export class UniomChatDashboard extends Component {
         await Promise.all([this.refreshSidebar(), this.syncThread()]);
     }
 
-    async editMessage(message) {
-        const current = (message.body || "").trim();
-        const edited = window.prompt(this.labels.editPrompt, current);
-        if (edited === null) {
+    async openEditDialog(message) {
+        this.state.editDialog = {
+            message,
+            value: (message.body || "").trim(),
+        };
+        await this.nextFrame();
+        const input = this.editInputRef();
+        if (input) {
+            input.focus();
+            input.select();
+        }
+    }
+
+    closeEditDialog() {
+        this.state.editDialog = null;
+    }
+
+    async saveEditDialog() {
+        const dialog = this.state.editDialog;
+        if (!dialog) {
             return;
         }
-        const text = edited.trim();
+        const text = (this.editInputRef() ? this.editInputRef().value : "").trim();
+        const current = (dialog.message.body || "").trim();
         if (!text || text === current) {
+            this.closeEditDialog();
             return;
         }
         try {
-            await this.orm.call("uniom.message", "action_edit_body", [[message.id]], {
+            await this.orm.call("uniom.message", "action_edit_body", [[dialog.message.id]], {
                 new_body: text,
             });
         } catch (error) {
             this.notifyError(error);
             return;
         }
+        this.closeEditDialog();
         await Promise.all([this.refreshSidebar(), this.syncThread()]);
+    }
+
+    openDeleteDialog(message) {
+        this.state.confirmDialog = {
+            title: this.labels.delete,
+            message:
+                message.direction === "out"
+                    ? this.labels.deleteConfirm
+                    : this.labels.deleteIncomingConfirm,
+            action: async () => {
+                try {
+                    await this.orm.call("uniom.message", "action_delete_message", [[message.id]]);
+                } catch (error) {
+                    this.notifyError(error);
+                    return;
+                }
+                await Promise.all([this.refreshSidebar(), this.syncThread()]);
+            },
+        };
+    }
+
+    closeConfirmDialog() {
+        this.state.confirmDialog = null;
+    }
+
+    async confirmDialogAction() {
+        const dialog = this.state.confirmDialog;
+        this.state.confirmDialog = null;
+        if (dialog && dialog.action) {
+            await dialog.action();
+        }
+    }
+
+    async editMessage(message) {
+        await this.openEditDialog(message);
     }
 
     async deleteMessage(message) {
         this.closeMessageMenu();
-        const question =
-            message.direction === "out"
-                ? this.labels.deleteConfirm
-                : this.labels.deleteIncomingConfirm;
-        if (!window.confirm(question)) {
-            return;
-        }
-        try {
-            await this.orm.call("uniom.message", "action_delete_message", [[message.id]]);
-        } catch (error) {
-            this.notifyError(error);
-            return;
-        }
-        await Promise.all([this.refreshSidebar(), this.syncThread()]);
+        this.openDeleteDialog(message);
     }
 
     primeVideo(ev) {
@@ -2295,21 +2376,34 @@ export class UniomChatDashboard extends Component {
         const anchor = ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
         const point = ev.clientX || (anchor && anchor.left) || 0;
         const pointY = ev.clientY || (anchor && anchor.bottom) || 0;
+        const canCopy = Boolean((message.body || "").trim()) && !message.deleted;
+        const canEdit =
+            message.direction === "out" &&
+            message.message_kind === "text" &&
+            message.state === "sent" &&
+            !message.deleted;
+        const canDelete = !message.optimistic;
+        const canForward = !message.optimistic && !message.deleted;
+        const canMarkUnread = Boolean(this.state.activeId);
+        const canReply =
+            !message.optimistic && !message.deleted && Boolean(message.uniom_message_id);
+        const canPin =
+            !message.optimistic && !message.deleted && Boolean(message.uniom_message_id);
+        const itemCount =
+            1 + Number(canCopy) + Number(canEdit) + Number(canDelete) +
+            Number(canForward) + Number(canMarkUnread) + Number(canReply) + Number(canPin);
+        const menuHeight = 24 + itemCount * 48;
         this.state.menu = {
             message,
-            x: Math.max(8, Math.min(point, window.innerWidth - 232)),
-            y: Math.max(8, Math.min(pointY, window.innerHeight - 276)),
-            canCopy: Boolean((message.body || "").trim()) && !message.deleted,
-            canEdit:
-                message.direction === "out" &&
-                message.message_kind === "text" &&
-                message.state === "sent" &&
-                !message.deleted,
-            canDelete: !message.optimistic,
-            canForward: !message.optimistic && !message.deleted,
-            canMarkUnread: Boolean(this.state.activeId),
-            canReply: !message.optimistic && !message.deleted && Boolean(message.uniom_message_id),
-            canPin: !message.optimistic && !message.deleted && Boolean(message.uniom_message_id),
+            x: Math.max(8, Math.min(point, window.innerWidth - 292)),
+            y: Math.max(8, Math.min(pointY, window.innerHeight - menuHeight - 8)),
+            canCopy,
+            canEdit,
+            canDelete,
+            canForward,
+            canMarkUnread,
+            canReply,
+            canPin,
             pinned: Boolean(message.is_pinned),
         };
     }
@@ -2355,7 +2449,7 @@ export class UniomChatDashboard extends Component {
         const menu = this.state.menu;
         this.closeMessageMenu();
         if (menu && menu.canEdit) {
-            this.editMessage(menu.message);
+            this.openEditDialog(menu.message);
         }
     }
 
@@ -2366,7 +2460,7 @@ export class UniomChatDashboard extends Component {
         }
         const message = menu.message;
         this.closeMessageMenu();
-        this.deleteMessage(message);
+        this.openDeleteDialog(message);
     }
 
     replyFromMenu() {

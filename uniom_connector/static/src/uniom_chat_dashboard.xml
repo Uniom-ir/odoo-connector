@@ -262,7 +262,7 @@
                         <t t-if="this.pinnedMessages[0].attachments.length &amp;&amp; this.pinnedMessages[0].attachments[0].isImage">
                             <img class="o_uniom_pinned_thumb"
                                  t-att-src="this.pinnedMessages[0].attachments[0].contentUrl"
-                                 alt=""/>
+                                 t-on-load="this.onThreadMediaLoad" alt=""/>
                         </t>
                         <i t-else="" class="oi" data-icon="push_pin" aria-hidden="true"/>
                         <span class="o_uniom_pinned_summary_text"
@@ -304,6 +304,9 @@
                      t-on-dragleave="this.onThreadDragLeave"
                      t-on-drop="this.onThreadDrop"
                      t-on-scroll="this.onThreadScroll"
+                     t-on-wheel="this.markUserScroll"
+                     t-on-touchmove="this.markUserScroll"
+                     t-on-pointerdown="this.markUserScroll"
                      t-att-aria-label="this.state.activeChat.display_name">
                     <button t-if="this.state.showScrollDown" type="button"
                             class="o_uniom_scroll_down" t-on-click="this.scrollToBottomAndClear"
@@ -388,7 +391,8 @@
                                                         t-att-aria-label="this.labels.viewPhoto">
                                                     <img t-att-class="'o_uniom_photo' + (att.isSticker ? ' o_uniom_sticker' : '')"
                                                          t-att-src="att.contentUrl"
-                                                         t-att-alt="att.name"/>
+                                                         t-att-alt="att.name"
+                                                         t-on-load="this.onThreadMediaLoad"/>
                                                     <span class="o_uniom_media_hint">
                                                         <i class="oi" data-icon="fullscreen" aria-hidden="true"/>
                                                     </span>
@@ -401,7 +405,8 @@
                                                            controls="controls" preload="auto"
                                                            t-att-src="att.contentUrl"
                                                            t-att-title="att.name"
-                                                           t-on-loadedmetadata="this.primeVideo"/>
+                                                           t-on-loadedmetadata="this.onThreadMediaLoad"
+                                                           t-on-loadedmetadata.stop="this.primeVideo"/>
                                                     <button type="button" class="o_uniom_media_hint o_uniom_media_hint_btn"
                                                             t-on-click="() => this.openLightbox(att, msg)"
                                                             t-att-title="this.labels.viewPhoto"
@@ -854,6 +859,50 @@
                 <i class="oi" data-icon="delete" aria-hidden="true"/>
                 <span t-out="this.labels.delete"/>
             </button>
+        </div>
+
+        <div t-if="this.state.editDialog" class="o_uniom_modal_backdrop"
+             t-on-click="this.closeEditDialog">
+            <div class="o_uniom_modal o_uniom_dialog" role="dialog" aria-modal="true"
+                 t-on-click="(ev) => ev.stopPropagation()">
+                <header class="o_uniom_modal_head">
+                    <h6 t-out="this.labels.edit"/>
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn"
+                            t-on-click="this.closeEditDialog"
+                            t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
+                        <i class="oi" data-icon="close" aria-hidden="true"/>
+                    </button>
+                </header>
+                <div class="o_uniom_dialog_body">
+                    <textarea class="o_uniom_dialog_textarea" rows="4"
+                              t-ref="this.editInputRef" t-att-value="this.state.editDialog.value"/>
+                </div>
+                <footer class="o_uniom_dialog_foot">
+                    <button type="button" class="btn btn-secondary" t-on-click="this.closeEditDialog"
+                            t-out="this.labels.cancel"/>
+                    <button type="button" class="btn btn-primary" t-on-click="this.saveEditDialog"
+                            t-out="this.labels.edit"/>
+                </footer>
+            </div>
+        </div>
+
+        <div t-if="this.state.confirmDialog" class="o_uniom_modal_backdrop"
+             t-on-click="this.closeConfirmDialog">
+            <div class="o_uniom_modal o_uniom_dialog" role="alertdialog" aria-modal="true"
+                 t-on-click="(ev) => ev.stopPropagation()">
+                <header class="o_uniom_modal_head">
+                    <h6 t-out="this.state.confirmDialog.title"/>
+                </header>
+                <div class="o_uniom_dialog_body">
+                    <p class="mb-0" t-out="this.state.confirmDialog.message"/>
+                </div>
+                <footer class="o_uniom_dialog_foot">
+                    <button type="button" class="btn btn-secondary" t-on-click="this.closeConfirmDialog"
+                            t-out="this.labels.cancel"/>
+                    <button type="button" class="btn btn-danger" t-on-click="this.confirmDialogAction"
+                            t-out="this.labels.delete"/>
+                </footer>
+            </div>
         </div>
 
         <div t-if="this.state.dialog" class="o_uniom_modal_backdrop" t-on-click="this.closeDialog">
