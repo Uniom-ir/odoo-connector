@@ -4270,3 +4270,9 @@ msgstr ""
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Delete chat"
 msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No shared media yet."
+msgstr ""

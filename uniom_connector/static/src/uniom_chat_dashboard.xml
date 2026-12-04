@@ -765,7 +765,7 @@
                     </t>
                 </div>
                 <div t-else="" class="o_uniom_profile_empty"
-                     t-out="this.labels.profileInfo"/>
+                     t-out="this.labels.noSharedMedia"/>
             </div>
         </aside>
 

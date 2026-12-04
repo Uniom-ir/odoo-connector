@@ -423,6 +423,7 @@ export class UniomChatDashboard extends Component {
             phone: _t("Phone"),
             username: _t("Username"),
             email: _t("Email"),
+            noSharedMedia: _t("No shared media yet."),
             emoji: _t("Emoji"),
             recordVoice: _t("Record a voice message"),
         };

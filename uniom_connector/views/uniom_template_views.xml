@@ -43,7 +43,7 @@
                     </p>
                     <notebook>
                         <page string="Variables" name="variables">
-                            <p class="text-muted">Map numbered or named placeholders ({{1}}, {{name}}, ...) to model fields — the same idea as the WhatsApp template Variables tab. Rows are created automatically from the body; leave a mapping empty to render an empty string. Standard {{ object.field }} syntax keeps working without any row.</p>
+                            <p class="text-muted">Map {{1}} / {{name}} to model fields. Unmapped placeholders render empty; {{ object.field }} needs no row.</p>
                             <field name="variable_ids">
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
