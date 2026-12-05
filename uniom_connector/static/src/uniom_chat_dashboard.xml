@@ -8,6 +8,13 @@
          t-att-class="{ o_uniom_has_active: state.activeId !== null }">
         <aside class="o_uniom_sidebar d-flex flex-column" t-att-aria-label="labels.conversations">
             <div class="o_uniom_sidebar_head">
+                <div class="o_uniom_search">
+                    <i class="fa fa-search o_uniom_search_icon" aria-hidden="true"/>
+                    <input type="search" class="o_uniom_search_input"
+                           t-att-placeholder="labels.searchPlaceholder"
+                           t-att-aria-label="labels.searchPlaceholder"
+                           t-on-input="onSearchInput"/>
+                </div>
                 <div class="o_uniom_sidebar_title">
                     <span class="o_uniom_sidebar_title_text" t-esc="labels.conversations"/>
                     <span t-if="state.totalUnread" class="badge o_uniom_total_unread"
@@ -35,13 +42,6 @@
             </div>
 
             <div class="o_uniom_sidebar_filters">
-                <div class="o_uniom_search">
-                    <i class="fa fa-search o_uniom_search_icon" aria-hidden="true"/>
-                    <input type="search" class="o_uniom_search_input"
-                           t-att-placeholder="labels.searchPlaceholder"
-                           t-att-aria-label="labels.searchPlaceholder"
-                           t-on-input="onSearchInput"/>
-                </div>
                 <div class="o_uniom_tabs" role="tablist" t-att-aria-label="labels.all">
                     <button type="button" role="tab" class="o_uniom_tab"
                             t-att-class="{ active: state.filter === 'all' }"
