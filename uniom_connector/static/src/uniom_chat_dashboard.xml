@@ -242,6 +242,10 @@
                 </header>
 
                 <div class="o_uniom_thread flex-grow-1" t-ref="thread" role="log"
+                     t-on-scroll="onThreadScroll"
+                     t-on-wheel="markUserScroll"
+                     t-on-touchmove="markUserScroll"
+                     t-on-pointerdown="markUserScroll"
                      t-att-aria-label="state.activeChat.display_name">
                     <div class="o_uniom_thread_top">
                         <button t-if="state.hasMoreHistory" type="button"
@@ -296,7 +300,7 @@
                                                    t-att-href="att.contentUrl" target="_blank"
                                                    rel="noopener noreferrer"
                                                    t-att-title="att.name">
-                                                    <img class="o_uniom_photo" t-att-src="att.contentUrl"
+                                                    <img class="o_uniom_photo" t-att-src="att.contentUrl" t-on-load="onThreadMediaLoad"
                                                          t-att-alt="att.name"/>
                                                 </a>
                                                 <audio t-elif="att.isAudio" class="o_uniom_audio"
@@ -485,6 +489,47 @@
                 <i class="fa fa-trash-o" aria-hidden="true"/>
                 <span t-esc="labels.delete"/>
             </button>
+        </div>
+
+        <div t-if="state.editDialog" class="o_uniom_modal_backdrop" t-on-click="closeEditDialog">
+            <div class="o_uniom_modal o_uniom_dialog" role="dialog" aria-modal="true"
+                 t-on-click="(ev) => ev.stopPropagation()">
+                <header class="o_uniom_modal_head">
+                    <h6 t-esc="labels.edit"/>
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn"
+                            t-on-click="closeEditDialog" t-att-title="labels.cancel">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </header>
+                <div class="o_uniom_dialog_body">
+                    <textarea class="o_uniom_dialog_textarea" rows="4" t-ref="editInput"
+                              t-att-value="state.editDialog.value"/>
+                </div>
+                <footer class="o_uniom_dialog_foot">
+                    <button type="button" class="btn btn-secondary" t-on-click="closeEditDialog"
+                            t-esc="labels.cancel"/>
+                    <button type="button" class="btn btn-primary" t-on-click="saveEditDialog"
+                            t-esc="labels.edit"/>
+                </footer>
+            </div>
+        </div>
+
+        <div t-if="state.confirmDialog" class="o_uniom_modal_backdrop" t-on-click="closeConfirmDialog">
+            <div class="o_uniom_modal o_uniom_dialog" role="alertdialog" aria-modal="true"
+                 t-on-click="(ev) => ev.stopPropagation()">
+                <header class="o_uniom_modal_head">
+                    <h6 t-esc="state.confirmDialog.title"/>
+                </header>
+                <div class="o_uniom_dialog_body">
+                    <p class="mb-0" t-esc="state.confirmDialog.message"/>
+                </div>
+                <footer class="o_uniom_dialog_foot">
+                    <button type="button" class="btn btn-secondary" t-on-click="closeConfirmDialog"
+                            t-esc="labels.cancel"/>
+                    <button type="button" class="btn btn-danger" t-on-click="confirmDialogAction"
+                            t-esc="labels.delete"/>
+                </footer>
+            </div>
         </div>
 
         <div t-if="state.forward" class="o_uniom_modal_backdrop" t-on-click="this.closeForward">
