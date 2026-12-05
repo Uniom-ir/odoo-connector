@@ -428,7 +428,7 @@
                                 <span class="o_uniom_day_label" t-out="msg.dayLabel"/>
                             </div>
                             <div t-att-class="'o_uniom_bubble_row ' + this.bubbleSide(msg.direction)">
-                                <div t-att-class="'o_uniom_bubble ' + (msg.direction === 'in' ? 'in' : 'out') + (msg.optimistic ? ' o_uniom_bubble_pending' : '') + (msg.is_pinned ? ' o_uniom_bubble_is_pinned' : '') + (msg.groupStart ? ' o_group_start' : '') + (msg.groupEnd ? ' o_group_end' : '')"
+                                <div t-att-class="'o_uniom_bubble ' + (msg.direction === 'in' ? 'in' : 'out') + (msg.optimistic ? ' o_uniom_bubble_pending' : '') + (msg.is_pinned ? ' o_uniom_bubble_is_pinned' : '') + (msg.groupStart ? ' o_group_start' : '') + (msg.groupEnd ? ' o_group_end' : '') + (msg.attachments.length &amp;&amp; !msg.showBody &amp;&amp; (msg.attachments[0].isImage || msg.attachments[0].isVideo) ? ' o_uniom_media_only' : '')"
                                      t-att-data-uniom-message-id="msg.id"
                                      t-on-contextmenu="(ev) => this.openMessageMenu(ev, msg)"
                                      t-on-dblclick="() => this.replyToMessage(msg)">
@@ -441,13 +441,13 @@
                                         <i class="oi" data-icon="more_vert" aria-hidden="true"/>
                                     </button>
                                     <div t-if="!msg.deleted" class="o_uniom_bubble_body" dir="auto">
-                                        <div t-if="msg.groupStart &amp;&amp; (msg.direction === 'out' || this.isGroupThread(this.state.activeChat))"
-                                             t-att-class="'o_uniom_bubble_sender ' + (msg.direction === 'out' ? 'o_own' : 'o_in')">
+                                        <div t-if="msg.groupStart &amp;&amp; msg.direction === 'in' &amp;&amp; this.isGroupThread(this.state.activeChat)"
+                                             class="o_uniom_bubble_sender o_in">
                                             <span class="o_uniom_bubble_sender_name"
-                                                  t-out="msg.direction === 'out' ? this.ownDisplayName() : this.senderDisplayName(msg)"/>
+                                                  t-out="this.senderDisplayName(msg)"/>
                                             <span class="o_uniom_bubble_sender_avatar"
-                                                  t-att-style="msg.direction === 'out' ? '' : this.senderAvatarStyle(msg)"
-                                                  t-out="msg.direction === 'out' ? this.ownInitials() : this.senderInitials(msg)"/>
+                                                  t-att-style="this.senderAvatarStyle(msg)"
+                                                  t-out="this.senderInitials(msg)"/>
                                         </div>
                                         <div t-if="msg.reply_to_uniom_id or msg.reply_to_preview" class="o_uniom_quote"
                                              t-on-click="() => this.scrollToMessage(msg.reply_to_uniom_id)"

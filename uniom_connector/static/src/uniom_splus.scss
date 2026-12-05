@@ -56,9 +56,9 @@
     --sp-island-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.05);
     --sp-pane-shadow: 0 1px 5px -1px rgba(0, 0, 0, 0.21);
     --sp-header-height: 3.5rem;
-    --sp-messages-width: 38rem;
-    --sp-header-width: 42.75rem;
-    --sp-composer-width: 38.75rem;
+    --sp-messages-width: 45.5rem;
+    --sp-header-width: 45.5rem;
+    --sp-composer-width: 45.5rem;
 
     position: relative;
     height: calc(100vh - 87px);
@@ -98,7 +98,7 @@
     // ----------------------------------------------------------------
     .o_uniom_sidebar {
         flex: 0 0 auto;
-        inline-size: clamp(16rem, 22vw, 31rem);
+        inline-size: var(--o_uniom_sidebar-w, 25vw);
         min-inline-size: 16rem;
         max-inline-size: 26.5rem;
         block-size: calc(100% - 2rem);
@@ -1011,10 +1011,34 @@
 
     .o_uniom_photo {
         display: block;
-        max-inline-size: 100%;
+        inline-size: 100%;
+        max-inline-size: 26rem;
         max-block-size: 26rem;
-        border-radius: 0.75rem;
+        border-radius: 0.9375rem;
         object-fit: cover;
+    }
+
+    .o_uniom_photo_link {
+        display: block;
+        overflow: hidden;
+        border-radius: 0.9375rem;
+        line-height: 0;
+    }
+
+    .o_uniom_bubble.o_uniom_media_only {
+        padding: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .o_uniom_bubble.o_uniom_media_only .o_uniom_bubble_meta {
+        position: absolute;
+        inset-block-end: 0.35rem;
+        inset-inline-end: 0.45rem;
+        padding: 0.05rem 0.35rem;
+        border-radius: 0.5rem;
+        background: rgba(0, 0, 0, 0.38);
+        color: #fff;
     }
 
     .o_uniom_sticker {
@@ -1050,9 +1074,11 @@
 
     .o_uniom_video {
         display: block;
-        max-inline-size: 100%;
+        inline-size: 100%;
+        max-inline-size: 26rem;
         max-block-size: 26rem;
-        border-radius: 0.75rem;
+        border-radius: 0.9375rem;
+        background: #000;
     }
 
     .o_uniom_media_hint {
@@ -2098,10 +2124,6 @@
 // Odoo marks RTL with `.o_rtl`, not a `dir` attribute. Flexbox follows the
 // writing direction, so `flex-end` is the physical left in RTL; flip the two
 // sides and pin the message column itself to the right edge.
-.o_rtl .o_uniom_chat .o_uniom_bubble_row,
-.o_rtl .o_uniom_chat .o_uniom_day {
-    margin-inline: 0 auto;
-}
 .o_rtl .o_uniom_chat .o_uniom_bubble_row.out {
     justify-content: flex-start;
 }
