@@ -1516,19 +1516,7 @@
 
 .o_uniom_chat {
     .o_uniom_new_chat {
-        opacity: 0;
-        transition: opacity 120ms ease;
-    }
-
-    .o_uniom_sidebar_head:hover .o_uniom_new_chat,
-    .o_uniom_new_chat:focus-visible {
         opacity: 1;
-    }
-
-    @media (hover: none) {
-        .o_uniom_new_chat {
-            opacity: 1;
-        }
     }
 }
 
