@@ -89,7 +89,7 @@
         z-index: 1;
     }
 
-    * {
+    *:not(.fa):not(.oi) {
         font-family: inherit;
     }
 
