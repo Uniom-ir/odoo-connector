@@ -1314,3 +1314,40 @@
         display: none !important;
     }
 }
+
+// Odoo 19/18 shared skin bridge (Splus app bar icons use Font Awesome here)
+.o_uniom_chat {
+    .o_uniom_sidebar_head .fa {
+        font-size: 1.25rem;
+        color: var(--sp-secondary, #707579);
+    }
+    .o_uniom_sidebar_head .o_uniom_search {
+        flex: 1 1 auto;
+    }
+}
+
+// Splus composer island on the 18/19 dashboard (no wrapper element there)
+.o_uniom_chat .o_uniom_composer {
+    inline-size: calc(100% - 1.5rem);
+    max-inline-size: 38.75rem;
+    margin-inline: auto;
+    margin-block-end: 1rem;
+    border-radius: 2rem;
+}
+
+.o_uniom_chat {
+    .o_uniom_sidebar_head .o_uniom_new_chat {
+        display: none;
+    }
+    .o_uniom_search_input {
+        padding-inline: 2.25rem 0.5rem;
+        font-size: 13px;
+    }
+    .o_uniom_search_icon {
+        inset-inline-start: 0.75rem;
+    }
+    .o_uniom_bubble,
+    .o_uniom_text {
+        font-size: 16px;
+    }
+}
