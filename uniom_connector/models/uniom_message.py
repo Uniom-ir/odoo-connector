@@ -913,9 +913,27 @@ class UniomMessage(models.Model):
             payload["message_id"] = int(self.uniom_message_id)
         except (TypeError, ValueError):
             payload["message_id"] = self.uniom_message_id
-        self.connection_id.sudo()._call(
-            "pinChatMessage" if pin else "unpinChatMessage", payload
-        )
+        try:
+            self.connection_id.sudo()._call(
+                "pinChatMessage" if pin else "unpinChatMessage", payload
+            )
+        except UniomAPIError as error:
+            # A message can disappear on the platform (deleted, imported from
+            # history, or pruned) while the local pin flag survives. Unpinning
+            # is idempotent locally: if the gateway no longer knows the
+            # message, clear our flag instead of surfacing a raw 400 in the
+            # dashboard. Pinning still requires the message to exist.
+            message_missing = (
+                not pin
+                and "not found" in str(error).lower()
+                and "this chat" in str(error).lower()
+            )
+            if not message_missing:
+                raise
+            _logger.info(
+                "Uniom: message %s is gone on the gateway; clearing local pin",
+                self.uniom_message_id,
+            )
         siblings = self.search(
             [("chat_session_id", "=", self.chat_session_id.id), ("is_pinned", "=", True)]
         )

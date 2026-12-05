@@ -68,6 +68,22 @@ class TestTemplate(UniomTestCase):
         partner = self.env["res.partner"].create({"name": "Ali"})
         self.assertEqual(template._render_for(partner)[partner.id], "Hi !")
 
+    def test_header_and_footer_render(self):
+        partner = self.env["res.partner"].create({"name": "Ali"})
+        template = self.env["uniom.template"].create(
+            {
+                "name": "Structured",
+                "model_id": self.env["ir.model"]._get_id("res.partner"),
+                "header_text": "Hello {{ object.name }}",
+                "body": "Body line",
+                "footer_text": "Thanks",
+            }
+        )
+        self.assertEqual(
+            template._render_for(partner)[partner.id],
+            "Hello Ali\n\nBody line\n\nThanks",
+        )
+
     def test_render_invalid_model_raises(self):
         template = self.env["uniom.template"].create(
             {

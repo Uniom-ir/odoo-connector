@@ -983,7 +983,25 @@ class UniomChat(models.Model):
         )
         if photo_stale:
             self.action_sync_photo()
-        return True
+        return self.read(
+            ["last_seen_label", "last_seen_at", "last_seen_is_exact", "presence_updated_at"]
+        )[0]
+
+    @api.model
+    def _cron_sync_avatars(self, limit=25):
+        """Warm profile photos for conversations the user has not opened yet.
+
+        The chat list only has a plain avatar_url until this runs; doing it on
+        every list load would block the dashboard behind N HTTP calls.
+        """
+        chats = self.search(
+            [("messenger_photo", "=", False), ("messenger_photo_updated_at", "=", False)],
+            limit=limit,
+            order="last_message_date desc, id desc",
+        )
+        for chat in chats:
+            chat.action_sync_photo()
+        return len(chats)
 
     def action_sync_photo(self):
         """Cache the contact's profile photo via getUserProfilePhotos."""

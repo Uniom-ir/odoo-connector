@@ -9,6 +9,7 @@ from .common import (
     FAKE_KEY,
     FakeResponse,
     UniomTestCase,
+    error_response,
     ok_response,
     patched_transport,
 )
@@ -37,6 +38,34 @@ class TestMessageActions(UniomTestCase):
         }
         values.update(kwargs)
         return self.env["uniom.message"].create(values)
+
+    def test_unpin_missing_remote_message_clears_local_flag(self):
+        message = self._message(
+            self.source, state="sent", uniom_message_id="3226487279735665", is_pinned=True
+        )
+        with patched_transport(
+            [
+                FakeResponse(
+                    error_response(400, "message 3226487279735665 not found in this chat"),
+                    status_code=400,
+                )
+            ]
+        ):
+            result = message.action_toggle_pin()
+        self.assertFalse(result)
+        self.assertFalse(message.is_pinned)
+        self.assertFalse(message.pinned_at)
+
+    def test_unpin_transient_error_is_not_swallowed(self):
+        message = self._message(
+            self.source, state="sent", uniom_message_id="77", is_pinned=True
+        )
+        with patched_transport(
+            [FakeResponse(error_response(500, "Internal Server Error"), status_code=500)]
+        ):
+            with self.assertRaises(Exception):
+                message.action_toggle_pin()
+        self.assertTrue(message.is_pinned)
 
     def test_forward_clones_body_and_resends(self):
         source = self._message(self.source, state="sent")

@@ -28,12 +28,23 @@ class UniomTemplate(models.Model):
         ondelete="cascade",
     )
     model = fields.Char(related="model_id.model", store=True)
+    header_text = fields.Char(
+        string="Header",
+        translate=False,
+        help="Optional bold heading, e.g. 'Order confirmed'. "
+        "Supports the same placeholders as the body.",
+    )
     body = fields.Text(
         required=True,
         translate=False,
         help="Message text with placeholders, e.g.:\n"
         "Hello {{ object.partner_id.name }}, your order {{ object.name }} is confirmed.\n"
         "Uses Odoo's standard inline-template syntax ({{ }}), like mail and SMS templates.",
+    )
+    footer_text = fields.Char(
+        string="Footer",
+        translate=False,
+        help="Optional small print, e.g. a support phone number.",
     )
     variable_ids = fields.One2many(
         "uniom.template.variable",
@@ -211,7 +222,9 @@ class UniomTemplate(models.Model):
                     other=records._name,
                 )
             )
-        body = self.body or ""
+        body = "\n\n".join(
+            part for part in (self.header_text, self.body, self.footer_text) if part
+        )
         if "{{" in body and (self.variable_ids or self._body_placeholders(body)):
             # numbered variables resolve per record; expanding the whole
             # recordset at once would fill every row with the first one's
@@ -357,6 +370,7 @@ class UniomTemplateVariable(models.Model):
     _order = "template_id, sequence, id"
 
     template_id = fields.Many2one("uniom.template", required=True, ondelete="cascade")
+    model = fields.Char(related="template_id.model", readonly=True)
     sequence = fields.Integer(default=10)
     placeholder = fields.Char(
         required=True,

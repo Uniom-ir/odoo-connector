@@ -36,19 +36,30 @@
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
-                    <label for="body"/>
-                    <field name="body" placeholder="Hello {{ object.partner_id.name }},&#10;your order {{ object.name }} is confirmed.&#10;Total: {{ object.amount_total }} {{ object.currency_id.name }}"/>
-                    <p class="text-muted">
-                        Placeholders use the standard Odoo syntax: {{ object.field }}, {{ object.partner_id.name }}, ...
-                    </p>
                     <notebook>
+                        <page string="Content" name="content">
+                            <group>
+                                <field name="header_text" placeholder="e.g. Order confirmed"/>
+                            </group>
+                            <label for="body" string="Body"/>
+                            <field name="body" placeholder="Hello {{ object.partner_id.name }},&#10;your order {{ object.name }} is confirmed.&#10;Total: {{ object.amount_total }} {{ object.currency_id.name }}"/>
+                            <group>
+                                <field name="footer_text" placeholder="e.g. Questions? Reply to this message."/>
+                            </group>
+                            <p class="text-muted">
+                                Use Odoo placeholders ({{ object.field }}) or map short placeholders ({{1}}, {{name}}) in the Variables tab.
+                            </p>
+                        </page>
                         <page string="Variables" name="variables">
                             <p class="text-muted">Map {{1}} / {{name}} to model fields. Unmapped placeholders render empty; {{ object.field }} needs no row.</p>
                             <field name="variable_ids">
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="placeholder" placeholder="{{1}} or {{name}}"/>
-                                    <field name="field_path" placeholder="object.partner_id.name"/>
+                                    <field name="model" column_invisible="True"/>
+                                    <field name="field_path" widget="field_selector"
+                                           options="{'model': 'model'}"
+                                           placeholder="object.partner_id.name"/>
                                     <field name="demo_value" placeholder="Sample value"/>
                                 </list>
                             </field>

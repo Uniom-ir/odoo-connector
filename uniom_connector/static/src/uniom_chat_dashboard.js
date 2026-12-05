@@ -70,7 +70,7 @@ const MESSAGE_FIELDS = [
 const ATTACHMENT_FIELDS = ["name", "mimetype", "file_size"];
 
 const CHAT_LIMIT = 150;
-const THREAD_PAGE_SIZE = 30;
+const THREAD_PAGE_SIZE = 200;
 // The thread is chronological by send time, not by local id: history
 // backfill inserts old gateway messages with brand-new local ids, so id order
 // would put them at the end of the conversation. Unresolved outbound rows have
@@ -155,6 +155,7 @@ export class UniomChatDashboard extends Component {
         this._lastStateSyncAt = 0;
         this._dragDepth = 0;
         this._stickToBottom = true;
+        this._savedScroll = new Map();
         this._userScrolling = false;
         this._userScrollTimer = null;
         this._objectUrls = [];
@@ -392,6 +393,7 @@ export class UniomChatDashboard extends Component {
             pin: _t("Pin"),
             unpin: _t("Unpin"),
             pinnedMessages: _t("Pinned messages"),
+            mediaUnavailable: _t("Attachment unavailable"),
             sentByYou: _t("You"),
             viewPhoto: _t("View media"),
             download: _t("Download"),
@@ -686,7 +688,8 @@ export class UniomChatDashboard extends Component {
             return;
         }
         this.state.loadingMessages = true;
-        this._stickToBottom = true;
+        const savedScroll = this._savedScroll.get(chatId);
+        this._stickToBottom = savedScroll === undefined;
         this._userScrolling = false;
         try {
             const rows = await this.orm.searchRead(
@@ -706,14 +709,26 @@ export class UniomChatDashboard extends Component {
             this.state.hasMoreHistory = rows.length >= THREAD_PAGE_SIZE;
             this.rememberLastDirection(chatId, messages);
             await this.nextFrame();
-            this.scrollToBottom();
-            // photos load after the first layout and grow the thread; keep
-            // a freshly opened conversation glued to the latest message
-            window.setTimeout(() => {
-                if (!this._destroyed && this.state.activeId === chatId && this._stickToBottom) {
-                    this.scrollToBottom();
-                }
-            }, 250);
+            if (savedScroll === undefined) {
+                this.scrollToBottom();
+            } else if (this.threadRef()) {
+                this.threadRef().scrollTop = savedScroll;
+            }
+            // photos load after the first layout and grow the thread; keep a
+            // freshly opened conversation glued to the latest message, or
+            // restore the exact place the user left this conversation at
+            for (const delay of [250, 800]) {
+                window.setTimeout(() => {
+                    if (this._destroyed || this.state.activeId !== chatId) {
+                        return;
+                    }
+                    if (this._stickToBottom) {
+                        this.scrollToBottom();
+                    } else if (savedScroll !== undefined && this.threadRef()) {
+                        this.threadRef().scrollTop = savedScroll;
+                    }
+                }, delay);
+            }
         } catch (error) {
             this.notifyError(error);
         } finally {
@@ -792,6 +807,22 @@ export class UniomChatDashboard extends Component {
      * land in the right place: the inserted rows carry new local ids.
      */
     onThreadScroll() {
+        const element = this.threadRef();
+        if (!element) {
+            return;
+        }
+        // Bookkeeping must run even when every message is already loaded;
+        // gating it behind hasMoreHistory made the "jump to latest" control
+        // and per-chat position tracking silently stop on short threads.
+        if (this.state.activeId) {
+            // wheel momentum can deliver the last scroll after markUserScroll
+            // expired, so save unconditionally
+            this._savedScroll.set(this.state.activeId, element.scrollTop);
+        }
+        if (this._userScrolling) {
+            this._stickToBottom = this.isPinnedToBottom();
+        }
+        this.state.showScrollDown = !this.isPinnedToBottom();
         if (
             this.state.loadingOlder ||
             this.state.loadingMessages ||
@@ -800,14 +831,6 @@ export class UniomChatDashboard extends Component {
         ) {
             return;
         }
-        const element = this.threadRef();
-        if (!element) {
-            return;
-        }
-        if (this._userScrolling) {
-            this._stickToBottom = this.isPinnedToBottom();
-        }
-        this.state.showScrollDown = !this.isPinnedToBottom();
         if (element.scrollTop < 80) {
             this.loadOlder();
         }
@@ -819,6 +842,18 @@ export class UniomChatDashboard extends Component {
         this._userScrollTimer = window.setTimeout(() => {
             this._userScrolling = false;
         }, 350);
+    }
+
+    onThreadImageError(ev) {
+        const image = ev && ev.target;
+        if (!image) {
+            return;
+        }
+        image.hidden = true;
+        const link = image.closest(".o_uniom_photo_link");
+        if (link) {
+            link.classList.add("o_uniom_media_missing");
+        }
     }
 
     onThreadMediaLoad() {
@@ -863,40 +898,57 @@ export class UniomChatDashboard extends Component {
                 message.timestamp < candidate.timestamp ? message : candidate,
             dated[0]
         );
-        const sameDateCount = dated.filter(
-            (message) => message.date_sent === oldest.date_sent
-        ).length;
         const threadEl = this.threadRef();
         const previousHeight = threadEl ? threadEl.scrollHeight : 0;
         const previousTop = threadEl ? threadEl.scrollTop : 0;
         this.state.loadingOlder = true;
         try {
-            const result = await this.orm.call("uniom.chat", "action_load_history", [[chatId]], {
-                limit: THREAD_PAGE_SIZE,
-                before_uniom_id: oldest.uniom_message_id || null,
-            });
-            if (result && result.exhausted) {
-                if (!this._destroyed && this.state.activeId === chatId) {
-                    this.state.hasMoreHistory = false;
+            const readLocal = () =>
+                this.orm.searchRead(
+                    "uniom.message",
+                    [
+                        ["chat_session_id", "=", chatId],
+                        "|",
+                        ["date_sent", "<", oldest.date_sent],
+                        "&",
+                        ["date_sent", "=", oldest.date_sent],
+                        ["id", "<", oldest.id],
+                    ],
+                    MESSAGE_FIELDS,
+                    {
+                        limit: THREAD_PAGE_SIZE,
+                        order: MESSAGE_ORDER,
+                    }
+                );
+            const knownIds = new Set(loaded.map((message) => message.id));
+            let rows = await readLocal();
+            if (!rows.some((row) => !knownIds.has(row.id))) {
+                // Only when Odoo has nothing older do we ask the gateway.
+                // Bale cannot resolve history cursors outside its bounded
+                // window and may leave the RPC hanging; never let that hold
+                // the scroll hostage — local rows are already authoritative.
+                try {
+                    await Promise.race([
+                        this.orm.call("uniom.chat", "action_load_history", [[chatId]], {
+                            limit: THREAD_PAGE_SIZE,
+                            before_uniom_id: oldest.uniom_message_id || null,
+                        }),
+                        new Promise((resolve) => window.setTimeout(() => resolve(null), 8000)),
+                    ]);
+                } catch {
+                    // gateway cursor errors are non-fatal; use local rows
                 }
-                return;
+                rows = await readLocal();
+                if (!rows.some((row) => !knownIds.has(row.id))) {
+                    if (!this._destroyed && this.state.activeId === chatId) {
+                        this.state.hasMoreHistory = false;
+                    }
+                    return;
+                }
             }
-            const rows = await this.orm.searchRead(
-                "uniom.message",
-                [
-                    ["chat_session_id", "=", chatId],
-                    ["date_sent", "<=", oldest.date_sent],
-                ],
-                MESSAGE_FIELDS,
-                {
-                    limit: THREAD_PAGE_SIZE + sameDateCount,
-                    order: MESSAGE_ORDER,
-                }
-            );
             if (this._destroyed || this.state.activeId !== chatId) {
                 return;
             }
-            const knownIds = new Set(loaded.map((message) => message.id));
             const pageRows = rows
                 .filter((row) => !knownIds.has(row.id))
                 .slice(0, THREAD_PAGE_SIZE);
@@ -970,7 +1022,20 @@ export class UniomChatDashboard extends Component {
         this._lastPresenceAt = Date.now();
         this.orm
             .call("uniom.chat", "action_sync_presence", [[chatId]])
-            .then(() => this.refreshSidebar())
+            .then(async (fresh) => {
+                // the RPC returns the values it just wrote; merge them into
+                // the open header as well as the list, otherwise the header
+                // keeps the stale "presence unavailable" copy until reopen
+                if (
+                    fresh &&
+                    !this._destroyed &&
+                    this.state.activeId === chatId &&
+                    this.state.activeChat
+                ) {
+                    Object.assign(this.state.activeChat, fresh);
+                }
+                await this.refreshSidebar();
+            })
             .catch(() => {});
     }
 
@@ -1464,33 +1529,6 @@ export class UniomChatDashboard extends Component {
         this.notificationService.add(this.labels.markedUnread, { type: "info" });
     }
 
-    openPartnerFromMenu() {
-        const menu = this.state.chatMenu;
-        this.closeChatMenu();
-        if (!menu) {
-            return;
-        }
-        const chat = menu.chat;
-        this.orm
-            .call("uniom.chat", "action_open_partner", [[chat.id]])
-            .then((action) => {
-                if (action) {
-                    this.actionService.doAction(action);
-                } else if (!chat.partner_id) {
-                    this.actionService.doAction({
-                        type: "ir.actions.act_window",
-                        name: this.labels.linkPartner,
-                        res_model: "uniom.chat",
-                        res_id: chat.id,
-                        view_mode: "form",
-                        views: [[false, "form"]],
-                        target: "new",
-                    });
-                }
-            })
-            .catch((error) => this.notifyError(error));
-    }
-
     onAvatarError(chatId) {
         if (!this.state.brokenAvatars.includes(chatId)) {
             this.state.brokenAvatars.push(chatId);
@@ -1758,6 +1796,8 @@ export class UniomChatDashboard extends Component {
             this.state.messages = this.applyDayDividers([...this.state.messages, pending]);
             this.state.lastDirectionByChat[chatId] = "out";
             await this.nextFrame();
+            this._stickToBottom = true;
+            this._savedScroll.delete(chatId);
             this.scrollToBottom();
         }
         try {
@@ -3321,6 +3361,17 @@ export class UniomChatDashboard extends Component {
         return "person";
     }
 
+    /** Initial-letter fallback for direct chats; groups keep their icon. */
+    chatAvatarText(chat) {
+        if (!chat) {
+            return "";
+        }
+        if (["group", "supergroup", "channel"].includes(chat.chat_type)) {
+            return "";
+        }
+        return this.chatInitials(chat);
+    }
+
     connectionStyle(chat) {
         return `background-color: hsl(${this.connectionHue(chat)}, 55%, 45%)`;
     }
@@ -3505,11 +3556,17 @@ export class UniomChatDashboard extends Component {
     }
 
     scrollToBottom() {
-        window.requestAnimationFrame(() => {
+        const apply = () => {
             const element = this.threadRef();
             if (element) {
                 element.scrollTop = element.scrollHeight;
             }
+        };
+        // A single frame can run before the browser has laid out freshly
+        // rendered media; the second pass lands on the true end.
+        window.requestAnimationFrame(() => {
+            apply();
+            window.requestAnimationFrame(apply);
         });
     }
 

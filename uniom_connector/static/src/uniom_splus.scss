@@ -1022,6 +1022,25 @@
         background: transparent;
     }
 
+    .o_uniom_media_unavailable_label {
+        display: none;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.5rem 0.65rem;
+        border-radius: 0.5rem;
+        background: var(--sp-hover);
+        color: var(--sp-secondary);
+        font-size: 0.8rem;
+    }
+
+    .o_uniom_media_missing .o_uniom_media_unavailable_label {
+        display: inline-flex;
+    }
+
+    .o_uniom_media_missing .o_uniom_media_hint {
+        display: none;
+    }
+
     .o_uniom_video {
         display: block;
         max-inline-size: 100%;
@@ -1847,6 +1866,47 @@
 
     .o_active .o_uniom_online_dot {
         border-color: var(--sp-selected);
+    }
+
+    .o_uniom_avatar_badge {
+        position: absolute;
+        inset-inline-start: -0.1rem;
+        inset-block-end: -0.1rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+        border: 2px solid var(--sp-bg);
+        border-radius: 50%;
+        background: var(--sp-bg);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+        pointer-events: none;
+
+        img {
+            inline-size: 0.875rem;
+            block-size: 0.875rem;
+            object-fit: contain;
+        }
+    }
+
+    .o_active .o_uniom_avatar_badge {
+        border-color: var(--sp-selected);
+    }
+
+    .o_uniom_avatar_text {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #fff;
+        line-height: 1;
+    }
+
+    .o_uniom_avatar_lg.o_uniom_avatar_text {
+        font-size: 1.5rem;
+    }
+
+    .o_uniom_profile_avatar.o_uniom_avatar_text {
+        font-size: 2.25rem;
     }
 }
 
