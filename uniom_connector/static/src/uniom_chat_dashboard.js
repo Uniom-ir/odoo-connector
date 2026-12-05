@@ -344,7 +344,6 @@ export class UniomChatDashboard extends Component {
             yesterday: _t("Yesterday"),
             online: _t("Online"),
             offline: _t("Offline"),
-            presenceUnavailable: _t("Presence unavailable"),
             lastSeenRecently: _t("Last seen recently"),
             lastSeenWeek: _t("Last seen within a week"),
             lastSeenMonth: _t("Last seen within a month"),
@@ -3464,6 +3463,11 @@ export class UniomChatDashboard extends Component {
             return "";
         }
         const label = chat.last_seen_label || "";
+        if (!label) {
+            // never show a scary "unavailable" line for chats the gateway
+            // has not answered for yet; the row simply omits presence
+            return "";
+        }
         if (label === "online") {
             return this.labels.online;
         }
@@ -3480,7 +3484,7 @@ export class UniomChatDashboard extends Component {
             long_ago: this.labels.lastSeenLongAgo,
             offline: this.labels.offline,
         };
-        return map[label] || this.labels.presenceUnavailable;
+        return map[label] || "";
     }
 
     presenceClass(chat) {
