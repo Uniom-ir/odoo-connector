@@ -4413,17 +4413,3 @@ msgstr "حذف المحادثة"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "No shared media yet."
 msgstr "لا توجد وسائط مشتركة بعد."
-
-msgid "Attachment unavailable"
-msgstr "المرفق غير متاح"
-
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_text
-msgid "Header"
-msgstr "رأس"
-
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__footer_text
-msgid "Footer"
-msgstr "تذييل"
-
-msgid "Content"
-msgstr "المحتوى"

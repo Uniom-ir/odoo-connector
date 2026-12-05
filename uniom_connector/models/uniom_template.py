@@ -113,6 +113,11 @@ class UniomTemplate(models.Model):
     def _placeholder_name(self, raw):
         return (raw or "").strip()
 
+    def _full_body(self):
+        return "\n\n".join(
+            part for part in (self.header_text, self.body, self.footer_text) if part
+        )
+
     def _body_placeholders(self, body):
         """Return custom placeholders in body order, excluding Odoo's standard
         ``{{ object.field }}`` expressions (those render through the mixin)."""
@@ -134,7 +139,7 @@ class UniomTemplate(models.Model):
         raw ``{{1}}``/``{{name}}`` it cannot evaluate."""
         Variable = self.env["uniom.template.variable"]
         for template in self:
-            names = template._body_placeholders(template.body)
+            names = template._body_placeholders(template._full_body())
             if not names:
                 continue
             existing = {
@@ -177,8 +182,9 @@ class UniomTemplate(models.Model):
     @api.onchange("body")
     def _onchange_body_placeholders(self):
         # the form gets the numbered/named rows immediately, before save
-        preview = self.new({"body": self.body})
-        names = preview._body_placeholders(self.body)
+        full_body = self._full_body()
+        preview = self.new({"body": full_body})
+        names = preview._body_placeholders(full_body)
         existing = {
             self._placeholder_name((v.placeholder or "").strip().strip("{}"))
             for v in self.variable_ids
@@ -202,7 +208,7 @@ class UniomTemplate(models.Model):
 
     def write(self, vals):
         result = super().write(vals)
-        if "body" in vals:
+        if {"body", "header_text", "footer_text"} & set(vals):
             self._sync_body_placeholders()
         return result
 
@@ -222,9 +228,7 @@ class UniomTemplate(models.Model):
                     other=records._name,
                 )
             )
-        body = "\n\n".join(
-            part for part in (self.header_text, self.body, self.footer_text) if part
-        )
+        body = self._full_body()
         if "{{" in body and (self.variable_ids or self._body_placeholders(body)):
             # numbered variables resolve per record; expanding the whole
             # recordset at once would fill every row with the first one's

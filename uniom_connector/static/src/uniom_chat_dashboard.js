@@ -180,6 +180,10 @@ export class UniomChatDashboard extends Component {
             messages: [],
             search: "",
             filter: "all",
+            contactsMode: false,
+            contacts: [],
+            loadingContacts: false,
+            contactPreview: null,
             connectionId: null,
             outgoingSide: "right",
             loadingChats: true,
@@ -384,6 +388,11 @@ export class UniomChatDashboard extends Component {
             blockUser: _t("Block user"),
             deleteChat: _t("Delete chat"),
             contacts: _t("Contacts"),
+            contactsEmpty: _t("No contacts found"),
+            back: _t("Back"),
+            contactId: _t("Uniom ID"),
+            openChat: _t("Open chat"),
+            bot: _t("Bot"),
             services: _t("Services"),
             account: _t("My account"),
             assistant: _t("Assistant"),
@@ -681,7 +690,7 @@ export class UniomChatDashboard extends Component {
         await this.openChat(chat.id);
     }
 
-    async loadThread() {
+    async loadThread(seed = true) {
         const chatId = this.state.activeId;
         if (!chatId) {
             return;
@@ -691,12 +700,27 @@ export class UniomChatDashboard extends Component {
         this._stickToBottom = savedScroll === undefined;
         this._userScrolling = false;
         try {
-            const rows = await this.orm.searchRead(
+            let rows = await this.orm.searchRead(
                 "uniom.message",
                 [["chat_session_id", "=", chatId]],
                 MESSAGE_FIELDS,
                 { limit: THREAD_PAGE_SIZE, order: MESSAGE_ORDER }
             );
+            if (!rows.length && seed) {
+                // A conversation created by getDialogs has no local rows
+                // yet; seed the thread from the gateway before showing the
+                // empty state.
+                await this.fetchGatewayHistory(chatId, 200);
+                if (this._destroyed || this.state.activeId !== chatId) {
+                    return;
+                }
+                rows = await this.orm.searchRead(
+                    "uniom.message",
+                    [["chat_session_id", "=", chatId]],
+                    MESSAGE_FIELDS,
+                    { limit: THREAD_PAGE_SIZE, order: MESSAGE_ORDER }
+                );
+            }
             if (this._destroyed || this.state.activeId !== chatId) {
                 return;
             }
@@ -723,7 +747,11 @@ export class UniomChatDashboard extends Component {
                     }
                     if (this._stickToBottom) {
                         this.scrollToBottom();
-                    } else if (savedScroll !== undefined && this.threadRef()) {
+                    } else if (
+                        savedScroll !== undefined &&
+                        !this._userScrolling &&
+                        this.threadRef()
+                    ) {
                         this.threadRef().scrollTop = savedScroll;
                     }
                 }, delay);
@@ -852,6 +880,8 @@ export class UniomChatDashboard extends Component {
         const link = image.closest(".o_uniom_photo_link");
         if (link) {
             link.classList.add("o_uniom_media_missing");
+            link.disabled = true;
+            link.setAttribute("aria-disabled", "true");
         }
     }
 
@@ -878,6 +908,39 @@ export class UniomChatDashboard extends Component {
             window.localStorage.removeItem(SIDEBAR_WIDTH_KEY);
         } catch {
             // storage can be disabled
+        }
+    }
+
+    async fetchGatewayHistory(chatId, limit = 30) {
+        try {
+            const outcome = await Promise.race([
+                this.orm.call("uniom.chat", "action_load_history", [[chatId]], {
+                    limit,
+                }),
+                new Promise((resolve) => window.setTimeout(() => resolve("timeout"), 10000)),
+            ]);
+            return outcome === "timeout" ? { timeout: true } : { result: outcome };
+        } catch (error) {
+            return { error };
+        }
+    }
+
+    async loadHistoryForEmpty() {
+        const chatId = this.state.activeId;
+        if (!chatId || this.state.loadingOlder) {
+            return;
+        }
+        this.state.loadingOlder = true;
+        try {
+            const outcome = await this.fetchGatewayHistory(chatId, 200);
+            if (outcome && outcome.error) {
+                this.notifyError(outcome.error);
+            }
+            if (!this._destroyed && this.state.activeId === chatId) {
+                await this.loadThread(false);
+            }
+        } finally {
+            this.state.loadingOlder = false;
         }
     }
 
@@ -1314,9 +1377,8 @@ export class UniomChatDashboard extends Component {
 
     get bottomTabs() {
         return [
-            { key: "chats", icon: "forum", label: this.labels.conversations, active: true },
-            { key: "contacts", icon: "person", label: this.labels.contacts },
-            { key: "assistant", icon: "wand_stars", label: this.labels.assistant, disabled: true },
+            { key: "chats", icon: "forum", label: this.labels.conversations, active: !this.state.contactsMode },
+            { key: "contacts", icon: "person", label: this.labels.contacts, active: this.state.contactsMode },
             { key: "services", icon: "apps", label: this.labels.services, disabled: true },
             { key: "account", icon: "person", label: this.labels.account },
         ];
@@ -1371,15 +1433,80 @@ export class UniomChatDashboard extends Component {
         }
     }
 
+    async loadContacts() {
+        if (this.state.loadingContacts) {
+            return;
+        }
+        this.state.loadingContacts = true;
+        try {
+            const connection =
+                this.state.connections.find((row) => row.id === this.state.connectionId) ||
+                this.state.connections[0];
+            if (!connection) {
+                this.state.contacts = [];
+                return;
+            }
+            this.state.contacts = await this.orm.call(
+                "uniom.connection",
+                "action_get_contacts",
+                [[connection.id]]
+            );
+        } catch (error) {
+            this.notifyError(error);
+        } finally {
+            this.state.loadingContacts = false;
+        }
+    }
+
+    contactName(contact) {
+        return contact ? contact.name : "";
+    }
+
+    contactInitials(contact) {
+        if (!contact) {
+            return "";
+        }
+        return this.chatInitials({ display_name: contact.name || contact.username || contact.id });
+    }
+
+    contactChat(contact) {
+        if (!contact) {
+            return null;
+        }
+        return this.state.chats.find((chat) => String(chat.chat_id) === String(contact.id));
+    }
+
+    openContact(contact) {
+        this.state.contactPreview = contact;
+    }
+
+    closeContactPreview() {
+        this.state.contactPreview = null;
+    }
+
+    openContactChat() {
+        const contact = this.state.contactPreview;
+        const chat = this.contactChat(contact);
+        if (chat) {
+            this.state.contactsMode = false;
+            this.state.contactPreview = null;
+            this.openChat(chat.id);
+        }
+    }
+
     onBottomTab(key) {
         if (key === "chats") {
+            this.state.contactsMode = false;
+            this.state.contactPreview = null;
             if (this.state.filter !== "all") {
                 this.setFilter("all");
             }
             return;
         }
         if (key === "contacts") {
-            this.actionService.doAction("base.action_partner_form");
+            this.state.contactsMode = true;
+            this.state.contactPreview = null;
+            this.loadContacts();
             return;
         }
         if (key === "account") {

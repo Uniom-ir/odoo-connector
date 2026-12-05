@@ -680,6 +680,31 @@ class UniomConnection(models.Model):
             )
         return self._notify_success(_("Webhook status refreshed."))
 
+    def action_get_contacts(self):
+        """Return the gateway address book for the in-dashboard contacts tab."""
+        self.ensure_one()
+        contacts = self._call("getContacts") or []
+        if isinstance(contacts, dict):
+            contacts = contacts.get("users") or contacts.get("contacts") or []
+        result = []
+        for item in contacts if isinstance(contacts, list) else []:
+            if not isinstance(item, dict) or item.get("id") is None:
+                continue
+            first = (item.get("first_name") or "").strip()
+            last = (item.get("last_name") or "").strip()
+            username = (item.get("username") or "").strip()
+            name = " ".join(part for part in (first, last) if part) or username or str(item["id"])
+            result.append(
+                {
+                    "id": str(item["id"]),
+                    "name": name,
+                    "username": username,
+                    "phone": (item.get("phone_number") or item.get("phone") or ""),
+                    "is_bot": bool(item.get("is_bot")),
+                }
+            )
+        return result
+
     def action_sync_dialogs(self):
         """Seed the conversation list from the account's dialog list."""
         synced_at = fields.Datetime.now()

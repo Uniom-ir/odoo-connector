@@ -4276,14 +4276,3 @@ msgstr ""
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "No shared media yet."
 msgstr ""
-
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_text
-msgid "Header"
-msgstr ""
-
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__footer_text
-msgid "Footer"
-msgstr ""
-
-msgid "Content"
-msgstr ""

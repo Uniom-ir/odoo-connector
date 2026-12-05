@@ -156,3 +156,35 @@ class TestConversations(UniomTestCase):
             [("display_name", "not ilike", "Sara S")]
         )
         self.assertNotIn(chat, excluded)
+
+    def test_gateway_contacts_are_normalized(self):
+        with patched_transport(
+            [
+                FakeResponse(
+                    ok_response(
+                        [
+                            {
+                                "id": 42,
+                                "first_name": "Sara",
+                                "last_name": "Ahmadi",
+                                "username": "sara",
+                                "phone_number": "+989120000042",
+                            }
+                        ]
+                    )
+                )
+            ]
+        ):
+            contacts = self.connection.action_get_contacts()
+        self.assertEqual(
+            contacts,
+            [
+                {
+                    "id": "42",
+                    "name": "Sara Ahmadi",
+                    "username": "sara",
+                    "phone": "+989120000042",
+                    "is_bot": False,
+                }
+            ],
+        )

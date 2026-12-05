@@ -63,7 +63,70 @@
             </div>
 
             <div class="o_uniom_chat_list flex-grow-1">
-                <t t-if="this.state.loadingChats &amp;&amp; !this.state.chats.length">
+                <t t-if="this.state.contactsMode">
+                    <div t-if="this.state.loadingContacts" class="o_uniom_skeleton_list">
+                        <div t-foreach="[1, 2, 3, 4, 5, 6]" t-as="row" t-key="row"
+                             class="o_uniom_chat_item o_uniom_skeleton_row d-flex" aria-hidden="true">
+                            <span class="o_uniom_avatar o_uniom_skeleton_avatar"/>
+                            <div class="flex-grow-1 o_uniom_chat_meta">
+                                <span class="o_uniom_skeleton_line o_uniom_skeleton_line_wide"/>
+                                <span class="o_uniom_skeleton_line"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div t-elif="this.state.contactPreview" class="o_uniom_contact_preview">
+                        <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_contact_back"
+                                t-on-click="this.closeContactPreview" t-att-aria-label="this.labels.back">
+                            <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
+                        </button>
+                        <span class="o_uniom_avatar o_uniom_avatar_lg o_uniom_avatar_initials o_uniom_avatar_text"
+                              t-att-style="this.chatAvatarStyle({id: this.state.contactPreview.id, display_name: this.state.contactPreview.name})"
+                              t-out="this.contactInitials(this.state.contactPreview)"/>
+                        <div class="o_uniom_contact_preview_name" t-out="this.contactName(this.state.contactPreview)"/>
+                        <div t-if="this.state.contactPreview.username" class="o_uniom_contact_preview_meta"
+                             t-out="'@' + this.state.contactPreview.username"/>
+                        <div class="o_uniom_contact_preview_meta">
+                            <span t-out="this.labels.contactId"/>:
+                            <span dir="ltr" t-out="this.state.contactPreview.id"/>
+                        </div>
+                        <div t-if="this.state.contactPreview.phone" class="o_uniom_contact_preview_meta" dir="ltr"
+                             t-out="this.state.contactPreview.phone"/>
+                        <span t-if="this.state.contactPreview.is_bot" class="o_uniom_contact_bot"
+                              t-out="this.labels.bot"/>
+                        <button t-if="this.contactChat(this.state.contactPreview)" type="button"
+                                class="btn btn-primary o_uniom_contact_open"
+                                t-on-click="this.openContactChat" t-out="this.labels.openChat"/>
+                    </div>
+                    <div t-elif="!this.state.contacts.length" class="o_uniom_empty o_uniom_empty_list">
+                        <i class="oi oi-2x o_uniom_empty_icon" data-icon="contacts" aria-hidden="true"/>
+                        <p class="o_uniom_empty_title" t-out="this.labels.contactsEmpty"/>
+                    </div>
+                    <t t-else="">
+                        <div t-foreach="this.state.contacts" t-as="contact" t-key="contact.id"
+                             class="o_uniom_chat_item o_uniom_contact_item d-flex"
+                             t-on-click="() => this.openContact(contact)" role="button" tabindex="0">
+                            <span class="o_uniom_avatar_wrap">
+                                <span class="o_uniom_avatar o_uniom_avatar_initials o_uniom_avatar_text"
+                                      t-att-style="this.chatAvatarStyle({id: contact.id, display_name: contact.name})"
+                                      t-out="this.contactInitials(contact)"/>
+                            </span>
+                            <div class="flex-grow-1 o_uniom_chat_meta">
+                                <div class="o_uniom_chat_name_row">
+                                    <span class="o_uniom_chat_name" t-out="this.contactName(contact)"/>
+                                    <i t-if="contact.is_bot" class="oi o_uniom_contact_bot"
+                                       data-icon="smart_toy" aria-hidden="true"/>
+                                </div>
+                                <div class="o_uniom_chat_preview_row">
+                                    <span class="o_uniom_chat_preview">
+                                        <span t-if="contact.username" t-out="'@' + contact.username"/>
+                                        <span t-else="" dir="ltr" t-out="contact.id"/>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </t>
+                <t t-elif="this.state.loadingChats &amp;&amp; !this.state.chats.length">
                     <div class="o_uniom_skeleton_list" t-att-aria-label="this.labels.loading">
                         <div t-foreach="[1, 2, 3, 4, 5, 6]" t-as="row" t-key="row"
                              class="o_uniom_chat_item o_uniom_skeleton_row d-flex" aria-hidden="true">
@@ -352,6 +415,10 @@
                         <div class="o_uniom_empty o_uniom_empty_thread">
                             <i class="oi oi-2x o_uniom_empty_icon" data-icon="chat_bubble" aria-hidden="true"/>
                             <p class="o_uniom_empty_title" t-out="this.labels.noMessages"/>
+                            <button type="button" class="btn btn-link o_uniom_load_history"
+                                    t-on-click="this.loadHistoryForEmpty"
+                                    t-att-disabled="this.state.loadingOlder"
+                                    t-out="this.labels.loadOlder"/>
                         </div>
                     </t>
 

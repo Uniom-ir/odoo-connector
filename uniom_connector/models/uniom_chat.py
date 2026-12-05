@@ -995,7 +995,11 @@ class UniomChat(models.Model):
         every list load would block the dashboard behind N HTTP calls.
         """
         chats = self.search(
-            [("messenger_photo", "=", False), ("messenger_photo_updated_at", "=", False)],
+            [
+                ("chat_type", "=", "private"),
+                ("messenger_photo", "=", False),
+                ("messenger_photo_updated_at", "=", False),
+            ],
             limit=limit,
             order="last_message_date desc, id desc",
         )
@@ -1084,8 +1088,8 @@ class UniomChat(models.Model):
         except (TypeError, ValueError):
             page_size = 30
         # the gateway page bounds are 200 (500 on Rubika); the dashboard
-        # pages 30 at a time, so a small hard cap keeps backfill snappy
-        page_size = max(1, min(page_size, 50))
+        # asks for 200 so one gateway page can satisfy a local thread page
+        page_size = max(1, min(page_size, 200))
         payload = {"chat_id": self.chat_id, "limit": page_size}
         if before_uniom_id:
             payload["offset_id"] = str(before_uniom_id)

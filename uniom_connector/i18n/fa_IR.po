@@ -4441,17 +4441,3 @@ msgstr "حذف گفتگو"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "No shared media yet."
 msgstr "هنوز رسانه‌ای به اشتراک گذاشته نشده است."
-
-msgid "Attachment unavailable"
-msgstr "پیوست در دسترس نیست"
-
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_text
-msgid "Header"
-msgstr "سرصفحه"
-
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__footer_text
-msgid "Footer"
-msgstr "پانویس"
-
-msgid "Content"
-msgstr "محتوا"

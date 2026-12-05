@@ -1845,6 +1845,43 @@
 }
 
 .o_uniom_chat {
+    .o_uniom_contact_preview {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 1.25rem 1rem;
+        text-align: center;
+    }
+
+    .o_uniom_contact_back {
+        align-self: flex-start;
+        margin-block-end: 0.5rem;
+    }
+
+    .o_uniom_contact_preview_name {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--sp-text);
+    }
+
+    .o_uniom_contact_preview_meta {
+        color: var(--sp-secondary);
+        font-size: 0.85rem;
+    }
+
+    .o_uniom_contact_bot {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        color: var(--sp-primary);
+        font-size: 0.75rem;
+    }
+
+    .o_uniom_contact_open {
+        margin-block-start: 0.75rem;
+    }
+
     .o_uniom_avatar_wrap {
         position: relative;
         flex: 0 0 auto;
