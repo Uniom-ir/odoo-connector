@@ -136,9 +136,10 @@ class UniomChat(models.Model):
         for chat in self:
             if chat.messenger_photo:
                 chat.avatar_url = "/web/image/uniom.chat/%s/messenger_photo" % chat.id
-            # a remote URL is deliberately NOT used: loading it in the
-            # browser would tell an external host who reads which thread
-            # (IP/timing leak). Cached photos and the contact image only.
+            elif chat.messenger_photo_url:
+                # remote photos are fetched/cached server-side, never loaded
+                # by the browser (no reader IP leak)
+                chat.avatar_url = "/uniom/avatar/%s" % chat.id
             elif chat.partner_id and chat.partner_id.image_1920:
                 chat.avatar_url = "/web/image/res.partner/%s/image_128" % chat.partner_id.id
             else:
