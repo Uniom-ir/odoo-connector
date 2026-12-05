@@ -969,6 +969,11 @@ class UniomConnection(models.Model):
         message_id = message.get("message_id")
         message_key = str(message_id) if message_id is not None else False
         kind = self._detect_message_kind(message)
+        if kind == "unknown":
+            # Bale history returns service/deleted envelopes with only
+            # id/from/date; storing them produced endless "Unsupported
+            # message" bubbles in every conversation.
+            return False
         body = self._compose_message_body(message, kind)
         sender = message.get("from") or {}
         sender_chat = message.get("sender_chat") or {}

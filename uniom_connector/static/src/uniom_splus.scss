@@ -1018,8 +1018,15 @@
     }
 
     .o_uniom_sticker {
-        max-block-size: 12rem;
+        max-block-size: 10rem;
+        max-inline-size: 10rem;
         background: transparent;
+    }
+
+    .o_uniom_text,
+    .o_uniom_text_rich {
+        overflow-wrap: anywhere;
+        word-break: break-word;
     }
 
     .o_uniom_media_unavailable_label {
@@ -2086,4 +2093,18 @@
             border-color: var(--sp-primary);
         }
     }
+}
+
+// Odoo marks RTL with `.o_rtl`, not a `dir` attribute. Flexbox follows the
+// writing direction, so `flex-end` is the physical left in RTL; flip the two
+// sides and pin the message column itself to the right edge.
+.o_rtl .o_uniom_chat .o_uniom_bubble_row,
+.o_rtl .o_uniom_chat .o_uniom_day {
+    margin-inline: 0 auto;
+}
+.o_rtl .o_uniom_chat .o_uniom_bubble_row.out {
+    justify-content: flex-start;
+}
+.o_rtl .o_uniom_chat .o_uniom_bubble_row.in {
+    justify-content: flex-end;
 }
