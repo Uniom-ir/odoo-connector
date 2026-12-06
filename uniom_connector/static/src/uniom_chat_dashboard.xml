@@ -908,7 +908,8 @@
             </button>
         </div>
 
-        <div t-if="this.state.editDialog" class="o_uniom_modal_backdrop"
+        <Portal t-if="this.state.editDialog" target="'body'">
+        <div class="o_uniom_modal_backdrop"
              t-on-click="this.closeEditDialog">
             <div class="o_uniom_modal o_uniom_dialog" role="dialog" aria-modal="true"
                  t-on-click="(ev) => ev.stopPropagation()">
@@ -932,8 +933,10 @@
                 </footer>
             </div>
         </div>
+        </Portal>
 
-        <div t-if="this.state.confirmDialog" class="o_uniom_modal_backdrop"
+        <Portal t-if="this.state.confirmDialog" target="'body'">
+        <div class="o_uniom_modal_backdrop"
              t-on-click="this.closeConfirmDialog">
             <div class="o_uniom_modal o_uniom_dialog" role="alertdialog" aria-modal="true"
                  t-on-click="(ev) => ev.stopPropagation()">
@@ -951,8 +954,10 @@
                 </footer>
             </div>
         </div>
+        </Portal>
 
-        <div t-if="this.state.dialog" class="o_uniom_modal_backdrop" t-on-click="this.closeDialog">
+        <Portal t-if="this.state.dialog" target="'body'">
+        <div class="o_uniom_modal_backdrop" t-on-click="this.closeDialog">
             <div class="o_uniom_modal o_uniom_dialog" role="dialog" aria-modal="true"
                  t-on-click="(ev) => ev.stopPropagation()">
                 <header class="o_uniom_modal_head">
@@ -1014,6 +1019,7 @@
                 </footer>
             </div>
         </div>
+        </Portal>
 
         <Portal t-if="this.state.lightbox &amp;&amp; this.lightboxItem()" target="'body'">
         <div class="o_uniom_lightbox"
