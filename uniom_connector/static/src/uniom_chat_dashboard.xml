@@ -191,6 +191,12 @@
                                 </div>
                                 <div class="o_uniom_chat_preview_row">
                                     <span class="o_uniom_chat_preview">
+                                        <span t-if="this.chatPreviewThumb(chat)" class="o_uniom_preview_thumb"
+                                              t-att-class="{ o_video: this.chatPreviewIsVideo(chat) }">
+                                            <img t-att-src="this.chatPreviewThumb(chat)" alt="" loading="lazy"/>
+                                            <i t-if="this.chatPreviewIsVideo(chat)" class="oi o_uniom_preview_play"
+                                               data-icon="play_circle" aria-hidden="true"/>
+                                        </span>
                                         <i t-if="this.lastKindIcon(chat)"
                                            class="oi o_uniom_preview_icon" t-att-data-icon="this.lastKindIcon(chat)"
                                            role="img" t-att-aria-label="this.lastKindLabel(chat)"/>
@@ -625,6 +631,17 @@
                 </div>
 
                 <footer class="o_uniom_composer_wrap">
+                    <div t-if="this.state.editing" class="o_uniom_reply_preview o_uniom_edit_preview">
+                        <div class="o_uniom_reply_preview_body">
+                            <span class="o_uniom_reply_preview_author" t-out="this.labels.editing"/>
+                            <span class="o_uniom_reply_preview_text" t-out="this.state.editing.message.body"/>
+                        </div>
+                        <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_reply_cancel"
+                                t-on-click="this.cancelEdit"
+                                t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
+                            <i class="oi" data-icon="close" aria-hidden="true"/>
+                        </button>
+                    </div>
                     <div t-if="this.state.replyTo" class="o_uniom_reply_preview">
                         <div class="o_uniom_reply_preview_body">
                             <span class="o_uniom_reply_preview_author" t-out="this.replyPreviewAuthor()"/>
@@ -712,9 +729,9 @@
                         </button>
                         <button type="button" class="btn o_uniom_composer_send"
                                 t-on-click="this.onSendOrVoice" t-att-disabled="this.state.sending || this.state.uploading"
-                                t-att-title="this.state.hasComposerText || this.state.pendingFiles.length ? this.labels.send : this.labels.recordVoice"
-                                t-att-aria-label="this.state.hasComposerText || this.state.pendingFiles.length ? this.labels.send : this.labels.recordVoice">
-                            <i class="oi" t-att-class="this.state.sending ? 'oi-spin' : ''" t-att-data-icon="this.state.sending ? 'progress_activity' : (this.state.hasComposerText || this.state.pendingFiles.length ? 'send' : 'mic')"
+                                t-att-title="this.state.editing ? this.labels.saveEdit : (this.state.hasComposerText || this.state.pendingFiles.length ? this.labels.send : this.labels.recordVoice)"
+                                t-att-aria-label="this.state.editing ? this.labels.saveEdit : (this.state.hasComposerText || this.state.pendingFiles.length ? this.labels.send : this.labels.recordVoice)">
+                            <i class="oi" t-att-class="this.state.sending ? 'oi-spin' : ''" t-att-data-icon="this.state.sending ? 'progress_activity' : (this.state.editing ? 'check' : (this.state.hasComposerText || this.state.pendingFiles.length ? 'send' : 'mic'))"
                                aria-hidden="true"/>
                         </button>
                     </div>
@@ -884,22 +901,16 @@
                 <i class="oi" data-icon="content_copy" aria-hidden="true"/>
                 <span t-out="this.labels.copy"/>
             </button>
-            <button t-if="this.state.menu.canForward" type="button" class="o_uniom_msg_menu_item"
-                    role="menuitem" t-on-click="this.openForward">
-                <i class="oi" data-icon="arrow_forward" aria-hidden="true"/>
-                <span t-out="this.labels.forward"/>
-            </button>
             <button t-if="this.state.menu.canPin" type="button" class="o_uniom_msg_menu_item"
                     role="menuitem" t-on-click="this.pinFromMenu">
                 <i class="oi" data-icon="push_pin" aria-hidden="true"/>
                 <span t-out="this.state.menu.pinned ? this.labels.unpin : this.labels.pin"/>
             </button>
-            <button t-if="this.state.menu.canMarkUnread" type="button" class="o_uniom_msg_menu_item"
-                    role="menuitem" t-on-click="this.markUnread">
-                <i class="oi" data-icon="check_circle" aria-hidden="true"/>
-                <span t-out="this.labels.markUnread"/>
+            <button t-if="this.state.menu.canForward" type="button" class="o_uniom_msg_menu_item"
+                    role="menuitem" t-on-click="this.openForward">
+                <i class="oi" data-icon="arrow_forward" aria-hidden="true"/>
+                <span t-out="this.labels.forward"/>
             </button>
-            <div t-if="this.state.menu.canDelete" class="o_uniom_msg_menu_sep" role="separator"/>
             <button t-if="this.state.menu.canDelete" type="button"
                     class="o_uniom_msg_menu_item o_danger" role="menuitem"
                     t-on-click="this.deleteFromMenu">
@@ -907,33 +918,6 @@
                 <span t-out="this.labels.delete"/>
             </button>
         </div>
-
-        <Portal t-if="this.state.editDialog" target="'body'">
-        <div class="o_uniom_modal_backdrop"
-             t-on-click="this.closeEditDialog">
-            <div class="o_uniom_modal o_uniom_dialog" role="dialog" aria-modal="true"
-                 t-on-click="(ev) => ev.stopPropagation()">
-                <header class="o_uniom_modal_head">
-                    <h6 t-out="this.labels.edit"/>
-                    <button type="button" class="btn btn-sm o_uniom_icon_btn"
-                            t-on-click="this.closeEditDialog"
-                            t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
-                        <i class="oi" data-icon="close" aria-hidden="true"/>
-                    </button>
-                </header>
-                <div class="o_uniom_dialog_body">
-                    <textarea class="o_uniom_dialog_textarea" rows="4"
-                              t-ref="this.editInputRef" t-att-value="this.state.editDialog.value"/>
-                </div>
-                <footer class="o_uniom_dialog_foot">
-                    <button type="button" class="btn btn-secondary" t-on-click="this.closeEditDialog"
-                            t-out="this.labels.cancel"/>
-                    <button type="button" class="btn btn-primary" t-on-click="this.saveEditDialog"
-                            t-out="this.labels.edit"/>
-                </footer>
-            </div>
-        </div>
-        </Portal>
 
         <Portal t-if="this.state.confirmDialog" target="'body'">
         <div class="o_uniom_modal_backdrop"

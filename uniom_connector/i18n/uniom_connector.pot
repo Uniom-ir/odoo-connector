@@ -126,6 +126,13 @@ msgid "09123456789 or +989123456789"
 msgstr ""
 
 #. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_kanban
+msgid ""
+"<i class=\"oi me-1\" data-icon=\"message\" title=\"Messages\" aria-"
+"label=\"Messages\"/>"
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_kanban
 msgid "<i class=\"oi\" data-icon=\"chat_bubble\" role=\"img\" aria-label=\"Messages\"/>"
 msgstr ""
@@ -1190,6 +1197,12 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Editing message"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_connection__platform__eitaa
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_link_wizard__link_platform__eitaa
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_setup_wizard__platform__eitaa
@@ -2159,7 +2172,9 @@ msgstr ""
 
 #. module: uniom_connector
 #: model:ir.actions.act_window,name:uniom_connector.action_uniom_message
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__messages_count
 #: model:ir.ui.menu,name:uniom_connector.menu_uniom_messages
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "Messages"
 msgstr ""
 
@@ -3288,6 +3303,12 @@ msgid "Sample value used in the preview when the record is empty."
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Save edited message"
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Scan this code with the messenger app, then press Verify."
 msgstr ""
@@ -4164,6 +4185,8 @@ msgid "Uniom Message Template"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
 #: model:ir.model.fields,field_description:uniom_connector.field_res_partner__uniom_message_ids
 #: model:ir.model.fields,field_description:uniom_connector.field_res_users__uniom_message_ids
 msgid "Uniom Messages"
@@ -5007,6 +5030,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "stock.picking"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "template_id"
 msgstr ""
 
 #. module: uniom_connector

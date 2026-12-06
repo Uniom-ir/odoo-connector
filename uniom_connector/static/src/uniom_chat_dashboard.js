@@ -27,6 +27,7 @@ const CHAT_FIELDS = [
     "last_message_preview",
     "last_message_date",
     "last_message_kind",
+    "last_message_attachment_id",
     "unread_count",
     "last_seen_label",
     "last_seen_at",
@@ -65,6 +66,8 @@ const MESSAGE_FIELDS = [
     "sender_username",
     "is_pinned",
     "entities_json",
+    "poll_question",
+    "poll_options_json",
 ];
 
 const ATTACHMENT_FIELDS = ["name", "mimetype", "file_size"];
@@ -143,7 +146,6 @@ export class UniomChatDashboard extends Component {
         this.composerRef = signal.ref();
         this.fileInputRef = signal.ref();
         this.searchInputRef = signal.ref();
-        this.editInputRef = signal.ref();
 
         this._timers = {};
         this._destroyed = false;
@@ -217,7 +219,7 @@ export class UniomChatDashboard extends Component {
             profileOpen: false,
             profileTab: "media",
             profilePartner: null,
-            editDialog: null,
+            editing: null,
             confirmDialog: null,
         });
 
@@ -245,7 +247,7 @@ export class UniomChatDashboard extends Component {
                     this.closeAttachMenu();
                     this.closeEmojiPanel();
                     this.closeChatMenu();
-                    this.closeEditDialog();
+                    this.cancelEdit();
                     this.closeConfirmDialog();
                 }
                 if (this.state.lightbox) {
@@ -330,6 +332,8 @@ export class UniomChatDashboard extends Component {
             edit: _t("Edit"),
             delete: _t("Delete"),
             editPrompt: _t("Edit message"),
+            editing: _t("Editing message"),
+            saveEdit: _t("Save edited message"),
             deleteConfirm: _t("Delete this message from the messenger?"),
             deleteIncomingConfirm: _t("Remove this message from the conversation?"),
             messageMenu: _t("Message actions"),
@@ -1839,6 +1843,12 @@ export class UniomChatDashboard extends Component {
     }
 
     onSendOrVoice() {
+        if (this.state.editing) {
+            if (this.state.hasComposerText) {
+                this.saveEdit();
+            }
+            return;
+        }
         if (this.state.hasComposerText || this.state.pendingFiles.length) {
             this.sendReply();
             return;
@@ -1852,7 +1862,7 @@ export class UniomChatDashboard extends Component {
     onComposerKeydown(ev) {
         if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
             ev.preventDefault();
-            this.sendReply();
+            this.onSendOrVoice();
         }
     }
 
@@ -2442,43 +2452,54 @@ export class UniomChatDashboard extends Component {
         await Promise.all([this.refreshSidebar(), this.syncThread()]);
     }
 
-    async openEditDialog(message) {
-        this.state.editDialog = {
-            message,
-            value: (message.body || "").trim(),
-        };
+    async startEditing(message) {
+        this.state.editing = { message, original: (message.body || "").trim() };
+        this.state.replyTo = null;
+        if (this.composerRef()) {
+            this.composerRef().value = message.body || "";
+            this.autogrow(this.composerRef());
+            this.state.hasComposerText = Boolean(this.composerRef().value.trim());
+        }
         await this.nextFrame();
-        const input = this.editInputRef();
+        this.focusComposer();
+        const input = this.composerRef();
         if (input) {
-            input.focus();
-            input.select();
+            input.setSelectionRange(input.value.length, input.value.length);
         }
     }
 
-    closeEditDialog() {
-        this.state.editDialog = null;
+    cancelEdit() {
+        if (!this.state.editing) {
+            return;
+        }
+        this.state.editing = null;
+        this.clearComposer();
+        this.focusComposer();
     }
 
-    async saveEditDialog() {
-        const dialog = this.state.editDialog;
-        if (!dialog) {
+    async saveEdit() {
+        const editing = this.state.editing;
+        if (!editing) {
             return;
         }
-        const text = (this.editInputRef() ? this.editInputRef().value : "").trim();
-        const current = (dialog.message.body || "").trim();
-        if (!text || text === current) {
-            this.closeEditDialog();
+        const text = (this.composerRef() ? this.composerRef().value : "").trim();
+        if (!text || text === editing.original) {
+            this.cancelEdit();
             return;
         }
+        this.state.sending = true;
         try {
-            await this.orm.call("uniom.message", "action_edit_body", [[dialog.message.id]], {
+            await this.orm.call("uniom.message", "action_edit_body", [[editing.message.id]], {
                 new_body: text,
             });
+            this.state.editing = null;
+            this.clearComposer();
         } catch (error) {
             this.notifyError(error);
             return;
+        } finally {
+            this.state.sending = false;
         }
-        this.closeEditDialog();
         await Promise.all([this.refreshSidebar(), this.syncThread()]);
     }
 
@@ -2514,7 +2535,7 @@ export class UniomChatDashboard extends Component {
     }
 
     async editMessage(message) {
-        await this.openEditDialog(message);
+        await this.startEditing(message);
     }
 
     async deleteMessage(message) {
@@ -2553,24 +2574,22 @@ export class UniomChatDashboard extends Component {
             !message.deleted;
         const canDelete = !message.optimistic;
         const canForward = !message.optimistic && !message.deleted;
-        const canMarkUnread = Boolean(this.state.activeId);
         const canReply =
             !message.optimistic && !message.deleted && Boolean(message.uniom_message_id);
         const canPin =
             !message.optimistic && !message.deleted && Boolean(message.uniom_message_id);
         const itemCount =
             1 + Number(canCopy) + Number(canEdit) + Number(canDelete) +
-            Number(canForward) + Number(canMarkUnread) + Number(canReply) + Number(canPin);
-        const menuHeight = 24 + itemCount * 48;
+            Number(canForward) + Number(canReply) + Number(canPin);
+        const menuHeight = 8 + itemCount * 32;
         this.state.menu = {
             message,
-            x: Math.max(8, Math.min(point, window.innerWidth - 292)),
+            x: Math.max(8, Math.min(point, window.innerWidth - 188)),
             y: Math.max(8, Math.min(pointY, window.innerHeight - menuHeight - 8)),
             canCopy,
             canEdit,
             canDelete,
             canForward,
-            canMarkUnread,
             canReply,
             canPin,
             pinned: Boolean(message.is_pinned),
@@ -2618,7 +2637,7 @@ export class UniomChatDashboard extends Component {
         const menu = this.state.menu;
         this.closeMessageMenu();
         if (menu && menu.canEdit) {
-            this.openEditDialog(menu.message);
+            this.startEditing(menu.message);
         }
     }
 
@@ -3136,8 +3155,16 @@ export class UniomChatDashboard extends Component {
             };
         }
         if (message.kind === "poll") {
-            const raw = this.parseJson(message.body);
-            const data = raw && raw.poll && typeof raw.poll === "object" ? raw.poll : raw;
+            let data = null;
+            if (message.poll_question) {
+                data = {
+                    question: message.poll_question,
+                    options: this.parseJson(message.poll_options_json) || [],
+                };
+            } else {
+                const raw = this.parseJson(message.body);
+                data = raw && raw.poll && typeof raw.poll === "object" ? raw.poll : raw;
+            }
             if (data && data.question) {
                 const options = (data.options || data.answers || [])
                     .map((option) =>
@@ -3402,10 +3429,27 @@ export class UniomChatDashboard extends Component {
 
     chatPreview(chat) {
         const kind = chat.last_message_kind;
-        if (["location", "contact", "poll", "sticker", "voice", "audio"].includes(kind)) {
-            return this.kindLabel(kind);
+        if (
+            ["photo", "video", "document", "location", "contact", "poll", "sticker", "voice", "audio"].includes(
+                kind
+            )
+        ) {
+            return chat.last_message_preview || this.kindLabel(kind);
         }
         return chat.last_message_preview || "";
+    }
+
+    chatPreviewThumb(chat) {
+        if (!["photo", "video", "sticker"].includes(chat.last_message_kind)) {
+            return "";
+        }
+        const value = chat.last_message_attachment_id;
+        const id = Array.isArray(value) ? value[0] : value;
+        return id ? `/web/content/${id}` : "";
+    }
+
+    chatPreviewIsVideo(chat) {
+        return chat.last_message_kind === "video";
     }
 
     lastKindIcon(chat) {

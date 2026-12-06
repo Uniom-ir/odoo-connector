@@ -88,6 +88,12 @@ class UniomChat(models.Model):
     message_count = fields.Integer(compute="_compute_message_count")
     last_message_date = fields.Datetime(readonly=True)
     last_message_preview = fields.Char(readonly=True)
+    last_message_attachment_id = fields.Many2one(
+        "ir.attachment",
+        string="Last Message Attachment",
+        compute="_compute_last_message_attachment",
+        compute_sudo=True,
+    )
     discuss_channel_id = fields.Many2one(
         "discuss.channel",
         string="Discuss Channel",
@@ -150,6 +156,26 @@ class UniomChat(models.Model):
                 counts[chat.id] = count
         for chat in self:
             chat.unread_count = counts.get(chat.id, 0)
+
+    def _compute_last_message_attachment(self):
+        if not self:
+            return
+        latest = {}
+        messages = (
+            self.env["uniom.message"]
+            .sudo()
+            .search(
+                [
+                    ("chat_session_id", "in", self.ids),
+                    ("attachment_id", "!=", False),
+                ],
+                order="date_sent desc, id desc",
+            )
+        )
+        for message in messages:
+            latest.setdefault(message.chat_session_id.id, message.attachment_id)
+        for chat in self:
+            chat.last_message_attachment_id = latest.get(chat.id)
 
     @api.depends("message_ids")
     def _compute_message_count(self):
