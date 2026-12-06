@@ -24,7 +24,8 @@ class UniomSendWizard(models.TransientModel):
     template_id = fields.Many2one(
         "uniom.template",
         string="Template",
-        domain="[('model', '=', active_model), ('active', '=', True)]",
+        domain="[('model', '=', active_model), ('active', '=', True), '|', "
+        "('allowed_user_ids', '=', False), ('allowed_user_ids', 'in', [uid])]",
         help="Pick a template to fill the message; you can still edit it.",
     )
     attachment_ids = fields.Many2many(
@@ -104,15 +105,22 @@ class UniomSendWizard(models.TransientModel):
             return
         if not self.body:
             lang = self._message_lang(record)
+            access_domain = [
+                "|",
+                ("allowed_user_ids", "=", False),
+                ("allowed_user_ids", "in", self.env.user.ids),
+            ]
             template = self.env["uniom.template"].search(
                 [
                     ("model", "=", self.active_model),
                     ("active", "=", True),
                     ("lang_id.code", "=", lang),
+                    *access_domain,
                 ],
                 limit=1,
             ) or self.env["uniom.template"].search(
-                [("model", "=", self.active_model), ("active", "=", True)], limit=1
+                [("model", "=", self.active_model), ("active", "=", True), *access_domain],
+                limit=1,
             )
             self.template_id = template
             self.body = (

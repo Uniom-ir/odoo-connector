@@ -34,7 +34,8 @@ Highlights
   PDF), payment received, delivery done, product published, price change
   with message *editing* in your channel
 
-* Ready-to-use templates in English, Persian and Arabic (RTL friendly)
+* WhatsApp-style template editor: header, body, footer, variables and
+  buttons, with per-language templates (RTL friendly)
 
 * Every message is queued, retried with backoff and fully logged per record
 
@@ -44,7 +45,7 @@ Highlights
     "support": "support@uniom.ir",
     "website": "https://uniom.ir",
     "category": "Discuss",
-    "version": "20.0.1.2.0",
+    "version": "20.0.1.2.2",
     "license": "LGPL-3",
     "development_status": "Production/Stable",
     "depends": [
@@ -72,7 +73,6 @@ Highlights
         "security/uniom_security.xml",
         "security/ir.access.csv",
         "data/ir_cron_data.xml",
-        "data/uniom_template_data.xml",
         "data/uniom_rule_data.xml",
         "wizards/uniom_send_wizard_views.xml",
         "wizards/uniom_setup_wizard_views.xml",

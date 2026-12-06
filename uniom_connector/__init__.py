@@ -27,12 +27,9 @@ def _grant_installer_access(env):
 
 
 def post_init_hook(env):
-    """Grant access, then link the shipped fa/ar templates.
+    """Grant the installing user access to the new app.
 
-    Language records only exist once a language has been activated in the
-    instance; languages loaded via --load-language appear *after* this hook,
-    so the heavy lifting lives in uniom.template._link_language_templates()
-    and can be re-run any time.
+    Templates are intentionally not shipped: users create them in the
+    Templates menu, so nothing has to be linked after languages load.
     """
     _grant_installer_access(env)
-    env["uniom.template"]._link_language_templates()

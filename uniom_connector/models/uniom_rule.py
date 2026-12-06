@@ -82,9 +82,10 @@ class UniomRule(models.Model):
     )
     template_id = fields.Many2one(
         "uniom.template",
-        required=True,
         string="Fallback Template",
         domain="[('model_id.model', '=', trigger_model)]",
+        help="Required before the rule can send: pick a template when you are "
+        "ready. Rules ship without a template.",
     )
     template_ids = fields.Many2many(
         "uniom.template",
@@ -242,6 +243,11 @@ class UniomRule(models.Model):
         self.ensure_one()
         lang = self._get_lang(record)
         template = self._get_template_for(record, lang)
+        if not template:
+            _logger.info(
+                "Uniom rule %s has no template, skipped", self.name
+            )
+            return False
         render_record = record.with_context(lang=lang) if lang else record
         rendered = template._render_for(render_record)
         body = rendered.get(record.id)

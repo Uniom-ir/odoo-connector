@@ -20,3 +20,5 @@ uniom_message_company_rule,Uniom message: multi-company,uniom.message,,crud,"['|
 uniom_rule_company_rule,Uniom rule: multi-company,uniom.rule,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
 uniom_chat_company_rule,Uniom chat: multi-company,uniom.chat,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
 uniom_template_company_rule,Uniom template: multi-company,uniom.template,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_uniom_template_button_manager,uniom.template.button.manager,uniom.template.button,uniom_connector.group_uniom_manager,crud,
+access_uniom_template_button_user,uniom.template.button.user,uniom.template.button,uniom_connector.group_uniom_user,r,

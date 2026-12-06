@@ -1,25 +1,147 @@
 # Part of Uniom Messaging Gateway for Odoo. See LICENSE file for full
 # copyright and licensing details.
-"""Message templates rendered with the standard mail engine (``{{ object... }}``
-placeholders, same syntax as Odoo mail/sms templates)."""
+"""Message templates, modelled on the Odoo Enterprise WhatsApp template.
+
+Templates are rendered with Odoo's inline-template engine for the standard
+``{{ object.field }}`` syntax, plus a WhatsApp-style layer for the numbered
+(``{{1}}``) and named (``{{customer_name}}``) placeholders mapped in the
+Variables tab.
+"""
 
 import re
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.urls import urljoin as url_join
 
-PLACEHOLDER_RE = re.compile(r"{{\s*([^{}]+?)\s*}}")
-NAMED_PLACEHOLDER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
+TEMPLATE_VARIABLE_RE = re.compile(r"\{\{([^{}]+)\}\}")
+NAMED_VARIABLE_VALUE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+POSITIONAL_VARIABLE_VALUE_RE = re.compile(r"^[1-9][0-9]*$")
+
+HEADER_MEDIA_TYPES = ("image", "video", "document")
+
+
+def _placeholder_name(value):
+    """Return the text inside ``{{ ... }}`` (or the bare value)."""
+    return (value or "").strip().strip("{}").strip()
+
+
+def _field_path_parts(field_path):
+    path = (field_path or "").strip()
+    if path.startswith("object."):
+        path = path[len("object."):]
+    return [part.strip() for part in path.split(".") if part.strip()]
+
+
+def _validate_field_path(env, model_name, field_path):
+    """Validate a dotted field path without evaluating or traversing Python
+    attributes.  Only real, public fields of the template model (and of its
+    relational comodels) may be used.
+    """
+    path = (field_path or "").strip()
+    if not path:
+        return False
+    if path == "object":
+        return path
+    parts = _field_path_parts(path)
+    if not parts:
+        raise ValidationError(env._("Field path '%s' is not valid.", field_path))
+    try:
+        current = env[model_name]
+    except KeyError:
+        raise ValidationError(
+            env._("Unknown model '%s' for field path '%s'.", model_name, field_path)
+        ) from None
+    for index, part in enumerate(parts):
+        if part.startswith("_") or not part.isidentifier():
+            raise ValidationError(
+                env._(
+                    "Field path '%(path)s' contains an invalid segment '%(part)s'.",
+                    path=field_path,
+                    part=part,
+                )
+            )
+        if part not in current._fields:
+            raise ValidationError(
+                env._(
+                    "Field path '%(path)s' is not a field of %(model)s.",
+                    path=field_path,
+                    model=current._description or current._name,
+                )
+            )
+        field = current._fields[part]
+        comodel = getattr(field, "comodel_name", None)
+        if comodel:
+            try:
+                current = env[comodel]
+            except KeyError:
+                raise ValidationError(
+                    env._(
+                        "Field path '%(path)s' leads to unknown model '%(model)s'.",
+                        path=field_path,
+                        model=comodel,
+                    )
+                ) from None
+        elif index < len(parts) - 1:
+            raise ValidationError(
+                env._(
+                    "Field path '%(path)s' cannot traverse the non-relational "
+                    "field '%(part)s'.",
+                    path=field_path,
+                    part=part,
+                )
+            )
+    return path
+
+
+def _read_field_path(record, field_path):
+    """Read a validated dotted path on ``record`` through the ORM.
+
+    Returns the display name for relational values and a string for scalar
+    values.  Never uses ``getattr`` on the record, so private attributes such
+    as ``__class__`` cannot be reached.
+    """
+    path = (field_path or "").strip()
+    if path == "object":
+        return record.display_name or ""
+    parts = _field_path_parts(path)
+    if not parts:
+        return ""
+    value = record
+    for part in parts:
+        if not hasattr(value, "_fields") or part.startswith("_") or part not in value._fields:
+            raise UserError(
+                record.env._(
+                    "Variable path '%(path)s' is not a readable field of %(model)s.",
+                    path=field_path,
+                    model=record._name,
+                )
+            )
+        value = value[part]
+        if hasattr(value, "_name"):
+            value = value[:1]
+            if not value:
+                return ""
+            value.check_access("read")
+    if hasattr(value, "_name"):
+        return value.display_name or ""
+    if value is None or value is False:
+        return ""
+    if isinstance(value, bool):
+        return record.env._("yes")
+    return str(value)
 
 
 class UniomTemplate(models.Model):
     _name = "uniom.template"
     _inherit = "mail.render.mixin"
     _description = "Uniom Message Template"
-    _order = "name"
+    _order = "sequence asc, write_date desc, id"
 
     name = fields.Char(required=True, translate=True)
+    sequence = fields.Integer(default=0, required=True)
     active = fields.Boolean(default=True)
+
     model_id = fields.Many2one(
         "ir.model",
         string="Applies to",
@@ -27,197 +149,526 @@ class UniomTemplate(models.Model):
         domain=[("transient", "=", False)],
         ondelete="cascade",
     )
-    model = fields.Char(related="model_id.model", store=True)
+    model = fields.Char(
+        related="model_id.model",
+        string="Related Document Model",
+        store=True,
+        precompute=True,
+        readonly=True,
+    )
+    lang_id = fields.Many2one(
+        "res.lang",
+        string="Language",
+        help="Optional: this template is picked when the customer speaks this "
+        "language. Leave empty for the fallback template.",
+    )
+    company_id = fields.Many2one("res.company", string="Company")
+    use_default_recipient = fields.Boolean(
+        string="Default Recipient",
+        default=True,
+        help="Send to the default recipient linked to the record (e.g. the "
+        "partner). Disable it to enter the phone field path manually.",
+    )
+    phone_field = fields.Char(
+        string="Phone Field",
+        compute="_compute_phone_field",
+        readonly=False,
+        store=True,
+        precompute=True,
+        help="Field path used to find the destination phone number.",
+    )
+    template_type = fields.Selection(
+        [
+            ("authentication", "Authentication"),
+            ("marketing", "Marketing"),
+            ("utility", "Utility"),
+        ],
+        string="Category",
+        default="marketing",
+        required=True,
+        help="Authentication - one-time passwords and login codes.\n"
+        "Marketing - promotions and general information.\n"
+        "Utility - messages about a specific transaction, account, order or "
+        "customer request.",
+    )
+    status = fields.Selection(
+        [
+            ("draft", "Draft"),
+            ("pending", "Pending"),
+            ("approved", "Approved"),
+            ("paused", "Paused"),
+            ("disabled", "Disabled"),
+            ("rejected", "Rejected"),
+        ],
+        string="Status",
+        default="draft",
+        required=True,
+        copy=False,
+        help="Local workflow status. Uniom does not submit templates to Meta; "
+        "use this field to track your team's review.",
+    )
+    quality = fields.Selection(
+        [("none", "None"), ("red", "Red"), ("yellow", "Yellow"), ("green", "Green")],
+        string="Quality",
+        default="none",
+        copy=False,
+        help="Local quality marker. Uniom does not sync Meta quality ratings.",
+    )
+    allowed_user_ids = fields.Many2many(
+        "res.users",
+        string="Users",
+        domain=[("share", "=", False)],
+        help="Users allowed to pick this template. Leave empty to allow every "
+        "Uniom user.",
+    )
+
+    header_type = fields.Selection(
+        [
+            ("none", "None"),
+            ("text", "Text"),
+            ("image", "Image"),
+            ("video", "Video"),
+            ("document", "Document"),
+            ("location", "Location"),
+        ],
+        string="Header Type",
+        default="none",
+        required=True,
+    )
     header_text = fields.Char(
-        string="Header",
+        string="Template Header Text",
         translate=False,
-        help="Optional bold heading, e.g. 'Order confirmed'. "
-        "Supports the same placeholders as the body.",
+        help="Bold heading shown above the body. Text headers accept at most "
+        "one placeholder.",
+    )
+    header_attachment_id = fields.Binary(
+        string="Template Static Header",
+        attachment=True,
+        help="Static image, video or document header. Stored for parity with "
+        "the WhatsApp template; the Uniom API currently sends text only.",
+    )
+    report_id = fields.Many2one(
+        "ir.actions.report",
+        string="Report",
+        compute="_compute_report_id",
+        readonly=False,
+        store=True,
+        domain="[('model', '=', model)]",
+        help="PDF report rendered for document headers when no static file is "
+        "uploaded.",
     )
     body = fields.Text(
         required=True,
         translate=False,
         help="Message text with placeholders, e.g.:\n"
-        "Hello {{ object.partner_id.name }}, your order {{ object.name }} is confirmed.\n"
-        "Uses Odoo's standard inline-template syntax ({{ }}), like mail and SMS templates.",
+        "Hello {{1}}, your order {{2}} is confirmed.\n"
+        "Numbered ({{1}}), named ({{customer_name}}) and Odoo expressions "
+        "({{ object.name }}) are supported.",
     )
     footer_text = fields.Char(
-        string="Footer",
+        string="Footer Message",
         translate=False,
-        help="Optional small print, e.g. a support phone number.",
+        help="Optional small print below the body.",
+    )
+    variable_type = fields.Selection(
+        [
+            ("positional", "Number"),
+            ("named", "Name"),
+        ],
+        string="Variable Type",
+        default="positional",
+        required=True,
+        help="Numbered placeholders: {{1}}, {{2}}, ...\n"
+        "Named placeholders: {{customer_name}}, {{order_id}}, ...",
     )
     variable_ids = fields.One2many(
         "uniom.template.variable",
         "template_id",
-        string="Variables",
+        string="Template Variables",
         copy=True,
-        help="Map numbered placeholders ({{1}}, {{2}}, ...) to model fields, "
-        "like the WhatsApp template Variables tab.",
+        help="Placeholders found in the header, body and footer. Map each one "
+        "to a model field or a sample value.",
     )
-    lang_id = fields.Many2one(
-        "res.lang",
-        string="Template Language",
-        help="Optional: this template is picked when the customer speaks this "
-        "language. Leave empty for the fallback template.",
+    button_ids = fields.One2many(
+        "uniom.template.button",
+        "template_id",
+        string="Buttons",
+        copy=True,
     )
-    company_id = fields.Many2one("res.company", string="Company")
+    warning_message = fields.Text(compute="_compute_warning_message")
 
     # ------------------------------------------------------------------
-    # Language linking
+    # Defaults / computed fields
     # ------------------------------------------------------------------
-    @api.model
-    def _link_language_templates(self):
-        """Attach shipped fa/ar templates to their language records.
+    @api.depends("model", "use_default_recipient")
+    def _compute_phone_field(self):
+        to_reset = self.filtered(lambda t: not t.model or t.use_default_recipient)
+        for template in to_reset:
+            template.phone_field = False
+        for template in self - to_reset:
+            if template.phone_field:
+                try:
+                    _validate_field_path(self.env, template.model, template.phone_field)
+                    continue
+                except ValidationError:
+                    pass
+            model = self.env[template.model]
+            template.phone_field = "phone" if "phone" in model._fields else False
 
-        Language records only exist once a language has been activated, so
-        the XML data uses code-based searches that stay empty otherwise;
-        re-running this after languages appear (install hook, upgrades,
-        tests) fixes the links. Idempotent.
-        """
-        lang_pool = self.env["res.lang"].with_context(active_test=False)
-        links = {
-            "fa_IR": [
-                "template_sale_confirmed_fa",
-                "template_invoice_posted_fa",
-                "template_picking_done_fa",
-                "template_payment_received_fa",
-                "template_price_changed_fa",
-            ],
-            "ar_001": [
-                "template_sale_confirmed_ar",
-                "template_invoice_posted_ar",
-                "template_picking_done_ar",
-                "template_price_changed_ar",
-            ],
-        }
-        for code, xmlids in links.items():
-            lang = lang_pool.search([("code", "=", code)], limit=1)
-            if not lang:
-                lang = lang_pool.search(
-                    [("code", "=like", code.split("_")[0] + "_%")], limit=1
-                )
-            if not lang:
-                continue
-            for xmlid in xmlids:
-                template = self.env.ref(
-                    "uniom_connector." + xmlid, raise_if_not_found=False
-                )
-                if template and not template.lang_id:
-                    template.lang_id = lang
-        return True
-
-    # ------------------------------------------------------------------
-    # Numbered / named placeholders ({{1}}, {{name}}, ...)
-    # ------------------------------------------------------------------
-    @api.model
-    def _placeholder_name(self, raw):
-        return (raw or "").strip()
-
-    def _full_body(self):
-        return "\n\n".join(
-            part for part in (self.header_text, self.body, self.footer_text) if part
+    @api.depends("header_type", "model")
+    def _compute_report_id(self):
+        to_reset = self.filtered(
+            lambda t: t.report_id
+            and (t.report_id.model != t.model or t.header_type != "document")
         )
+        for template in to_reset:
+            template.report_id = False
 
-    def _body_placeholders(self, body):
-        """Return custom placeholders in body order, excluding Odoo's standard
-        ``{{ object.field }}`` expressions (those render through the mixin)."""
+    @api.depends("button_ids.button_type", "button_ids.website_url", "button_ids.call_number")
+    def _compute_warning_message(self):
+        for template in self:
+            warnings = []
+            if any(
+                button.website_url and button.website_url.startswith("/")
+                for button in template.button_ids
+            ):
+                warnings.append(
+                    _("- Button URL will be modified to include the domain "
+                      "(e.g. '/my_path' becomes 'https://mydomain/my_path').")
+                )
+            if any(
+                button.button_type == "phone_number" and not button.call_number
+                for button in template.button_ids
+            ):
+                warnings.append(_("- A Call Number button has no number set."))
+            template.warning_message = "\n".join(warnings)
+
+    # ------------------------------------------------------------------
+    # Placeholder helpers
+    # ------------------------------------------------------------------
+    @api.model
+    def _find_variables(self, text):
+        """Return custom placeholders in order, excluding Odoo's standard
+        ``{{ object.field }}`` expressions (which the mail engine renders).
+        """
         names = []
-        for match in PLACEHOLDER_RE.finditer(body or ""):
-            name = self._placeholder_name(match.group(1))
+        for match in TEMPLATE_VARIABLE_RE.finditer(text or ""):
+            name = match.group(1).strip()
             if not name or name in names:
                 continue
-            if name.startswith("object.") or name == "object":
-                continue
-            if not (name.isdigit() or NAMED_PLACEHOLDER_RE.match(name)):
+            if name == "object" or name.startswith("object."):
                 continue
             names.append(name)
         return names
 
-    def _sync_body_placeholders(self):
-        """Create mapping rows for every numbered/named placeholder so the
-        Variables tab is populated and Odoo's inline engine never receives a
-        raw ``{{1}}``/``{{name}}`` it cannot evaluate."""
-        Variable = self.env["uniom.template.variable"]
-        for template in self:
-            names = template._body_placeholders(template._full_body())
-            if not names:
-                continue
-            existing = {
-                self._placeholder_name(
-                    (variable.placeholder or "").strip().strip("{}")
-                )
-                for variable in template.variable_ids
-            }
-            sequence = len(template.variable_ids) * 10 + 10
-            for name in names:
-                if name in existing:
+    def _is_valid_variable(self, variable, with_braces=True):
+        self.ensure_one()
+        value = variable if with_braces else _placeholder_name(variable)
+        if self.variable_type == "named":
+            value_re = NAMED_VARIABLE_VALUE_RE
+            braced_re = re.compile(r"\{\{[a-z][a-z0-9_]*\}\}")
+        else:
+            value_re = POSITIONAL_VARIABLE_VALUE_RE
+            braced_re = re.compile(r"\{\{[1-9][0-9]*\}\}")
+        return bool((braced_re if with_braces else value_re).fullmatch(value))
+
+    def _get_variable_format_example(self):
+        self.ensure_one()
+        if self.variable_type == "named":
+            return "{{customer_name}}, {{order_id}}, ..."
+        return "{{1}}, {{2}}, ..."
+
+    def _matching_field_path(self, name):
+        """Return the placeholder as a field path when it happens to be a
+        valid field on the template model, so auto-created rows are mapped."""
+        self.ensure_one()
+        if not self.model or not name or not name.isidentifier() or name.isdigit():
+            return False
+        try:
+            return _validate_field_path(self.env, self.model, name)
+        except ValidationError:
+            return False
+
+    def _wanted_variables(self):
+        """Placeholders that should have a Variables row."""
+        self.ensure_one()
+        wanted = []
+        sections = [
+            ("header", self.header_text if self.header_type == "text" else False),
+            ("body", self.body),
+            ("footer", self.footer_text),
+        ]
+        for line_type, text in sections:
+            for name in self._find_variables(text):
+                placeholder = "{{%s}}" % name
+                if not self._is_valid_variable(placeholder):
                     continue
-                field_path = name
-                if template.model_id:
-                    model = template.env[template.model_id.model]
-                    path = name[len("object."):] if name.startswith("object.") else name
-                    parts = [part for part in path.split(".") if part]
-                    valid = bool(parts)
-                    current = model
-                    for part in parts:
-                        if current is None or part not in current._fields:
-                            valid = False
-                            break
-                        comodel = getattr(current._fields[part], "comodel_name", None)
-                        current = template.env[comodel] if comodel else None
-                    if not valid:
-                        field_path = False
-                Variable.create(
-                    {
-                        "template_id": template.id,
-                        "sequence": sequence,
-                        "placeholder": "{{%s}}" % name,
-                        "field_path": field_path,
-                    }
-                )
-                existing.add(name)
-                sequence += 10
-        return True
+                key = (line_type, name)
+                if key not in wanted:
+                    wanted.append(key)
+        return wanted
 
-    @api.onchange("body")
-    def _onchange_body_placeholders(self):
-        # the form gets the numbered/named rows immediately, before save
-        full_body = self._full_body()
-        preview = self.new({"body": full_body})
-        names = preview._body_placeholders(full_body)
-        existing = {
-            self._placeholder_name((v.placeholder or "").strip().strip("{}"))
-            for v in self.variable_ids
-        }
-        for name in names:
-            if name in existing:
-                continue
-            self.variable_ids |= self.variable_ids.new(
-                {
-                    "placeholder": "{{%s}}" % name,
-                    "sequence": (len(self.variable_ids) + 1) * 10,
-                }
-            )
-            existing.add(name)
+    def _full_body(self):
+        parts = []
+        if self.header_type == "text" and self.header_text:
+            parts.append(self.header_text)
+        if self.body:
+            parts.append(self.body)
+        if self.footer_text:
+            parts.append(self.footer_text)
+        return "\n\n".join(parts)
 
+    # ------------------------------------------------------------------
+    # Variable synchronisation (header/body/footer placeholders)
+    # ------------------------------------------------------------------
     @api.model_create_multi
     def create(self, vals_list):
         templates = super().create(vals_list)
-        templates._sync_body_placeholders()
+        templates._sync_variables()
         return templates
 
     def write(self, vals):
         result = super().write(vals)
-        if {"body", "header_text", "footer_text"} & set(vals):
-            self._sync_body_placeholders()
+        if {"header_type", "header_text", "body", "footer_text", "variable_type", "model_id"} & set(vals):
+            self._sync_variables()
         return result
+
+    def copy_data(self, default=None):
+        """Copy editable variable mappings and buttons explicitly.
+
+        The template's ``variable_ids`` also contains the dynamic-button
+        rows, whose ``button_id`` cannot be mapped reliably while the copied
+        button is still being created.  Copy the plain rows here and let the
+        button's compute recreate its own row on the new template.
+        """
+        default = {} if default is None else default
+        values_list = super().copy_data(default=default)
+        for values, template in zip(values_list, self):
+            values["variable_ids"] = [
+                (
+                    0,
+                    0,
+                    {
+                        "button_id": False,
+                        "demo_value": variable.demo_value,
+                        "field_path": variable.field_path,
+                        "field_type": variable.field_type,
+                        "line_type": variable.line_type,
+                        "placeholder": variable.placeholder,
+                        "sequence": variable.sequence,
+                    },
+                )
+                for variable in template.variable_ids
+                if not variable.button_id
+            ]
+            values["button_ids"] = [
+                (
+                    0,
+                    0,
+                    {
+                        "name": button.name,
+                        "button_type": button.button_type,
+                        "call_number": button.call_number,
+                        "sequence": button.sequence,
+                        "url_type": button.url_type,
+                        "website_url": button.website_url,
+                    },
+                )
+                for button in template.button_ids
+            ]
+        return values_list
+
+    def _sync_variables(self):
+        Variable = self.env["uniom.template.variable"]
+        for template in self:
+            wanted = template._wanted_variables()
+            lines = template.variable_ids.filtered(lambda line: not line.button_id)
+            kept = {}
+            for line in lines:
+                key = (line.line_type, _placeholder_name(line.placeholder))
+                if key in wanted and key not in kept:
+                    kept[key] = line
+                else:
+                    line.unlink()
+            sequence = max(
+                [line.sequence for line in template.variable_ids if not line.button_id] or [0]
+            )
+            for line_type, name in wanted:
+                if (line_type, name) in kept:
+                    continue
+                field_path = template._matching_field_path(name)
+                sequence += 10
+                Variable.create(
+                    {
+                        "template_id": template.id,
+                        "line_type": line_type,
+                        "placeholder": "{{%s}}" % name,
+                        "field_type": "field" if field_path else "free_text",
+                        "field_path": field_path or False,
+                        "demo_value": "Sample Value",
+                        "sequence": sequence,
+                    }
+                )
+        return True
+
+    @api.onchange("header_type", "header_text", "body", "footer_text", "variable_type", "model_id")
+    def _onchange_variables(self):
+        """Show the Variables rows immediately while the form is edited."""
+        wanted = self._wanted_variables()
+        commands = []
+        kept = set()
+        sequence = 0
+        for line in self.variable_ids.filtered(lambda line: not line.button_id):
+            sequence = max(sequence, line.sequence or 0)
+            key = (line.line_type, _placeholder_name(line.placeholder))
+            if key in wanted and key not in kept:
+                kept.add(key)
+            else:
+                commands.append((3, line.id))
+        for line_type, name in wanted:
+            if (line_type, name) in kept:
+                continue
+            field_path = self._matching_field_path(name)
+            sequence += 10
+            commands.append(
+                (
+                    0,
+                    0,
+                    {
+                        "line_type": line_type,
+                        "placeholder": "{{%s}}" % name,
+                        "field_type": "field" if field_path else "free_text",
+                        "field_path": field_path or False,
+                        "demo_value": "Sample Value",
+                        "sequence": sequence,
+                    },
+                )
+            )
+        if commands:
+            self.variable_ids = commands
+
+    @api.onchange("header_type")
+    def _onchange_header_type(self):
+        if self.header_type != "text":
+            self.header_text = False
+        if self.header_type not in HEADER_MEDIA_TYPES:
+            self.header_attachment_id = False
+        if self.header_type != "document":
+            self.report_id = False
+
+    # ------------------------------------------------------------------
+    # Constraints
+    # ------------------------------------------------------------------
+    @api.constrains("body", "footer_text", "variable_type")
+    def _check_body_text(self):
+        for template in self:
+            for label, text in (("body", template.body), ("footer", template.footer_text)):
+                variables = template._find_variables(text)
+                invalid = [
+                    name
+                    for name in variables
+                    if not template._is_valid_variable(name, with_braces=False)
+                ]
+                if invalid:
+                    raise ValidationError(
+                        _(
+                            'Invalid variables in %(section)s: %(variables)s\n'
+                            'Variable type "%(type)s" expects format like %(expected)s.',
+                            section=label,
+                            variables=", ".join("{{%s}}" % name for name in invalid),
+                            type=dict(template._fields["variable_type"].selection).get(
+                                template.variable_type
+                            ),
+                            expected=template._get_variable_format_example(),
+                        )
+                    )
+            if template.variable_type == "positional":
+                indices = sorted({int(name) for name in template._find_variables(template.body)})
+                if indices and (indices[0] != 1 or indices[-1] != len(indices)):
+                    missing = next(
+                        (
+                            index
+                            for index in range(1, len(indices))
+                            if indices[index - 1] + 1 != indices[index]
+                        ),
+                        0,
+                    ) + 1
+                    raise ValidationError(
+                        _(
+                            "Body variables should start at 1 and not skip any number, missing %d",
+                            missing,
+                        )
+                    )
+
+    @api.constrains("header_text", "header_type", "variable_type")
+    def _check_header_text(self):
+        for template in self.filtered(lambda record: record.header_type == "text"):
+            if not template.header_text:
+                raise ValidationError(_("Header Text is required for text headers."))
+            if len(template.header_text) > 60:
+                raise ValidationError(_("Header Text cannot exceed 60 characters."))
+            variables = template._find_variables(template.header_text)
+            if len(variables) > 1:
+                raise ValidationError(
+                    _("The Header Text must contain at most one variable.")
+                )
+            if not variables:
+                continue
+            if template.variable_type == "positional" and variables[0] != "1":
+                raise ValidationError(
+                    _('Variable type "Number" only supports {{1}} as a placeholder in the header text.')
+                )
+            if template.variable_type == "named" and not template._is_valid_variable(
+                variables[0], with_braces=False
+            ):
+                raise ValidationError(
+                    _('Variable type "Name" expects placeholders like '
+                      '{{customer_name}} in the header text.')
+                )
+
+    @api.constrains("header_type", "header_attachment_id", "report_id")
+    def _check_header_attachment_id(self):
+        for template in self:
+            if template.header_type in HEADER_MEDIA_TYPES:
+                if not template.header_attachment_id and not (
+                    template.header_type == "document" and template.report_id
+                ):
+                    raise ValidationError(
+                        _("A static header file or report is required for %(type)s headers.",
+                          type=template.header_type)
+                    )
+            elif template.header_attachment_id:
+                raise ValidationError(
+                    _("Only templates using media header types may have header documents.")
+                )
+
+    @api.constrains("phone_field", "model_id", "use_default_recipient")
+    def _check_phone_field(self):
+        for template in self:
+            if not template.use_default_recipient and not template.phone_field:
+                raise ValidationError(
+                    _("Set a Phone Field when not using the default recipient.")
+                )
+            if template.phone_field and template.model:
+                _validate_field_path(self.env, template.model, template.phone_field)
+
+    @api.constrains("button_ids")
+    def _check_buttons(self):
+        for template in self:
+            if len(template.button_ids) > 10:
+                raise ValidationError(_("Maximum 10 buttons allowed."))
+            if len(template.button_ids.filtered(lambda b: b.button_type == "url")) > 2:
+                raise ValidationError(_("Maximum 2 URL buttons allowed."))
+            if len(
+                template.button_ids.filtered(lambda b: b.button_type == "phone_number")
+            ) > 1:
+                raise ValidationError(_("Maximum 1 Call Number button allowed."))
 
     # ------------------------------------------------------------------
     # Rendering
     # ------------------------------------------------------------------
     def _render_for(self, records, use_demo=False):
-        """Render the template body for *records* and return
-        ``{record_id: text}``."""
+        """Render the template for *records* and return ``{record_id: text}``."""
         self.ensure_one()
         if records._name != self.model:
             raise UserError(
@@ -228,129 +679,63 @@ class UniomTemplate(models.Model):
                     other=records._name,
                 )
             )
-        body = self._full_body()
-        if "{{" in body and (self.variable_ids or self._body_placeholders(body)):
-            # numbered variables resolve per record; expanding the whole
-            # recordset at once would fill every row with the first one's
-            rendered = {}
-            for record in records:
-                expanded = self._expand_variables(record, body, use_demo=use_demo)
-                rendered.update(
-                    self._render_template(
-                        expanded,
-                        self.model,
-                        [record.id],
-                        engine="inline_template",
-                    )
-                )
-            return rendered
-        rendered = self._render_template(
-            body,
-            self.model,
-            records.ids,
-            engine="inline_template",
+        if not records:
+            return {}
+        has_rows = bool(self._find_variables(self._full_body())) or bool(
+            self.variable_ids.filtered(
+                lambda line: not line.button_id
+                and line.line_type in ("header", "body", "footer")
+            )
         )
-        return rendered
-
-    def _expand_variables(self, records, body, use_demo=False):
-        """Replace ``{{1}}``..``{{N}}`` with the mapped field values.
-
-        Safe by construction: every path segment must be a real, non-private
-        field of this template's model and is read through the ORM as the
-        acting user (no eval, no getattr traversal of private attributes).
-        """
-        self.ensure_one()
-        for variable in self.variable_ids.sorted("sequence"):
-            raw = (variable.placeholder or "").strip().strip("{}").strip()
-            if not raw:
-                raw = str(variable.sequence or "")
-            resolved = self._variable_value(
-                records,
-                variable.field_path,
-                variable.demo_value,
+        if not has_rows:
+            text = self._full_body()
+            return self._render_template(
+                text, self.model, records.ids, engine="inline_template"
+            )
+        rendered = {}
+        for record in records:
+            text = self._expand_section(
+                self.header_text if self.header_type == "text" else "",
+                "header",
+                record,
                 use_demo=use_demo,
             )
-            # allow {{1}}, {{ 1 }}, {{name}}, {{ name }} and a bare name
-            body = re.sub(
-                r"{{\s*%s\s*}}" % re.escape(raw),
-                lambda _match, value=resolved or "": value,
-                body,
+            body = self._expand_section(
+                self.body, "body", record, use_demo=use_demo
             )
-        # never hand a raw {{1}}/{{name}} to the inline engine; unmapped
-        # placeholders resolve to an empty string instead of a traceback
-        for name in self._body_placeholders(body):
-            body = re.sub(r"{{\s*%s\s*}}" % re.escape(name), "", body)
-        return body
-
-    @api.constrains("model_id", "variable_ids")
-    def _check_variable_paths(self):
-        """Fail at save time when a mapped path is not on the model."""
-        for template in self:
-            if not template.model_id:
-                continue
-            model = template.env[template.model_id.model]
-            for variable in template.variable_ids:
-                path = (variable.field_path or "").strip()
-                if path.startswith("object."):
-                    path = path[len("object."):]
-                if not path:
-                    continue
-                current = model
-                for part in path.split("."):
-                    part = part.strip()
-                    if current is None or not part or part.startswith("_") or part not in current._fields:
-                        raise ValidationError(
-                            _(
-                                "Variable path '%(path)s' is not a field of %(model)s.",
-                                path=variable.field_path,
-                                model=template.model_id.model,
-                            )
-                        )
-                    comodel = getattr(current._fields[part], "comodel_name", None)
-                    current = template.env[comodel] if comodel else None
-                    if current is None:
-                        break
-        return True
-
-    def _variable_value(self, records, field_path, demo_value=False, use_demo=False):
-        """Resolve one dotted field path on the first record, safely."""
-        record = records[:1]
-        fallback = (demo_value or "") if use_demo else ""
-        if not field_path:
-            return fallback
-        value = record
-        path = (field_path or "").strip()
-        # accept the same "object." prefix used in the body syntax
-        if path == "object":
-            return value.display_name or ""
-        if path.startswith("object."):
-            path = path[len("object."):]
-        for part in path.split("."):
-            part = part.strip()
-            if not part or part.startswith("_") or part not in value._fields:
-                raise UserError(
-                    _(
-                        "Variable path '%(path)s' is not a readable field of %(model)s.",
-                        path=field_path,
-                        model=self.model,
-                    )
+            footer = self._expand_section(
+                self.footer_text, "footer", record, use_demo=use_demo
+            )
+            text = "\n\n".join(part for part in (text, body, footer) if part)
+            rendered.update(
+                self._render_template(
+                    text, self.model, [record.id], engine="inline_template"
                 )
-            value = value[part]
-            if hasattr(value, "_name"):
-                value = value[:1]
-                if not value:
-                    return fallback
-                value.check_access("read")
-            elif not value:
-                return fallback
-        if hasattr(value, "display_name"):
-            try:
-                return value.display_name or ""
-            except Exception:  # noqa: BLE001 - unreadable related record
-                return fallback
-        if isinstance(value, bool):
-            return _("yes") if value else _("no")
-        return str(value)
+            )
+        return rendered
+
+    def _expand_section(self, text, line_type, record, use_demo=False):
+        """Replace this section's mapped placeholders with the record values
+        and drop any that remain unmapped, so the inline engine only ever
+        sees Odoo expressions."""
+        if not text:
+            return ""
+        variables = self.variable_ids.filtered(
+            lambda line: not line.button_id and line.line_type == line_type
+        ).sorted("sequence")
+        for variable in variables:
+            name = _placeholder_name(variable.placeholder)
+            if not name:
+                continue
+            value = variable._get_value(record, use_demo=use_demo)
+            text = re.sub(
+                r"{{\s*%s\s*}}" % re.escape(name),
+                lambda _match, rendered=value: rendered,
+                text,
+            )
+        for name in self._find_variables(text):
+            text = re.sub(r"{{\s*%s\s*}}" % re.escape(name), "", text)
+        return text
 
     def action_preview(self):
         self.ensure_one()
@@ -367,24 +752,166 @@ class UniomTemplate(models.Model):
             },
         }
 
+    def action_reset_to_draft(self):
+        self.write({"status": "draft"})
+
 
 class UniomTemplateVariable(models.Model):
     _name = "uniom.template.variable"
     _description = "Uniom Template Variable"
-    _order = "template_id, sequence, id"
+    _order = "template_id, sequence, line_type, id"
+    _name_template_line_uniq = models.Constraint(
+        "UNIQUE(placeholder, line_type, template_id, button_id)",
+        "Variable placeholders must be unique for a given template line.",
+    )
 
-    template_id = fields.Many2one("uniom.template", required=True, ondelete="cascade")
+    template_id = fields.Many2one(
+        "uniom.template", required=True, ondelete="cascade", index=True
+    )
+    button_id = fields.Many2one(
+        "uniom.template.button", ondelete="cascade", index=True
+    )
     model = fields.Char(related="template_id.model", readonly=True)
     sequence = fields.Integer(default=10)
+    line_type = fields.Selection(
+        [
+            ("header", "Header"),
+            ("body", "Body"),
+            ("footer", "Footer"),
+            ("button", "Button"),
+        ],
+        string="Variable Location",
+        default="body",
+        required=True,
+    )
     placeholder = fields.Char(
         required=True,
         default="{{1}}",
-        help="Placeholder as written in the body, e.g. {{1}}.",
+        help="Placeholder as written in the template, e.g. {{1}} or {{customer_name}}.",
+    )
+    field_type = fields.Selection(
+        [
+            ("user_name", "User Name"),
+            ("user_phone", "User Phone"),
+            ("free_text", "Free Text"),
+            ("portal_url", "Portal Link"),
+            ("field", "Field of Model"),
+        ],
+        string="Type",
+        default="field",
     )
     field_path = fields.Char(
+        string="Field",
         help="Dotted field path on the template's model, e.g. "
         "partner_id.name or amount_total.",
     )
     demo_value = fields.Char(
+        string="Sample Value",
+        default="Sample Value",
+        required=True,
         help="Sample value used in the preview when the record is empty.",
     )
+
+    @api.depends("line_type", "placeholder", "button_id.name")
+    def _compute_display_name(self):
+        labels = dict(self._fields["line_type"]._description_selection(self.env))
+        for variable in self:
+            label = labels.get(variable.line_type or "body", _("Body"))
+            if variable.line_type == "button" and variable.button_id:
+                variable.display_name = _("%(type)s - %(button)s",
+                                          type=label, button=variable.button_id.name)
+            else:
+                variable.display_name = "%s - %s" % (label, variable.placeholder or "")
+
+    def _placeholder_name(self):
+        return _placeholder_name(self.placeholder)
+
+    def _extract_variable_value(self):
+        """Extract the name or index located between the ``{{}}`` markers."""
+        self.ensure_one()
+        value = self._placeholder_name()
+        if self.template_id.variable_type == "named":
+            return value
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+
+    def _get_value(self, record, use_demo=False):
+        self.ensure_one()
+        if self.field_type == "user_name":
+            return self.env.user.name or ""
+        if self.field_type == "user_phone":
+            return self.env.user.phone or ""
+        if self.field_type == "portal_url":
+            portal_url = record.get_portal_url() if hasattr(record, "get_portal_url") else ""
+            return url_join(self.get_base_url(), portal_url or "") if portal_url else ""
+        if self.field_type == "field" and self.field_path:
+            value = _read_field_path(record, self.field_path)
+            if not value and use_demo:
+                return self.demo_value or ""
+            return value
+        return (self.demo_value or "") if use_demo else ""
+
+    def _find_value_from_field_chain(self, record):
+        """Read the mapped field path on ``record``, safely."""
+        self.ensure_one()
+        return _read_field_path(record, self.field_path)
+
+    def _get_variables_value(self, record):
+        values = {}
+        for variable in self:
+            value = variable._get_value(record)
+            if variable.button_id:
+                values["button-%s" % variable.button_id.name] = value
+            else:
+                values["%s-%s" % (variable.line_type, variable.placeholder)] = value
+        return values
+
+    @api.constrains("field_path", "field_type", "template_id")
+    def _check_field_path(self):
+        for variable in self.filtered("field_path"):
+            if not variable.template_id or not variable.template_id.model:
+                raise ValidationError(
+                    _("Set the template model before mapping a field path.")
+                )
+            _validate_field_path(
+                self.env, variable.template_id.model, variable.field_path
+            )
+
+    @api.constrains("placeholder", "line_type", "template_id", "button_id")
+    def _check_placeholder(self):
+        for variable in self:
+            if variable.line_type == "button":
+                if not variable.button_id:
+                    raise ValidationError(_("Button variables must be linked to a button."))
+                if variable.placeholder != variable.button_id.name:
+                    raise ValidationError(
+                        _("A dynamic button variable name must match its button text.")
+                    )
+                continue
+            if not variable.template_id:
+                raise ValidationError(_("Template variables must be linked to a template."))
+            if not variable.placeholder:
+                raise ValidationError(_("A placeholder is required."))
+            if not variable.template_id._is_valid_variable(variable.placeholder):
+                raise ValidationError(
+                    _(
+                        'Variable %(placeholder)s is incorrectly formatted. '
+                        'Variable type "%(type)s" expects format like %(expected)s.',
+                        placeholder=variable.placeholder,
+                        type=dict(
+                            variable.template_id._fields["variable_type"].selection
+                        ).get(variable.template_id.variable_type),
+                        expected=variable.template_id._get_variable_format_example(),
+                    )
+                )
+
+    @api.constrains("line_type", "template_id", "button_id")
+    def _check_button_link(self):
+        for variable in self:
+            if variable.line_type == "button" and variable.template_id and variable.button_id:
+                if variable.button_id.template_id != variable.template_id:
+                    raise ValidationError(
+                        _("The button variable and the template must match.")
+                    )

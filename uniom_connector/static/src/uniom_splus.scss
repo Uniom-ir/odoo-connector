@@ -1011,11 +1011,11 @@
 
     .o_uniom_photo {
         display: block;
-        inline-size: 100%;
+        inline-size: auto;
         max-inline-size: 26rem;
         max-block-size: 26rem;
         border-radius: 0.9375rem;
-        object-fit: cover;
+        object-fit: contain;
     }
 
     .o_uniom_photo_link {
@@ -2117,4 +2117,51 @@
 }
 .o_rtl .o_uniom_chat .o_uniom_bubble_row.in {
     justify-content: flex-end;
+}
+
+// The legacy dashboard stylesheet also styles media; these selectors are more
+// specific and keep Splus geometry authoritative (15px media, full-width
+// photos, 24px composer pill).
+.o_uniom_chat .o_uniom_bubble:has(.o_uniom_photo) .o_uniom_photo_link,
+.o_uniom_chat .o_uniom_bubble:has(.o_uniom_video) .o_uniom_video_wrap {
+    max-inline-size: none;
+    inline-size: 100%;
+}
+.o_uniom_chat .o_uniom_bubble:has(.o_uniom_photo) .o_uniom_photo,
+.o_uniom_chat .o_uniom_bubble:has(.o_uniom_video) .o_uniom_video {
+    border-radius: 0.9375rem;
+    max-inline-size: 26rem;
+}
+.o_uniom_chat .o_uniom_bubble.o_uniom_media_only {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.o_uniom_chat .o_uniom_photo.o_uniom_sticker {
+    inline-size: auto;
+    max-inline-size: 10rem;
+    max-block-size: 10rem;
+}
+.o_uniom_chat .o_uniom_composer {
+    border-radius: 1.5rem;
+}
+
+// Reply/pending previews belong to the composer island (Splus EmbeddedMessage
+// inside-input), not to a separate floating card.
+.o_uniom_chat .o_uniom_composer_wrap:has(.o_uniom_reply_preview, .o_uniom_pending) {
+    gap: 0;
+}
+.o_uniom_chat .o_uniom_composer_wrap:has(.o_uniom_reply_preview, .o_uniom_pending) .o_uniom_composer {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+}
+.o_uniom_chat .o_uniom_composer_wrap .o_uniom_reply_preview,
+.o_uniom_chat .o_uniom_composer_wrap .o_uniom_pending {
+    margin: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    box-shadow: none;
+}
+.o_uniom_chat .o_uniom_bubble:has(.o_uniom_photo) .o_uniom_photo {
+    object-fit: contain;
 }

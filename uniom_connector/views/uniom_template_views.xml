@@ -6,10 +6,22 @@
         <field name="name">uniom.template.tree</field>
         <field name="model">uniom.template</field>
         <field name="arch" type="xml">
-            <list>
+            <list string="Uniom Templates" default_order="sequence asc, write_date desc, id asc">
+                <field name="sequence" widget="handle"/>
                 <field name="name"/>
                 <field name="model_id"/>
+                <field name="template_type" optional="show"/>
                 <field name="lang_id" optional="show"/>
+                <field name="header_type" optional="hidden"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hidden"/>
+                <field name="create_uid" widget="many2one_avatar" optional="hidden"/>
+                <field name="create_date" optional="hidden"/>
+                <field name="quality" optional="hidden"/>
+                <field name="status"
+                       widget="badge"
+                       decoration-success="status == 'approved'"
+                       decoration-info="status == 'pending'"
+                       decoration-danger="status in ['paused', 'disabled', 'rejected']"/>
             </list>
         </field>
     </record>
@@ -18,51 +30,147 @@
         <field name="name">uniom.template.form</field>
         <field name="model">uniom.template</field>
         <field name="arch" type="xml">
-            <form>
+            <form string="Uniom Template">
                 <header>
-                    <button name="action_preview" type="object" string="Preview" class="btn-secondary"/>
+                    <button name="action_reset_to_draft" string="Reset to draft"
+                            type="object" invisible="status == 'draft'"/>
+                    <button name="action_preview" string="Preview"
+                            type="object" class="btn-secondary"/>
+                    <field name="status" widget="statusbar" statusbar_visible="draft,pending,approved"/>
                 </header>
+                <div class="alert alert-warning mb-0" role="alert" invisible="not warning_message">
+                    <field name="warning_message" nolabel="1"/>
+                </div>
                 <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <div class="oe_title">
                         <label for="name"/>
-                        <h1><field name="name" placeholder="e.g. Order Confirmed (English)"/></h1>
+                        <h1><field name="name" required="1" placeholder='e.g. "Send Order Document"'/></h1>
                     </div>
                     <group>
                         <group>
                             <field name="active" invisible="1"/>
-                            <field name="model_id" widget="selection"/>
+                            <field name="model_id" readonly="status != 'draft'"/>
                             <field name="model" invisible="1"/>
-                            <field name="lang_id"/>
+                            <label for="use_default_recipient"/>
+                            <div class="o_row">
+                                <field name="use_default_recipient" readonly="status != 'draft'"/>
+                                <div invisible="use_default_recipient" class="ms-3 w-100 d-flex gap-2 align-items-center">
+                                    <label for="phone_field" class="fw-bold text-900 opacity-100"/>
+                                    <field name="phone_field" class="mb-0 w-75"
+                                           widget="field_selector"
+                                           required="not use_default_recipient"
+                                           readonly="status != 'draft'"
+                                           options="{'model': 'model'}"/>
+                                </div>
+                            </div>
+                            <field name="template_type" readonly="status != 'draft'"/>
+                            <field name="allowed_user_ids"
+                                   widget="many2many_tags_avatar"
+                                   placeholder="Accessible to all Users"/>
+                            <field name="variable_type" readonly="status != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="lang_id" readonly="status != 'draft'"/>
                             <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="header_type" readonly="status != 'draft'" required="1"/>
+                            <field name="header_text"
+                                   invisible="header_type != 'text' or variable_type != 'positional'"
+                                   required="header_type == 'text'"
+                                   readonly="status != 'draft'"
+                                   placeholder="e.g. Invitation for {{1}}"/>
+                            <field name="header_text"
+                                   invisible="header_type != 'text' or variable_type != 'named'"
+                                   required="header_type == 'text'"
+                                   readonly="status != 'draft'"
+                                   placeholder="e.g. Invitation for {{user_name}}"/>
+                            <field name="header_attachment_id"
+                                   widget="image"
+                                   options="{'accepted_file_extensions': 'image/jpeg, image/png'}"
+                                   invisible="header_type != 'image'"
+                                   readonly="status != 'draft'"/>
+                            <field name="header_attachment_id"
+                                   widget="binary"
+                                   options="{'accepted_file_extensions': 'text/plain, application/pdf, application/vnd.ms-powerpoint, application/msword, application/vnd.ms-excel, application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/vnd.openxmlformats-officedocument.presentationml.presentation, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}"
+                                   invisible="header_type != 'document' or report_id"
+                                   readonly="status != 'draft'"/>
+                            <field name="header_attachment_id"
+                                   widget="binary"
+                                   options="{'accepted_file_extensions': 'video/mp4'}"
+                                   invisible="header_type != 'video'"
+                                   readonly="status != 'draft'"/>
+                            <field name="report_id"
+                                   invisible="header_type != 'document' or header_attachment_id"
+                                   readonly="status != 'draft'"/>
+                            <field name="footer_text" readonly="status != 'draft'"/>
+                            <field name="quality"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="Content" name="content">
-                            <group>
-                                <field name="header_text" placeholder="e.g. Order confirmed"/>
-                            </group>
-                            <label for="body" string="Body"/>
-                            <field name="body" placeholder="Hello {{ object.partner_id.name }},&#10;your order {{ object.name }} is confirmed.&#10;Total: {{ object.amount_total }} {{ object.currency_id.name }}"/>
-                            <group>
-                                <field name="footer_text" placeholder="e.g. Questions? Reply to this message."/>
-                            </group>
+                            <field name="body"
+                                   placeholder="Hello {{1}}, here is your order with the reference {{2}} ..."
+                                   required="1" invisible="variable_type != 'positional'"
+                                   readonly="status != 'draft'"/>
+                            <field name="body"
+                                   placeholder="Hello {{customer_name}}, here is your order with the reference {{reference_id}} ..."
+                                   required="1" invisible="variable_type != 'named'"
+                                   readonly="status != 'draft'"/>
                             <p class="text-muted">
-                                Use Odoo placeholders ({{ object.field }}) or map short placeholders ({{1}}, {{name}}) in the Variables tab.
+                                Use numbered placeholders ({{1}}, {{2}}), named placeholders
+                                ({{customer_name}}), or Odoo expressions ({{ object.name }}).
+                                Numbered and named placeholders are mapped in the Variables tab.
+                            </p>
+                        </page>
+                        <page string="Buttons" name="buttons">
+                            <field name="button_ids" readonly="status != 'draft'">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="button_type"/>
+                                    <field name="name" required="1"/>
+                                    <field name="call_number"
+                                           readonly="button_type != 'phone_number'"
+                                           required="button_type == 'phone_number'"
+                                           invisible="button_type != 'phone_number'"/>
+                                    <field name="website_url"
+                                           readonly="button_type != 'url'"
+                                           required="button_type == 'url'"
+                                           invisible="button_type != 'url'"
+                                           placeholder="e.g. https://www.example.com"/>
+                                    <field name="url_type"
+                                           required="button_type == 'url'"
+                                           invisible="button_type != 'url'"/>
+                                </list>
+                            </field>
+                            <p class="text-muted">
+                                Buttons are stored with the template for WhatsApp-style
+                                parity; the current Uniom gateway sends text messages only.
                             </p>
                         </page>
                         <page string="Variables" name="variables">
-                            <p class="text-muted">Map {{1}} / {{name}} to model fields. Unmapped placeholders render empty; {{ object.field }} needs no row.</p>
                             <field name="variable_ids">
-                                <list editable="bottom">
-                                    <field name="sequence" widget="handle"/>
-                                    <field name="placeholder" placeholder="{{1}} or {{name}}"/>
-                                    <field name="model" column_invisible="True"/>
-                                    <field name="field_path" widget="field_selector"
+                                <list editable="bottom" create="false" delete="false">
+                                    <field name="display_name" string="Name"/>
+                                    <field name="demo_value" required="1"/>
+                                    <field name="field_type"/>
+                                    <field name="field_path"
+                                           widget="field_selector"
+                                           required="field_type == 'field'"
+                                           readonly="field_type != 'field'"
+                                           invisible="field_type != 'field'"
                                            options="{'model': 'model'}"
-                                           placeholder="object.partner_id.name"/>
-                                    <field name="demo_value" placeholder="Sample value"/>
+                                           placeholder="e.g. partner_id.name"/>
+                                    <field name="model" column_invisible="True"/>
+                                    <field name="line_type" column_invisible="True" force_save="1"/>
+                                    <field name="placeholder" column_invisible="True" force_save="1"/>
+                                    <field name="button_id" column_invisible="True" force_save="1"/>
                                 </list>
                             </field>
+                            <p class="text-muted">
+                                Rows are created automatically for the placeholders found in
+                                the header, body and footer. Pick a field of the template's
+                                model, or keep Free Text and edit the sample value.
+                            </p>
                         </page>
                     </notebook>
                 </sheet>
@@ -70,9 +178,40 @@
         </field>
     </record>
 
+    <record id="view_uniom_template_search" model="ir.ui.view">
+        <field name="name">uniom.template.search</field>
+        <field name="model">uniom.template</field>
+        <field name="arch" type="xml">
+            <search string="Templates">
+                <field name="name"/>
+                <field name="body" string="Body"/>
+                <field name="model_id"/>
+                <separator/>
+                <filter string="My Templates" name="my" domain="[('create_uid', '=', uid)]"/>
+                <filter string="Draft" name="draft" domain="[('status', '=', 'draft')]"/>
+                <filter string="Approved" name="approved" domain="[('status', '=', 'approved')]"/>
+                <separator/>
+                <filter string="Archived" name="filter_archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Model" name="group_model" domain="[]" context="{'group_by': 'model_id'}"/>
+                    <filter string="Category" name="group_type" domain="[]" context="{'group_by': 'template_type'}"/>
+                    <filter string="Language" name="group_lang" domain="[]" context="{'group_by': 'lang_id'}"/>
+                    <filter string="Status" name="group_status" domain="[]" context="{'group_by': 'status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <record id="action_uniom_template" model="ir.actions.act_window">
         <field name="name">Templates</field>
         <field name="res_model">uniom.template</field>
         <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">Create your first message template</p>
+            <p>
+                Build a template once, then reuse it from the send wizard, rules and
+                server actions. No templates are shipped by default.
+            </p>
+        </field>
     </record>
 </odoo>

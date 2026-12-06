@@ -18,6 +18,23 @@ class TestSaleOrderEvent(UniomTestCase):
         self.product = self.env["product.product"].create(
             {"name": "Test Service", "list_price": 100, "type": "service"}
         )
+        self._attach_template(
+            "uniom_connector.rule_sale_order_confirmed",
+            "sale.order",
+            "Order {{ object.name }} for {{ object.partner_id.name }}",
+        )
+
+    def _attach_template(self, rule_xmlid, model, body):
+        template = self.env["uniom.template"].create(
+            {
+                "name": "Event: %s" % rule_xmlid.rsplit(".", 1)[-1],
+                "model_id": self.env["ir.model"]._get_id(model),
+                "body": body,
+                "status": "approved",
+            }
+        )
+        self.env.ref(rule_xmlid).template_id = template.id
+        return template
 
     def _create_order(self, partner=None):
         return self.env["sale.order"].create(
@@ -102,6 +119,15 @@ class TestProductPriceEdit(UniomTestCase):
         self.rule = self.env.ref("uniom_connector.rule_product_price_changed")
         self.rule.active = True
         self.rule.manual_chat_ids = "@shopchannel"
+        template = self.env["uniom.template"].create(
+            {
+                "name": "Price update",
+                "model_id": self.env["ir.model"]._get_id("product.template"),
+                "body": "Price {{ object.name }} now {{ object.list_price }}",
+                "status": "approved",
+            }
+        )
+        self.rule.template_id = template.id
 
     def test_price_change_edits_previous_post(self):
         product = self.env["product.template"].create({"name": "Gadget", "list_price": 50})
