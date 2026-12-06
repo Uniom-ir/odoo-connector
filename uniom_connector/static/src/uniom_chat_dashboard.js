@@ -1,7 +1,7 @@
 /** @odoo-module **/
 // Part of Uniom Messaging Gateway for Odoo. See LICENSE file for full
 // copyright and licensing details.
-import { Component, onMounted, onWillStart, onWillUnmount, proxy, signal } from "@odoo/owl";
+import { Component, Portal, onMounted, onWillStart, onWillUnmount, proxy, signal } from "@odoo/owl";
 import { router, routerBus } from "@web/core/browser/router";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -128,6 +128,8 @@ const KIND_ICONS = {
  * ids, so the client re-reads through the ORM and record rules apply.
  */
 export class UniomChatDashboard extends Component {
+    static components = { Portal };
+
     setup() {
         this.orm = useService("orm");
         this.actionService = useService("action");

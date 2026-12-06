@@ -1,7 +1,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 18.0\n"
+"Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-11-15 13:16+0000\n"
 "PO-Revision-Date: 2025-11-15 13:16+0000\n"
@@ -45,12 +45,49 @@ msgid ""
 "  PDF), payment received, delivery done, product published, price change\n"
 "  with message *editing* in your channel\n"
 "\n"
-"* Ready-to-use templates in English, Persian and Arabic (RTL friendly)\n"
+"* WhatsApp-style template editor: header, body, footer, variables and\n"
+"  buttons, with per-language templates (RTL friendly)\n"
 "\n"
 "* Every message is queued, retried with backoff and fully logged per record\n"
 "\n"
 "* Multi-company connections, user/manager groups, works out of the box\n"
 msgstr ""
+"\n"
+"دروازه پیام‌رسانی یونیوم برای اودو\n"
+"================================\n"
+"\n"
+"اودو را به دروازه پیام‌رسانی یونیوم (https://uniom.ir) متصل کنید و\n"
+"مشتریان را در پیام‌رسان‌هایی که واقعاً استفاده می‌کنند — بله، روبیکا، ایتا،\n"
+"سروش‌پلاس و تلگرام — از دل سفارش‌فروش، فاکتور، پرداخت، تحویل و تغییر\n"
+"قیمت محصولات در اختیار بگیرید. در پیام‌رسان داخلی با ظاهر واتساپ گفتگو\n"
+"کنید: رشته‌ها، نشان‌های خوانده‌نشده، حضور آخرین بازدید، عکس‌ها و فایل‌ها،\n"
+"بازیابی سابقه و به‌روزرسانی زنده.\n"
+"\n"
+"ویژگی‌ها\n"
+"-------\n"
+"\n"
+"* راه‌اندازی به سبک ورود: اتصال حساب یونیوم — یک کلید API، یک کلیک،\n"
+"  دریافت ورودی با وب‌هوک یا نظرسنجی، ایجاد خودکار گفتگوها\n"
+"\n"
+"* گفتگوها: رابط پیام‌رسان با شمارنده‌های خوانده‌نشده، حضور، حباب‌های\n"
+"  رسانه، جداکننده روز، بازیابی سابقه و ویرایشگری که متن، عکس و سند را\n"
+"  از طریق یونیوم ارسال می‌کند\n"
+"\n"
+"* دریافت همه‌جا: وب‌هوک برای سرورهای عمومی، نظرسنجی getUpdates پشت NAT —\n"
+"  عکس، فایل، صدا، موقعیت و نظرسنجی، همه با تطبیق مخاطب\n"
+"\n"
+"* خودکارسازی رویدادها: ارسال پیش‌فاکتور، تأیید سفارش، ثبت فاکتور (با\n"
+"  PDF)، دریافت پرداخت، انجام تحویل، انتشار محصول و تغییر قیمت با\n"
+"  *ویرایش* پیام در کانال شما\n"
+"\n"
+"* ویرایشگر قالب به سبک واتساپ: سرصفحه، متن، پانویس، متغیرها و دکمه‌ها،\n"
+"  با قالب‌های جداگانه برای هر زبان (سازگار با راست‌به‌چپ)\n"
+"\n"
+"* هر پیام در صف قرار می‌گیرد، با تأخیر فزاینده دوباره تلاش می‌شود و\n"
+"  به‌صورت کامل برای هر رکورد ثبت می‌شود\n"
+"\n"
+"* اتصال‌های چندشرکتی، گروه‌های کاربر و مدیر، آماده استفاده\n"
+"\n"
 
 #. module: uniom_connector
 #. odoo-python
@@ -74,6 +111,12 @@ msgstr ""
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "%(size)s %(unit)s"
 msgstr "%(size)s %(unit)s"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "%(type)s - %(button)s"
+msgstr "%(type)s — %(button)s"
 
 #. module: uniom_connector
 #. odoo-python
@@ -103,6 +146,22 @@ msgstr "%s به‌روزرسانی پردازش نشد و دوباره تلاش 
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_send_wizard_form
 msgid "+989123456789 or @channel"
 msgstr "+989123456789 or @channel"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "- A Call Number button has no number set."
+msgstr "- دکمه «تماس» شماره‌ای ندارد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid ""
+"- Button URL will be modified to include the domain (e.g. '/my_path' becomes"
+" 'https://mydomain/my_path')."
+msgstr ""
+"- نشانی دکمه برای درج دامنه اصلاح می‌شود (مثلاً «/my_path» به "
+"«https://mydomain/my_path» تبدیل می‌شود)."
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
@@ -135,9 +194,33 @@ msgstr ""
 "-1001234567890"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "A Call Number is required for a Call Number button."
+msgstr "برای دکمه «تماس» شماره لازم است."
+
+#. module: uniom_connector
 #: model:ir.model.constraint,message:uniom_connector.constraint_uniom_chat_discuss_channel_uniq
 msgid "A Discuss channel can mirror only one Uniom conversation."
 msgstr "هر کانال Discuss فقط می‌تواند آینهٔ یک گفت‌وگوی یونیوم باشد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "A Website URL is required for a Visit Website button."
+msgstr "برای دکمه «مشاهده وب‌سایت» نشانی وب لازم است."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "A contact needs a name and a phone number."
+msgstr "مخاطب به نام و شماره تلفن نیاز دارد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "A dynamic button variable name must match its button text."
+msgstr "نام متغیر دکمه پویا باید با متن دکمه یکسان باشد."
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
@@ -149,6 +232,30 @@ msgstr ""
 "اودو ذخیره می‌شود."
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "A placeholder is required."
+msgstr "یک جای‌نگه‌دار لازم است."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "A poll can have at most ten options."
+msgstr "نظرسنجی حداکثر ده گزینه می‌تواند داشته باشد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "A poll needs at least two options."
+msgstr "نظرسنجی حداقل به دو گزینه نیاز دارد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "A static header file or report is required for %(type)s headers."
+msgstr "برای سرصفحه %(type)s یک فایل ثابت یا گزارش لازم است."
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__api_key
 msgid "API Key"
 msgstr "کلید API"
@@ -157,6 +264,17 @@ msgstr "کلید API"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__api_key_name
 msgid "API Key Name"
 msgstr "نام کلید API"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Accessible to all Users"
+msgstr "دسترسی برای همه کاربران"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__connection_id
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
+msgid "Account"
+msgstr "حساب"
 
 #. module: uniom_connector
 #. odoo-python
@@ -204,6 +322,12 @@ msgid "Advanced"
 msgstr "پیشرفته"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Albums accept only photos and videos."
+msgstr "آلبوم فقط عکس و ویدئو می‌پذیرد."
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "All"
@@ -229,9 +353,20 @@ msgid ""
 msgstr "نشانی مبهم %s: پشته HTTP میزبانی متفاوت با اعتبارسنج تشخیص می‌دهد."
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "An album can hold at most ten items."
+msgstr "آلبوم حداکثر ده مورد می‌تواند داشته باشد."
+
+#. module: uniom_connector
 #: model:uniom.rule,name:uniom_connector.rule_product_created
 msgid "Announce new product in channel"
 msgstr "اعلام محصول جدید در کانال"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Any account"
+msgstr "هر حساب"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__api_key
@@ -254,6 +389,12 @@ msgid "Approval Hash"
 msgstr "اثر انگشت تأیید"
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__status__approved
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
+msgid "Approved"
+msgstr "تأییدشده"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__approved_uid
 msgid "Approved Uid"
 msgstr "تأییدکننده"
@@ -262,8 +403,16 @@ msgstr "تأییدکننده"
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_search
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
 msgid "Archived"
 msgstr "بایگانی شده"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Assistant"
+msgstr "هوشواره"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__attach_document
@@ -283,6 +432,8 @@ msgstr "پیوست فایل"
 
 #. module: uniom_connector
 #. odoo-javascript
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__attachment_id
 msgid "Attachment"
@@ -299,6 +450,12 @@ msgstr "پیوست پیدا نشد."
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Attachment not sent"
 msgstr "پیوست ارسال نشد"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Attachment unavailable"
+msgstr "پیوست در دسترس نیست"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__attachment_ids
@@ -322,6 +479,22 @@ msgid "Audio: %(name)s"
 msgstr "صوت: %(name)s"
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__template_type__authentication
+msgid "Authentication"
+msgstr "احراز هویت"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__template_type
+msgid ""
+"Authentication - one-time passwords and login codes.\n"
+"Marketing - promotions and general information.\n"
+"Utility - messages about a specific transaction, account, order or customer request."
+msgstr ""
+"احراز هویت — رمزهای یک‌بارمصرف و کدهای ورود.\n"
+"بازاریابی — تبلیغات و اطلاعات عمومی.\n"
+"کاربردی — پیام‌های مربوط به یک تراکنش، حساب، سفارش یا درخواست مشخص."
+
+#. module: uniom_connector
 #: model:ir.actions.act_window,name:uniom_connector.action_uniom_rule
 #: model:ir.ui.menu,name:uniom_connector.menu_uniom_rules
 msgid "Automation Rules"
@@ -338,6 +511,8 @@ msgid "Avatar Url"
 msgstr "نشانی آواتار"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Back"
 msgstr "بازگشت"
@@ -350,11 +525,6 @@ msgstr "بازگشت"
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_setup_wizard__platform__bale
 msgid "Bale"
 msgstr "بله"
-
-#. module: uniom_connector
-#: model:uniom.connection,name:uniom_connector.demo_connection_bale
-msgid "Bale — Sales Notifications (Demo)"
-msgstr "بله — اطلاع‌رسانی فروش (نمایشی)"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__base_url
@@ -371,11 +541,40 @@ msgid "Base Url Is Public"
 msgstr "نشانی پایه عمومی است"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Block user"
+msgstr "مسدود کردن کاربر"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__body
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__body
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__body
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__line_type__body
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
 msgid "Body"
 msgstr "متن پیام"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Body variables should start at 1 and not skip any number, missing %d"
+msgstr "متغیرهای متن باید از ۱ شروع شوند و شماره‌ای جا نیفتد؛ %d مفقود است."
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__header_text
+msgid ""
+"Bold heading shown above the body. Text headers accept at most one "
+"placeholder."
+msgstr "عنوان پررنگ بالای متن. سرصفحه متنی حداکثر یک جای‌نگه‌دار می‌پذیرد."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Bot"
+msgstr "ربات"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__link_bot_token
@@ -384,9 +583,58 @@ msgid "Bot Token"
 msgstr "توکن ربات"
 
 #. module: uniom_connector
+#: model_terms:ir.actions.act_window,help:uniom_connector.action_uniom_template
+msgid ""
+"Build a template once, then reuse it from the send wizard, rules and\n"
+"                server actions. No templates are shipped by default."
+msgstr ""
+"Build a template once, then reuse it from the send wizard, rules and\n"
+"                server actions. خیر templates are shipped by default."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__button_id
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__line_type__button
+msgid "Button"
+msgstr "دکمه"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__name
+msgid "Button Text"
+msgstr "متن دکمه"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Button Text cannot exceed 25 characters."
+msgstr "متن دکمه نمی‌تواند بیش از ۲۵ نویسه باشد."
+
+#. module: uniom_connector
+#: model:ir.model.constraint,message:uniom_connector.constraint_uniom_template_button_name_template_uniq
+msgid "Button names must be unique in a given template."
+msgstr "نام دکمه‌ها در یک قالب باید یکتا باشد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Button variables must be linked to a button."
+msgstr "متغیرهای دکمه باید به یک دکمه متصل باشند."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__button_ids
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Buttons"
+msgstr "دکمه‌ها"
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_chat__messenger_photo
 msgid "Cached profile photo from getUserProfilePhotos."
 msgstr "عکس پروفایل ذخیره‌شده از getUserProfilePhotos."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__call_number
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__phone_number
+msgid "Call Number"
+msgstr "شماره تماس"
 
 #. module: uniom_connector
 #: model:res.groups,comment:uniom_connector.group_uniom_user
@@ -410,11 +658,23 @@ msgid "Canceled"
 msgstr "لغو شده"
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__template_type
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
+msgid "Category"
+msgstr "دسته‌بندی"
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_chat__chat_type__channel
 msgid "Channel"
 msgstr "کانال"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Channels"
+msgstr "کانال‌ها"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__chat_id
@@ -458,6 +718,12 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Close"
 msgstr "بستن"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Coming soon"
+msgstr "به‌زودی"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__company_id
@@ -566,10 +832,31 @@ msgid "Contact"
 msgstr "مخاطب"
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__contact_name
+msgid "Contact Name"
+msgstr "نام مخاطب"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__contact_phone
+msgid "Contact Phone"
+msgstr "تلفن مخاطب"
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "Contact: %(name)s %(phone)s"
 msgstr "مخاطب: %(name)s %(phone)s"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Contacts"
+msgstr "تماس‌ها"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Content"
+msgstr "محتوا"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -597,6 +884,12 @@ msgstr "گفتگوها"
 #: code:addons/uniom_connector/wizards/uniom_setup_wizard.py:0
 msgid "Conversations could not be synchronized yet: %s"
 msgstr "گفتگوها هنوز همگام‌سازی نشدند: %s"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Coordinates are out of range."
+msgstr "مختصات خارج از محدوده است."
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -677,6 +970,11 @@ msgid "Create your first Uniom connection"
 msgstr "اولین اتصال یونیوم را بسازید"
 
 #. module: uniom_connector
+#: model_terms:ir.actions.act_window,help:uniom_connector.action_uniom_template
+msgid "Create your first message template"
+msgstr "Create your first message template"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__created_connection_id
 msgid "Created Connection"
 msgstr "اتصال ایجادشده"
@@ -691,6 +989,7 @@ msgstr "اتصال ایجادشده"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__create_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__create_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__create_uid
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__create_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__create_uid
 msgid "Created by"
 msgstr "ایجادکننده"
@@ -705,6 +1004,7 @@ msgstr "ایجادکننده"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__create_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__create_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__create_date
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__create_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__create_date
 msgid "Created on"
 msgstr "تاریخ ایجاد"
@@ -752,6 +1052,11 @@ msgid "Date Sent"
 msgstr "تاریخ ارسال"
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__use_default_recipient
+msgid "Default Recipient"
+msgstr "گیرنده پیش‌فرض"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
 msgid "Default Uniom Bot API URL used by new connections."
 msgstr "نشانی پیش‌فرض Bot API یونیوم که اتصال‌های جدید استفاده می‌کنند."
@@ -761,6 +1066,12 @@ msgstr "نشانی پیش‌فرض Bot API یونیوم که اتصال‌های
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Delete"
 msgstr "حذف"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Delete chat"
+msgstr "حذف گفتگو"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -787,21 +1098,6 @@ msgid "Delivery Done"
 msgstr "انجام تحویل"
 
 #. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_picking_done_ar
-msgid "Delivery Done (Arabic)"
-msgstr "انجام تحویل (عربی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_picking_done_en
-msgid "Delivery Done (English)"
-msgstr "انجام تحویل (انگلیسی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_picking_done_fa
-msgid "Delivery Done (Persian)"
-msgstr "انجام تحویل (فارسی)"
-
-#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid ""
@@ -810,11 +1106,6 @@ msgid ""
 msgstr ""
 "نتیجه تحویل نامشخص است (تایم‌اوت دروازه). برای جلوگیری از تکرار، دوباره "
 "ارسال نشد؛ لطفاً در پیام‌رسان بررسی کنید."
-
-#. module: uniom_connector
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__demo_value
-msgid "Demo Value"
-msgstr "مقدار نمونه"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__chat_id
@@ -828,9 +1119,19 @@ msgid "Direction"
 msgstr "جهت"
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__status__disabled
+msgid "Disabled"
+msgstr "غیرفعال"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__discuss_channel_id
 msgid "Discuss Channel"
 msgstr "کانال گفتگو"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__discuss_mail_message_id
+msgid "Discuss Mail Message"
+msgstr "پیام بحث اودو"
 
 #. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_discuss_channel
@@ -849,6 +1150,7 @@ msgstr "برچسب نمایشی"
 #: model:ir.model.fields,field_description:uniom_connector.field_product_template__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_res_config_settings__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_res_partner__display_name
+#: model:ir.model.fields,field_description:uniom_connector.field_res_users__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_sale_order__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_stock_picking__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__display_name
@@ -860,14 +1162,21 @@ msgstr "برچسب نمایشی"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__display_name
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__display_name
 msgid "Display Name"
 msgstr "نام نمایشی"
 
 #. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_message__sender_name
+msgid "Display name of the group/channel author reported by the messenger."
+msgstr "نام نمایشی فرستنده گروه/کانال که پیام‌رسان گزارش می‌کند."
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_message__message_kind__document
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__header_type__document
 msgid "Document"
 msgstr "سند"
 
@@ -897,9 +1206,32 @@ msgstr ""
 "مسیر فیلد با نقطه روی مدل قالب، مثلاً partner_id.name یا amount_total."
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Download"
+msgstr "دانلود"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__status__draft
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
+msgid "Draft"
+msgstr "پیش‌نویس"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__reply_body
 msgid "Draft reply"
 msgstr "پاسخ پیش‌نویس"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Drop files here to attach them"
+msgstr "فایل‌ها را برای پیوست اینجا رها کنید"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__url_type__dynamic
+msgid "Dynamic"
+msgstr "پویا"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__next_attempt
@@ -936,6 +1268,18 @@ msgstr "ویرایش پیام"
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_setup_wizard__platform__eitaa
 msgid "Eitaa"
 msgstr "ایتا"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Email"
+msgstr "ایمیل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Emoji"
+msgstr "ایموجی"
 
 #. module: uniom_connector
 #. odoo-python
@@ -990,9 +1334,20 @@ msgstr "توکن را وارد کنید."
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Enter valid coordinates."
+msgstr "مختصات معتبر وارد کنید."
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/wizards/uniom_link_wizard.py:0
 msgid "Enter your two-step password."
 msgstr "رمز دومرحله‌ای خود را وارد کنید."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__entities_json
+msgid "Entities Json"
+msgstr "موجودیت‌های JSON"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__error_message
@@ -1043,8 +1398,50 @@ msgstr "قالب پیش‌فرض"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__field_path
-msgid "Field Path"
-msgstr "مسیر فیلد"
+msgid "Field"
+msgstr "فیلد"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__field_type__field
+msgid "Field of Model"
+msgstr "فیلد مدل"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid ""
+"Field path '%(path)s' cannot traverse the non-relational field '%(part)s'."
+msgstr ""
+"مسیر فیلد «%(path)s» نمی‌تواند از فیلد غیررابطه‌ای «%(part)s» عبور کند."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Field path '%(path)s' contains an invalid segment '%(part)s'."
+msgstr "مسیر فیلد «%(path)s» شامل بخش نامعتبر «%(part)s» است."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Field path '%(path)s' is not a field of %(model)s."
+msgstr "مسیر فیلد «%(path)s» فیلدی از %(model)s نیست."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Field path '%(path)s' leads to unknown model '%(model)s'."
+msgstr "مسیر فیلد «%(path)s» به مدل ناشناخته «%(model)s» می‌رسد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Field path '%s' is not valid."
+msgstr "مسیر فیلد «%s» معتبر نیست."
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__phone_field
+msgid "Field path used to find the destination phone number."
+msgstr "مسیر فیلدی که برای یافتن شماره تلفن مقصد استفاده می‌شود."
 
 #. module: uniom_connector
 #. odoo-python
@@ -1057,6 +1454,12 @@ msgstr "دانلود فایل ناموفق بود (HTTP %s)."
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "File is larger than the %(mb)s MB limit."
 msgstr "فایل از سقف %(mb)s مگابایت بزرگ‌تر است."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Files"
+msgstr "فایل"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_send_wizard__attachment_ids
@@ -1077,6 +1480,16 @@ msgstr ""
 " داشته می‌شود تا موفق شود یا از سقف بگذرد."
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__line_type__footer
+msgid "Footer"
+msgstr "پانویس"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__footer_text
+msgid "Footer Message"
+msgstr "پیام پانویس"
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Forward"
@@ -1087,6 +1500,11 @@ msgstr "بازارسال"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Forward to"
 msgstr "بازارسال به"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__field_type__free_text
+msgid "Free Text"
+msgstr "متن آزاد"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
@@ -1102,15 +1520,31 @@ msgid "Gateway URL"
 msgstr "نشانی دروازه پیام"
 
 #. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_message__reply_to_uniom_id
+msgid "Gateway id of the message this one replies to."
+msgstr "شناسه دروازه پیامی که این پیام به آن پاسخ می‌دهد."
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__uniom_update_id
 msgid "Gateway update id, used to ignore re-deliveries."
 msgstr "شناسه به‌روزرسانی دروازه؛ برای نادیده گرفتن ارسال‌های تکراری."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Gift A Pro Subscription"
+msgstr "Gift A Pro Subscription"
 
 #. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/wizards/uniom_link_wizard.py:0
 msgid "Give the API key a name."
 msgstr "برای کلید API نامی بگذارید."
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__quality__green
+msgid "Green"
+msgstr "سبز"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -1120,15 +1554,46 @@ msgid "Group"
 msgstr "گروه"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Groups"
+msgstr "گروه‌ها"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__line_type__header
+msgid "Header"
+msgstr "سرصفحه"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Header Text cannot exceed 60 characters."
+msgstr "متن سرصفحه نمی‌تواند بیش از ۶۰ نویسه باشد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Header Text is required for text headers."
+msgstr "برای سرصفحه متنی، متن سرصفحه لازم است."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_type
+msgid "Header Type"
+msgstr "نوع سرصفحه"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Hello {{1}}, here is your order with the reference {{2}} ..."
+msgstr "Hello {{1}}, here is your order with the reference {{2}} ..."
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid ""
-"Hello {{ object.partner_id.name }},\n"
-"your order {{ object.name }} is confirmed.\n"
-"Total: {{ object.amount_total }} {{ object.currency_id.name }}"
+"Hello {{customer_name}}, here is your order with the reference "
+"{{reference_id}} ..."
 msgstr ""
-"Hello {{ object.partner_id.name }},\n"
-"your order {{ object.name }} is confirmed.\n"
-"Total: {{ object.amount_total }} {{ object.currency_id.name }}"
+"Hello {{customer_name}}, here is your order with the reference "
+"{{reference_id}} ..."
 
 #. module: uniom_connector
 #. odoo-python
@@ -1164,6 +1629,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_product_template__id
 #: model:ir.model.fields,field_description:uniom_connector.field_res_config_settings__id
 #: model:ir.model.fields,field_description:uniom_connector.field_res_partner__id
+#: model:ir.model.fields,field_description:uniom_connector.field_res_users__id
 #: model:ir.model.fields,field_description:uniom_connector.field_sale_order__id
 #: model:ir.model.fields,field_description:uniom_connector.field_stock_picking__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__id
@@ -1175,6 +1641,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__id
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__id
 msgid "ID"
 msgstr "شناسه"
@@ -1184,6 +1651,16 @@ msgstr "شناسه"
 #: code:addons/uniom_connector/models/uniom_tools.py:0
 msgid "IP address %s is not allowed: only public addresses are accepted."
 msgstr "نشانی IP %s مجاز نیست: فقط نشانی‌های عمومی پذیرفته می‌شوند."
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template_button__website_url
+msgid "If the URL has no scheme, https:// is added."
+msgstr "اگر نشانی طرح نداشته باشد، https:// اضافه می‌شود."
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__header_type__image
+msgid "Image"
+msgstr "تصویر"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
@@ -1263,6 +1740,16 @@ msgstr "نشانی دروازه نامعتبر"
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid ""
+"Invalid variables in %(section)s: %(variables)s\n"
+"Variable type \"%(type)s\" expects format like %(expected)s."
+msgstr ""
+"متغیرهای نامعتبر در %(section)s: %(variables)s\n"
+"نوع متغیر «%(type)s» قالبی مانند %(expected)s انتظار دارد."
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "Invoice"
 msgstr "فاکتور"
@@ -1274,19 +1761,9 @@ msgid "Invoice Posted"
 msgstr "ثبت فاکتور"
 
 #. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_invoice_posted_ar
-msgid "Invoice Posted (Arabic)"
-msgstr "ثبت فاکتور (عربی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_invoice_posted_en
-msgid "Invoice Posted (English)"
-msgstr "ثبت فاکتور (انگلیسی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_invoice_posted_fa
-msgid "Invoice Posted (Persian)"
-msgstr "ثبت فاکتور (فارسی)"
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__is_pinned
+msgid "Is Pinned"
+msgstr "سنجاق‌شده"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__is_read
@@ -1315,7 +1792,7 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_account_move
 msgid "Journal Entry"
-msgstr ""
+msgstr "سند حسابداری"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_search
@@ -1334,6 +1811,8 @@ msgstr "برچسب (اختیاری)"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__lang
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__lang_id
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
 msgid "Language"
 msgstr "زبان"
 
@@ -1407,6 +1886,7 @@ msgstr "برچسب آخرین بازدید"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__write_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__write_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__write_uid
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__write_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__write_uid
 msgid "Last Updated by"
 msgstr "آخرین به‌روزرسان"
@@ -1421,6 +1901,7 @@ msgstr "آخرین به‌روزرسان"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__write_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__write_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__write_date
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__write_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__write_date
 msgid "Last Updated on"
 msgstr "آخرین به‌روزرسانی"
@@ -1433,14 +1914,14 @@ msgstr "آخرین وب‌هوک در"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Last seen %s"
-msgstr "آخرین بازدید %s"
+msgid "Last seen a long time ago"
+msgstr "آخرین بازدید خیلی وقت پیش"
 
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Last seen a long time ago"
-msgstr "آخرین بازدید خیلی وقت پیش"
+msgid "Last seen at %s"
+msgstr "آخرین بازدید در %s"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -1459,6 +1940,13 @@ msgstr "آخرین بازدید در ماه گذشته"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Last seen within a week"
 msgstr "آخرین بازدید در هفته گذشته"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__latitude
+msgid "Latitude"
+msgstr "عرض جغرافیایی"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__company_id
@@ -1568,6 +2056,12 @@ msgid "Link with a bot token"
 msgstr "پیوند با توکن ربات"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Links"
+msgstr "لینک"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
 msgid "Load History"
 msgstr "بارگذاری سابقه"
@@ -1585,9 +2079,24 @@ msgid "Loading conversations..."
 msgstr "در حال بارگذاری گفتگوها..."
 
 #. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__quality
+msgid "Local quality marker. Uniom does not sync Meta quality ratings."
+msgstr "نشانگر کیفیت محلی. یونیوم رتبه‌های کیفیت متا را همگام نمی‌کند."
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__status
+msgid ""
+"Local workflow status. Uniom does not submit templates to Meta; use this "
+"field to track your team's review."
+msgstr ""
+"وضعیت گردش کار محلی. یونیوم قالب‌ها را به متا ارسال نمی‌کند؛ از این فیلد "
+"برای پیگیری بازبینی تیم خود استفاده کنید."
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_message__message_kind__location
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__header_type__location
 msgid "Location"
 msgstr "موقعیت"
 
@@ -1608,6 +2117,13 @@ msgid "Login methods offered by the gateway for this platform."
 msgstr "روش‌های ورودی که دروازه برای این پیام‌رسان ارائه می‌دهد."
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__longitude
+msgid "Longitude"
+msgstr "طول جغرافیایی"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
 msgid "Manage API-key connections and register the inbound webhook."
 msgstr "مدیریت اتصال‌های کلید API و ثبت وب‌هوک ورودی."
@@ -1624,26 +2140,6 @@ msgid "Manages connections, API keys, automation rules and templates."
 msgstr "مدیریت اتصال‌ها، کلیدهای API، قوانین خودکار و قالب‌ها."
 
 #. module: uniom_connector
-#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
-msgid ""
-"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields — the same "
-"idea as the WhatsApp template Variables tab. Leave this empty to use only "
-"the standard {{ object.field }} syntax above."
-msgstr ""
-"جای‌نگه‌دارهای شماره‌دار ({{1}}، {{2}}، ...) را به فیلدهای مدل نگاشت کنید — "
-"همان ایدهٔ تب «متغیرها» در قالب واتساپ. اگر خالی بماند فقط از نحو استاندارد "
-"{{ object.field }} بالا استفاده می‌شود."
-
-#. module: uniom_connector
-#: model:ir.model.fields,help:uniom_connector.field_uniom_template__variable_ids
-msgid ""
-"Map numbered placeholders ({{1}}, {{2}}, ...) to model fields, like the "
-"WhatsApp template Variables tab."
-msgstr ""
-"جای‌نگه‌دارهای شماره‌دار ({{1}}، {{2}}، ...) را به فیلدهای مدل نگاشت کنید، "
-"مثل تب «متغیرها» در قالب واتساپ."
-
-#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
 msgid "Mark Read"
 msgstr "علامت خوانده‌شده"
@@ -1655,13 +2151,40 @@ msgid "Mark as unread"
 msgstr "علامت‌گذاری به‌عنوان خوانده‌نشده"
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__template_type__marketing
+msgid "Marketing"
+msgstr "بازاریابی"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
 msgid "Master switch for all automated Uniom messages."
 msgstr "کلید اصلی همه پیام‌های خودکار یونیوم."
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 1 Call Number button allowed."
+msgstr "حداکثر یک دکمه شماره تماس مجاز است."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 10 buttons allowed."
+msgstr "حداکثر ده دکمه مجاز است."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 2 URL buttons allowed."
+msgstr "حداکثر دو دکمه نشانی مجاز است."
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_search
 msgid "Media"
 msgstr "رسانه"
 
@@ -1710,6 +2233,12 @@ msgid "Message not sent"
 msgstr "پیام ارسال نشد"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Message pinned"
+msgstr "پیام سنجاق شد"
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "Message sent via Uniom (%s)."
@@ -1719,12 +2248,18 @@ msgstr "پیام از طریق یونیوم ارسال شد (%s)."
 #: model:ir.model.fields,help:uniom_connector.field_uniom_template__body
 msgid ""
 "Message text with placeholders, e.g.:\n"
-"Hello {{ object.partner_id.name }}, your order {{ object.name }} is confirmed.\n"
-"Uses Odoo's standard inline-template syntax ({{ }}), like mail and SMS templates."
+"Hello {{1}}, your order {{2}} is confirmed.\n"
+"Numbered ({{1}}), named ({{customer_name}}) and Odoo expressions ({{ object.name }}) are supported."
 msgstr ""
-"متن پیام با جای‌نگه‌دار، مثلاً:\n"
-"سلام {{ object.partner_id.name }}، سفارش {{ object.name }} شما تأیید شد.\n"
-"از نگارش استاندارد قالب درون‌خطی اودو ({{ }}) استفاده می‌کند، مثل قالب‌های ایمیل و پیامک."
+"متن پیام همراه جای‌نگه‌دار، مثلاً:\n"
+"سلام {{1}}، سفارش {{2}} شما تأیید شد.\n"
+"جای‌نگه‌دارهای شماره‌دار ({{1}})، نام‌دار ({{customer_name}}) و عبارت‌های اودو ({{ object.name }}) پشتیبانی می‌شوند."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Message unpinned"
+msgstr "سنجاق پیام برداشته شد"
 
 #. module: uniom_connector
 #: model:ir.actions.act_window,name:uniom_connector.action_uniom_message
@@ -1833,13 +2368,46 @@ msgid "Mgmt Signed In"
 msgstr "وارد سیستم مدیریتی شده"
 
 #. module: uniom_connector
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__model
+#: model:ir.model.fields,help:uniom_connector.field_uniom_message__discuss_mail_message_id
+msgid "Mirrored Discuss post, kept in sync with deletions."
+msgstr "پست آینه‌شده در بحث، همگام با حذف‌ها."
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
 msgid "Model"
 msgstr "مدل"
 
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Music"
+msgstr "موسیقی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Mute..."
+msgstr "بی‌صدا کردن..."
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
+msgid "My Templates"
+msgstr "My قالب‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "My account"
+msgstr "حساب من"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__name
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__name
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__name
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__variable_type__named
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "Name"
 msgstr "نام"
 
@@ -1851,6 +2419,12 @@ msgid ""
 msgstr ""
 "رشته بومی Discuss که آینه این گفتگوست: پیام‌های ورودی اینجا منتشر می‌شوند تا"
 " زیر Discuss دیده شوند."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Navigation"
+msgstr "ناوبری"
 
 #. module: uniom_connector
 #. odoo-python
@@ -1882,6 +2456,12 @@ msgid "New conversation"
 msgstr "گفتگوی جدید"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Next"
+msgstr "بعدی"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__next_attempt
 msgid "Next Attempt"
 msgstr "تلاش بعدی"
@@ -1902,6 +2482,12 @@ msgstr "خیر"
 #: model:ir.model.fields,field_description:uniom_connector.field_res_users__uniom_opt_out
 msgid "No Uniom Messages"
 msgstr "بدون پیام یونیوم"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No contacts found"
+msgstr "مخاطبی یافت نشد"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -1935,6 +2521,18 @@ msgid "No record of type %(model)s exists yet to test this rule."
 msgstr "هنوز رکوردی از نوع %(model)s برای آزمایش این قانون وجود ندارد."
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No shared media yet."
+msgstr "هنوز رسانه‌ای به اشتراک گذاشته نشده است."
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__header_type__none
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__quality__none
+msgid "None"
+msgstr "هیچ"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__notes
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
 msgid "Notes"
@@ -1964,6 +2562,20 @@ msgstr "اطلاع به مشتری: دریافت پرداخت"
 #: model:uniom.rule,name:uniom_connector.rule_quotation_sent
 msgid "Notify customer: quotation sent"
 msgstr "اطلاع به مشتری: ارسال پیش‌فاکتور"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__variable_type__positional
+msgid "Number"
+msgstr "شماره"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__variable_type
+msgid ""
+"Numbered placeholders: {{1}}, {{2}}, ...\n"
+"Named placeholders: {{customer_name}}, {{order_id}}, ..."
+msgstr ""
+"جای‌نگه‌دارهای شماره‌دار: {{1}}، {{2}}، ...\n"
+"جای‌نگه‌دارهای نام‌دار: {{customer_name}}، {{order_id}}، ..."
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2005,6 +2617,12 @@ msgid "Only outgoing text messages can be edited."
 msgstr "فقط پیام‌های متنی خروجی قابل ویرایش‌اند."
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Only templates using media header types may have header documents."
+msgstr "فقط قالب‌هایی با سرصفحه رسانه‌ای می‌توانند سند سرصفحه داشته باشند."
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Open Connection"
 msgstr "باز کردن اتصال"
@@ -2023,6 +2641,12 @@ msgstr "باز کردن مخاطب"
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_form
 msgid "Open Record"
 msgstr "باز کردن رکورد"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Open chat"
+msgstr "باز کردن گفتگو"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2060,6 +2684,11 @@ msgstr ""
 "وگرنه از قالب پیش‌فرض استفاده می‌شود."
 
 #. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__footer_text
+msgid "Optional small print below the body."
+msgstr "متن کوچک اختیاری زیر متن پیام."
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_template__lang
 msgid ""
 "Optional translation language (ISO code) to select when sending out an "
@@ -2070,6 +2699,15 @@ msgstr ""
 "زبان ترجمه اختیاری (کد ISO) هنگام ارسال ایمیل. اگر تنظیم نشود از زبان مخاطب "
 "اصلی استفاده می‌شود. معمولاً باید یک عبارت جای‌نگه‌دار باشد، مثلاً {{ "
 "object.partner_id.lang }}."
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__connection_id
+msgid ""
+"Optional: restrict this template to one Uniom account. Leave empty to allow "
+"every account of the company."
+msgstr ""
+"اختیاری: این قالب را به یک حساب یونیوم محدود کنید. خالی بگذارید تا همه "
+"حساب‌های شرکت مجاز باشند."
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_template__lang_id
@@ -2090,19 +2728,10 @@ msgstr ""
 "فعال شرکت."
 
 #. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_sale_confirmed_ar
-msgid "Order Confirmed (Arabic)"
-msgstr "تأیید سفارش (عربی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_sale_confirmed_en
-msgid "Order Confirmed (English)"
-msgstr "تأیید سفارش (انگلیسی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_sale_confirmed_fa
-msgid "Order Confirmed (Persian)"
-msgstr "تأیید سفارش (فارسی)"
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Options (one per line)"
+msgstr "گزینه‌ها (هر خط یک گزینه)"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2134,6 +2763,12 @@ msgstr "سمت پیام‌های خود"
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "PDF attached: %s"
 msgstr "پیوست PDF: %s"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__report_id
+msgid ""
+"PDF report rendered for document headers when no static file is uploaded."
+msgstr "گزارش PDF برای سرصفحه سند زمانی که فایل ثابتی بارگذاری نشده باشد."
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__partner_id
@@ -2173,6 +2808,11 @@ msgstr ""
 "فرستاده می‌شود و هرگز در اودو ذخیره نمی‌شود."
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__status__paused
+msgid "Paused"
+msgstr "متوقف"
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 #: model:ir.model,name:uniom_connector.model_account_payment
@@ -2186,19 +2826,31 @@ msgid "Payment Received"
 msgstr "دریافت پرداخت"
 
 #. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_payment_received_en
-msgid "Payment Received (English)"
-msgstr "دریافت پرداخت (انگلیسی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_payment_received_fa
-msgid "Payment Received (Persian)"
-msgstr "دریافت پرداخت (فارسی)"
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__status__pending
+msgid "Pending"
+msgstr "در انتظار"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
 msgid "Per-language templates (fa, ar, ...)"
 msgstr "قالب‌های هر زبان (fa، ar و ...)"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Phone"
+msgstr "تلفن"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__phone_field
+msgid "Phone Field"
+msgstr "فیلد تلفن"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Phone number"
+msgstr "شماره تلفن"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_send_recipient__chat_id
@@ -2220,6 +2872,12 @@ msgid "Photo"
 msgstr "عکس"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Photo, video or document"
+msgstr "عکس، ویدیو یا سند"
+
+#. module: uniom_connector
 #: model_terms:ir.actions.act_window,help:uniom_connector.action_uniom_rule
 msgid ""
 "Pick a business event (order confirmed, invoice posted, price changed...), a"
@@ -2235,9 +2893,38 @@ msgstr "یک قالب انتخاب کنید تا پیام پر شود؛ بعد �
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Pick an image to send as a sticker."
+msgstr "تصویری برای ارسال به‌صورت استیکر انتخاب کنید."
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "Pick at least one conversation."
 msgstr "حداقل یک گفتگو انتخاب کنید."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Pick at least two photos or videos for an album."
+msgstr "برای آلبوم حداقل دو عکس یا ویدئو انتخاب کنید."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Pin"
+msgstr "سنجاق"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__pinned_at
+msgid "Pinned At"
+msgstr "زمان سنجاق"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Pinned messages"
+msgstr "پیام‌های سنجاق‌شده"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__placeholder
@@ -2246,17 +2933,20 @@ msgstr "جای‌نگه‌دار"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_template_variable__placeholder
-msgid "Placeholder as written in the body, e.g. {{1}}."
-msgstr "جای‌نگه‌دار همان‌گونه که در متن نوشته شده، مثلاً {{1}}."
+msgid ""
+"Placeholder as written in the template, e.g. {{1}} or {{customer_name}}."
+msgstr ""
+"جای‌نگه‌دار همان‌گونه که در قالب نوشته شده، مثلاً {{1}} یا "
+"{{customer_name}}."
 
 #. module: uniom_connector
-#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__variable_ids
 msgid ""
-"Placeholders use the standard Odoo syntax: {{ object.field }}, {{ "
-"object.partner_id.name }}, ..."
+"Placeholders found in the header, body and footer. Map each one to a model "
+"field or a sample value."
 msgstr ""
-"جای‌نگه‌دارها از نگارش استاندارد اودو استفاده می‌کنند: {{ object.field }}، "
-"{{ object.partner_id.name }} و ..."
+"جای‌نگه‌دارهای یافت‌شده در سرصفحه، متن و پانویس. هر کدام را به فیلد مدل یا "
+"مقدار نمونه نگاشت کنید."
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__platform
@@ -2300,6 +2990,16 @@ msgstr "به‌روزرسانی ناموفق نظرسنجی"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__poll_offset
 msgid "Poll Offset"
 msgstr "آفست دریافت"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__poll_options_json
+msgid "Poll Options Json"
+msgstr "گزینه‌های نظرسنجی JSON"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__poll_question
+msgid "Poll Question"
+msgstr "پرسش نظرسنجی"
 
 #. module: uniom_connector
 #. odoo-python
@@ -2355,15 +3055,14 @@ msgstr ""
 "کنید."
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__field_type__portal_url
+msgid "Portal Link"
+msgstr "پیوند پورتال"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__presence_updated_at
 msgid "Presence Updated At"
 msgstr "به‌روزرسانی حضور در"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Presence unavailable"
-msgstr "وضعیت حضور در دسترس نیست"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2383,25 +3082,18 @@ msgid "Preview (nothing was sent)"
 msgstr "پیش‌نمایش (چیزی ارسال نشد)"
 
 #. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_price_changed_ar
-msgid "Price Updated (Arabic)"
-msgstr "به‌روزرسانی قیمت (عربی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_price_changed_en
-msgid "Price Updated (English)"
-msgstr "به‌روزرسانی قیمت (انگلیسی)"
-
-#. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_price_changed_fa
-msgid "Price Updated (Persian)"
-msgstr "به‌روزرسانی قیمت (فارسی)"
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Previous"
+msgstr "قبلی"
 
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_chat__chat_type__private
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_search
 msgid "Private"
-msgstr "شخصی"
+msgstr "خصوصی"
 
 #. module: uniom_connector
 #. odoo-python
@@ -2423,9 +3115,21 @@ msgid "Product Published"
 msgstr "انتشار محصول"
 
 #. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_product_created_en
-msgid "Product Published (English)"
-msgstr "انتشار محصول (انگلیسی)"
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Profile info"
+msgstr "اطلاعات پروفایل"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__quality
+msgid "Quality"
+msgstr "کیفیت"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Question"
+msgstr "پرسش"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2436,15 +3140,20 @@ msgid "Queued"
 msgstr "در صف"
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__quick_reply
+msgid "Quick Reply"
+msgstr "پاسخ سریع"
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "Quotation Sent"
 msgstr "ارسال پیش‌فاکتور"
 
 #. module: uniom_connector
-#: model:uniom.template,name:uniom_connector.template_quotation_sent_en
-msgid "Quotation Sent (English)"
-msgstr "ارسال پیش‌فاکتور (انگلیسی)"
+#: model:ir.model.fields,help:uniom_connector.field_uniom_message__entities_json
+msgid "Raw Telegram-style entities of the message body."
+msgstr "موجودیت‌های خام سبک تلگرام برای متن پیام."
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__account_details
@@ -2515,10 +3224,21 @@ msgid "Record Res Model"
 msgstr "مدل رکورد"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Record a voice message"
+msgstr "ضبط پیام صوتی"
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "Record: %s"
 msgstr "رکورد: %s"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__quality__red
+msgid "Red"
+msgstr "قرمز"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2530,6 +3250,17 @@ msgstr "تازه‌سازی"
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
 msgid "Register Webhook"
 msgstr "ثبت وب‌هوک"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__status__rejected
+msgid "Rejected"
+msgstr "ردشده"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__model
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__model
+msgid "Related Document Model"
+msgstr "مدل سند مرتبط"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__partner_field
@@ -2559,8 +3290,42 @@ msgstr "مدل رندر"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Replied message"
+msgstr "پیام پاسخ‌داده‌شده"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
 msgid "Reply"
 msgstr "پاسخ"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__reply_to_author
+msgid "Reply To Author"
+msgstr "پاسخ به نویسنده"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__reply_to_direction
+msgid "Reply To Direction"
+msgstr "جهت پاسخ"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__reply_to_preview
+msgid "Reply To Preview"
+msgstr "پیش‌نمایش پاسخ"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__reply_to_uniom_id
+msgid "Reply To Uniom"
+msgstr "پاسخ به پیام یونیوم"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__report_id
+msgid "Report"
+msgstr "گزارش تخلف"
 
 #. module: uniom_connector
 #. odoo-python
@@ -2575,9 +3340,29 @@ msgid "Report Ref"
 msgstr "ارجاع گزارش"
 
 #. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_rule__template_id
+msgid ""
+"Required before the rule can send: pick a template when you are ready. Rules"
+" ship without a template."
+msgstr ""
+"پیش از ارسال توسط قانون لازم است: هر زمان آماده بودید قالب را انتخاب کنید. "
+"قوانین بدون قالب ارائه می‌شوند."
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Resend Code"
 msgstr "ارسال مجدد کد"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Reset to draft"
+msgstr "Reset to draft"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Resize the conversation list"
+msgstr "تغییر اندازه فهرست گفتگوها"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2620,11 +3405,6 @@ msgid "Rubika"
 msgstr "روبیکا"
 
 #. module: uniom_connector
-#: model:uniom.connection,name:uniom_connector.demo_connection_rubika
-msgid "Rubika — Shop Channel (Demo)"
-msgstr "روبیکا — کانال فروشگاه (نمایشی)"
-
-#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__rule_id
 msgid "Rule"
 msgstr "قانون"
@@ -2650,12 +3430,12 @@ msgstr "تأیید سفارش فروش"
 #. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_sale_order
 msgid "Sales Order"
-msgstr ""
+msgstr "سفارش فروش"
 
 #. module: uniom_connector
-#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
-msgid "Sample value"
-msgstr "Sample value"
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__demo_value
+msgid "Sample Value"
+msgstr "مقدار نمونه"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_template_variable__demo_value
@@ -2666,6 +3446,12 @@ msgstr "مقدار نمونه‌ای که در پیش‌نمایش وقتی رک
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Scan this code with the messenger app, then press Verify."
 msgstr "این کد را با اپ پیام‌رسان اسکن کنید، بعد تأیید را بزنید."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Scroll to the latest message"
+msgstr "رفتن به آخرین پیام"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2709,6 +3495,12 @@ msgstr "تعداد دیده‌شده از getMessageStates."
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Select a conversation to start chatting."
 msgstr "برای شروع گفتگو یک مکالمه را انتخاب کنید."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Select messages"
+msgstr "انتخاب پیام‌ها"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2767,6 +3559,15 @@ msgid "Send the record's standard PDF report as a document with the message."
 msgstr "گزارش PDF استاندارد رکورد را به‌عنوان سند همراه پیام ارسال کن."
 
 #. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__use_default_recipient
+msgid ""
+"Send to the default recipient linked to the record (e.g. the partner). "
+"Disable it to enter the phone field path manually."
+msgstr ""
+"ارسال به گیرنده پیش‌فرض مرتبط با رکورد (مثلاً همکار). برای ورود دستی مسیر "
+"فیلد تلفن، آن را غیرفعال کنید."
+
+#. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_uniom_send_wizard
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_move_form_uniom
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_order_form_uniom
@@ -2774,6 +3575,16 @@ msgstr "گزارش PDF استاندارد رکورد را به‌عنوان سن
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_send_wizard_form
 msgid "Send via Uniom"
 msgstr "ارسال با یونیوم"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__sender_name
+msgid "Sender Name"
+msgstr "نام فرستنده"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__sender_username
+msgid "Sender Username"
+msgstr "نام کاربری فرستنده"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2792,6 +3603,8 @@ msgstr "ارسال شد"
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__sequence
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__sequence
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__sequence
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__sequence
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__sequence
 msgid "Sequence"
 msgstr "ترتیب"
@@ -2804,6 +3617,18 @@ msgid ""
 msgstr ""
 "جار کوکی requests.Session سریال‌شده (شامل کوکی‌های HttpOnly دروازه). فقط "
 "موقت: هرگز به اتصال کپی نمی‌شود."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Services"
+msgstr "خدمات"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Set a Phone Field when not using the default recipient."
+msgstr "هنگام استفاده نکردن از گیرنده پیش‌فرض، فیلد تلفن را تنظیم کنید."
 
 #. module: uniom_connector
 #. odoo-python
@@ -2834,6 +3659,12 @@ msgstr ""
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "Set the 'web.base.url' system parameter to your Odoo base URL first."
 msgstr "ابتدا پارامتر سیستم web.base.url را روی نشانی اصلی اودو تنظیم کنید."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Set the template model before mapping a field path."
+msgstr "پیش از نگاشت مسیر فیلد، مدل قالب را تنظیم کنید."
 
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_link_wizard__step__draft
@@ -2917,7 +3748,23 @@ msgid "State reported for the linked messenger credential."
 msgstr "وضعیت گزارش‌شده برای اعتبار پیام‌رسان پیوندشده."
 
 #. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__url_type__static
+msgid "Static"
+msgstr "ثابت"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__header_attachment_id
+msgid ""
+"Static image, video or document header. Stored for parity with the WhatsApp "
+"template; the Uniom API currently sends text only."
+msgstr ""
+"سرصفحه ثابت تصویر، ویدئو یا سند. برای هم‌ارزی با قالب واتساپ ذخیره می‌شود؛ "
+"رابط یونیوم فعلاً فقط متن می‌فرستد."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__status
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_search
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
 msgid "Status"
 msgstr "وضعیت"
 
@@ -2992,6 +3839,7 @@ msgstr "تلگرام"
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__template_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__template_id
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__template_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__template_id
 msgid "Template"
 msgstr "قالب"
@@ -3004,13 +3852,30 @@ msgid ""
 msgstr "قالب «%(template)s» برای %(model)s است اما رکورد %(other)s داده شد."
 
 #. module: uniom_connector
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__lang_id
-msgid "Template Language"
-msgstr "زبان قالب"
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_text
+msgid "Template Header Text"
+msgstr "متن سرصفحه قالب"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_attachment_id
+msgid "Template Static Header"
+msgstr "سرصفحه ثابت قالب"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__variable_ids
+msgid "Template Variables"
+msgstr "متغیرهای قالب"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Template variables must be linked to a template."
+msgstr "متغیرهای قالب باید به یک قالب متصل باشند."
 
 #. module: uniom_connector
 #: model:ir.actions.act_window,name:uniom_connector.action_uniom_template
 #: model:ir.ui.menu,name:uniom_connector.menu_uniom_templates
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_search
 msgid "Templates"
 msgstr "قالب‌ها"
 
@@ -3026,6 +3891,7 @@ msgstr "آزمایش با آخرین رکورد"
 
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_message__message_kind__text
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__header_type__text
 msgid "Text"
 msgstr "متن"
 
@@ -3053,6 +3919,12 @@ msgid ""
 msgstr ""
 "کلید API رد شد (باطل‌شده یا حساب اشتباه). یک کلید تازه در داشبورد یونیوم "
 "بسازید و اینجا به‌روز کنید."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "The Header Text must contain at most one variable."
+msgstr "متن سرصفحه باید حداکثر یک متغیر داشته باشد."
 
 #. module: uniom_connector
 #. odoo-python
@@ -3099,6 +3971,12 @@ msgstr "عملیات به‌طور غیرمنتظره ناموفق بود؛ از
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "The album could not be sent."
+msgstr "آلبوم ارسال نشد."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "The attachment could not be sent."
 msgstr "پیوست ارسال نشد."
 
@@ -3116,6 +3994,12 @@ msgstr "پیوست به این پیام متصل نیست؛ ارسال نشد."
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "The button variable and the template must match."
+msgstr "متغیر دکمه و قالب باید یکسان باشند."
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "The connection '%s' has no API key."
 msgstr "اتصال «%s» کلید API ندارد."
@@ -3125,6 +4009,12 @@ msgstr "اتصال «%s» کلید API ندارد."
 #: code:addons/uniom_connector/models/uniom_message.py:0
 msgid "The connection belongs to another company than the message."
 msgstr "اتصال به شرکت دیگری غیر از شرکت پیام تعلق دارد."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "The file could not be sent."
+msgstr "فایل ارسال نشد."
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -3172,6 +4062,12 @@ msgstr "رمز پذیرفته نشد. لطفاً دوباره تلاش کنید.
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "The requested conversation could not be found."
 msgstr "گفتگوی درخواستی پیدا نشد."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "The sticker could not be sent."
+msgstr "استیکر ارسال نشد."
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__api_key
@@ -3236,6 +4132,12 @@ msgid ""
 msgstr ""
 "این روش ورود داشبورد یونیوم را در مرورگر باز می‌کند. این حساب را در %(url)s "
 "پیوند کنید، بعد با کلید API اینجا وصلش کنید."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "This message is not on the messenger yet."
+msgstr "این پیام هنوز روی پیام‌رسان نیست."
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -3343,6 +4245,8 @@ msgid "Two-step password"
 msgstr "گذرواژه دومرحله‌ای"
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__button_type
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__field_type
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_search
 msgid "Type"
 msgstr "نوع"
@@ -3428,6 +4332,12 @@ msgid "Uniom Gateway URL"
 msgstr "نشانی دروازه یونیوم"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Uniom ID"
+msgstr "شناسه یونیوم"
+
+#. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_uniom_message
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__uniom_message_id
 msgid "Uniom Message"
@@ -3486,9 +4396,24 @@ msgid "Uniom Sign-In Code"
 msgstr "کد ورود یونیوم"
 
 #. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "Uniom Template"
+msgstr "یونیوم قالب"
+
+#. module: uniom_connector
+#: model:ir.model,name:uniom_connector.model_uniom_template_button
+msgid "Uniom Template Button"
+msgstr "دکمه قالب یونیوم"
+
+#. module: uniom_connector
 #: model:ir.model,name:uniom_connector.model_uniom_template_variable
 msgid "Uniom Template Variable"
 msgstr "متغیر قالب یونیوم"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_tree
+msgid "Uniom Templates"
+msgstr "یونیوم قالب‌ها"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__uniom_update_id
@@ -3615,6 +4540,11 @@ msgid "Uniom template preview"
 msgstr "پیش‌نمایش قالب یونیوم"
 
 #. module: uniom_connector
+#: model:ir.actions.server,name:uniom_connector.ir_cron_uniom_cleanup_diagnostics_ir_actions_server
+msgid "Uniom: expire inbound diagnostics"
+msgstr "یونیوم: انقضای عیب‌یابی ورودی"
+
+#. module: uniom_connector
 #: model:ir.actions.server,name:uniom_connector.ir_cron_uniom_poll_updates_ir_actions_server
 msgid "Uniom: poll inbound updates"
 msgstr "یونیوم: دریافت دوره‌ای به‌روزرسانی‌های ورودی"
@@ -3623,6 +4553,11 @@ msgstr "یونیوم: دریافت دوره‌ای به‌روزرسانی‌ه�
 #: model:ir.actions.server,name:uniom_connector.ir_cron_uniom_process_queue_ir_actions_server
 msgid "Uniom: process message queue"
 msgstr "یونیوم: پردازش صف پیام"
+
+#. module: uniom_connector
+#: model:ir.actions.server,name:uniom_connector.ir_cron_uniom_reconcile_discuss_ir_actions_server
+msgid "Uniom: reconcile Discuss mirror members"
+msgstr "یونیوم: همگام‌سازی اعضای آینه بحث"
 
 #. module: uniom_connector
 #: model:ir.actions.server,name:uniom_connector.ir_cron_uniom_sync_presence_ir_actions_server
@@ -3635,6 +4570,11 @@ msgid "Uniom: sync message states"
 msgstr "یونیوم: همگام‌سازی وضعیت پیام‌ها"
 
 #. module: uniom_connector
+#: model:ir.actions.server,name:uniom_connector.ir_cron_uniom_sync_avatars_ir_actions_server
+msgid "Uniom: warm conversation avatars"
+msgstr "یونیوم: آماده‌سازی آواتار گفتگوها"
+
+#. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_chat__chat_type__unknown
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_message__seen_state__unknown
 msgid "Unknown"
@@ -3645,6 +4585,18 @@ msgstr "ناشناخته"
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "Unknown error"
 msgstr "خطای ناشناخته"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Unknown model '%s' for field path '%s'."
+msgstr "مدل ناشناخته «%s» برای مسیر فیلد «%s»."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Unpin"
+msgstr "برداشتن سنجاق"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -3696,6 +4648,11 @@ msgid "Uploading..."
 msgstr "در حال بارگذاری..."
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__url_type
+msgid "Url Type"
+msgstr "نوع نشانی"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__allow_shared_contacts
 msgid "Use Shared Contacts"
 msgstr "استفاده از مخاطبان مشترک"
@@ -3716,9 +4673,20 @@ msgstr ""
 "بعد می‌گذاریم حساب پیام‌رسانی که می‌خواهید پیوند کنید را انتخاب کنید."
 
 #. module: uniom_connector
+#: model:ir.model,name:uniom_connector.model_res_users
 #: model:res.groups,name:uniom_connector.group_uniom_user
 msgid "User"
 msgstr "کاربر"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__field_type__user_name
+msgid "User Name"
+msgstr "نام کاربر"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__field_type__user_phone
+msgid "User Phone"
+msgstr "تلفن کاربر"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__approved_uid
@@ -3730,13 +4698,82 @@ msgstr ""
 "پاک می‌شود."
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Username"
+msgstr "نام کاربری"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__allowed_user_ids
+msgid "Users"
+msgstr "کاربران"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__allowed_user_ids
+msgid ""
+"Users allowed to pick this template. Leave empty to allow every Uniom user."
+msgstr ""
+"کاربرانی که مجاز به انتخاب این قالب هستند. خالی بگذارید تا همه کاربران "
+"یونیوم مجاز باشند."
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__template_type__utility
+msgid "Utility"
+msgstr "کاربردی"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid ""
+"Variable %(placeholder)s is incorrectly formatted. Variable type "
+"\"%(type)s\" expects format like %(expected)s."
+msgstr ""
+"قالب‌بندی متغیر %(placeholder)s نادرست است. نوع متغیر «%(type)s» قالبی مانند"
+" %(expected)s انتظار دارد."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__line_type
+msgid "Variable Location"
+msgstr "محل متغیر"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__variable_type
+msgid "Variable Type"
+msgstr "نوع متغیر"
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "Variable path '%(path)s' is not a readable field of %(model)s."
 msgstr "مسیر متغیر «%(path)s» فیلد خواندنی مدل %(model)s نیست."
 
 #. module: uniom_connector
-#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__variable_ids
+#: model:ir.model.constraint,message:uniom_connector.constraint_uniom_template_variable_name_template_line_uniq
+msgid "Variable placeholders must be unique for a given template line."
+msgstr "جای‌نگه‌دارهای متغیر در هر خط قالب باید یکتا باشند."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid ""
+"Variable type \"Name\" expects placeholders like {{customer_name}} in the "
+"header text."
+msgstr ""
+"نوع متغیر «نام» جای‌نگه‌دارهایی مانند {{customer_name}} در متن سرصفحه انتظار"
+" دارد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid ""
+"Variable type \"Number\" only supports {{1}} as a placeholder in the header "
+"text."
+msgstr ""
+"نوع متغیر «شماره» فقط {{1}} را به‌عنوان جای‌نگه‌دار در متن سرصفحه پشتیبانی "
+"می‌کند."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__variable_ids
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "Variables"
 msgstr "متغیرها"
@@ -3777,8 +4814,15 @@ msgstr "تأیید حساب پیام‌رسان"
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_message__message_kind__video
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__header_type__video
 msgid "Video"
 msgstr "ویدئو"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Video call"
+msgstr "تماس تصویری"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__views_count
@@ -3786,9 +4830,20 @@ msgid "View count from getMessageStates."
 msgstr "تعداد بازدید از getMessageStates."
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "View media"
+msgstr "نمایش رسانه"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__views_count
 msgid "Views Count"
 msgstr "تعداد بازدید"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__url
+msgid "Visit Website"
+msgstr "مشاهده وب‌سایت"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -3798,6 +4853,17 @@ msgstr "تعداد بازدید"
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_message__message_kind__voice
 msgid "Voice message"
 msgstr "پیام صوتی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Voice messages"
+msgstr "پیام صوتی"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__warning_message
+msgid "Warning Message"
+msgstr "پیام هشدار"
 
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_connection__inbound_mode__webhook
@@ -3887,6 +4953,11 @@ msgid "Webhook status refreshed."
 msgstr "وضعیت وب‌هوک تازه‌سازی شد."
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__website_url
+msgid "Website URL"
+msgstr "نشانی وب‌سایت"
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__inbound_create_partner
 msgid ""
 "When an incoming message cannot be matched to an existing contact, create "
@@ -3964,15 +5035,32 @@ msgid "Write the edited text first."
 msgstr "اول متن ویرایش‌شده را بنویسید."
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Write the poll question."
+msgstr "پرسش نظرسنجی را بنویسید."
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_send_wizard_form
 msgid "Write your message..."
 msgstr "پیام خود را بنویسید..."
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__quality__yellow
+msgid "Yellow"
+msgstr "زرد"
 
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Yesterday"
 msgstr "دیروز"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "You"
+msgstr "شما"
 
 #. module: uniom_connector
 #. odoo-python
@@ -4019,9 +5107,24 @@ msgid "document"
 msgstr "سند"
 
 #. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "e.g. \"Send Order Document\""
+msgstr "مثلاً «ارسال سند سفارش»"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
 msgid "e.g. Bale — Sales Notifications"
 msgstr "مثلاً بله — اطلاع‌رسانی فروش"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "e.g. Invitation for {{1}}"
+msgstr "e.g. Invitation for {{1}}"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "e.g. Invitation for {{user_name}}"
+msgstr "e.g. Invitation for {{user_name}}"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
@@ -4030,8 +5133,13 @@ msgstr "مثلاً اطلاع به مشتری هنگام تأیید سفارش"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
-msgid "e.g. Order Confirmed (English)"
-msgstr "e.g. تأیید سفارش (انگلیسی)"
+msgid "e.g. https://www.example.com"
+msgstr "e.g. https://www.example.com"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "e.g. partner_id.name"
+msgstr "e.g. partner_id.name"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -4060,7 +5168,6 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_rule.py:0
-#: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "no"
 msgstr "خیر"
 
@@ -4075,11 +5182,6 @@ msgstr "هیچ‌کدام"
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "none available"
 msgstr "موجود نیست"
-
-#. module: uniom_connector
-#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
-msgid "partner_id.name"
-msgstr "partner_id.name"
 
 #. module: uniom_connector
 #. odoo-python
@@ -4147,297 +5249,3 @@ msgstr "خطای ناشناخته"
 #: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "yes"
 msgstr "بله"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Pin"
-msgstr "سنجاق"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Unpin"
-msgstr "برداشتن سنجاق"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Pinned messages"
-msgstr "پیام‌های سنجاق‌شده"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "You"
-msgstr "شما"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "View media"
-msgstr "نمایش رسانه"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Download"
-msgstr "دانلود"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Previous"
-msgstr "قبلی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Next"
-msgstr "بعدی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Drop files here to attach them"
-msgstr "فایل‌ها را برای پیوست اینجا رها کنید"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Resize the conversation list"
-msgstr "تغییر اندازه فهرست گفتگوها"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Replied message"
-msgstr "پیام پاسخ‌داده‌شده"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Message pinned"
-msgstr "پیام سنجاق شد"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Message unpinned"
-msgstr "سنجاق پیام برداشته شد"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Photo, video or document"
-msgstr "عکس، ویدیو یا سند"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Latitude"
-msgstr "عرض جغرافیایی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Longitude"
-msgstr "طول جغرافیایی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Phone number"
-msgstr "شماره تلفن"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Question"
-msgstr "پرسش"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Options (one per line)"
-msgstr "گزینه‌ها (هر خط یک گزینه)"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "The sticker could not be sent."
-msgstr "استیکر ارسال نشد."
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "The album could not be sent."
-msgstr "آلبوم ارسال نشد."
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Scroll to the latest message"
-msgstr "رفتن به آخرین پیام"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Emoji"
-msgstr "ایموجی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Record a voice message"
-msgstr "ضبط پیام صوتی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Groups"
-msgstr "گروه‌ها"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Channels"
-msgstr "کانال‌ها"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Contacts"
-msgstr "تماس‌ها"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Services"
-msgstr "خدمات"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "My account"
-msgstr "حساب من"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Assistant"
-msgstr "هوشواره"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Coming soon"
-msgstr "به‌زودی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Navigation"
-msgstr "ناوبری"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Last seen at %s"
-msgstr "آخرین بازدید در %s"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Profile info"
-msgstr "اطلاعات پروفایل"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Files"
-msgstr "فایل"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Links"
-msgstr "لینک"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Music"
-msgstr "موسیقی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Voice messages"
-msgstr "پیام صوتی"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Phone"
-msgstr "تلفن"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Username"
-msgstr "نام کاربری"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Email"
-msgstr "ایمیل"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Video call"
-msgstr "تماس تصویری"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Mute..."
-msgstr "بی‌صدا کردن..."
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Select messages"
-msgstr "انتخاب پیام‌ها"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Report"
-msgstr "گزارش تخلف"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Gift A Pro Subscription"
-msgstr "Gift A Pro Subscription"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Block user"
-msgstr "مسدود کردن کاربر"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Delete chat"
-msgstr "حذف گفتگو"
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "No shared media yet."
-msgstr "هنوز رسانه‌ای به اشتراک گذاشته نشده است."

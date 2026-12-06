@@ -142,6 +142,14 @@ class UniomTemplate(models.Model):
     sequence = fields.Integer(default=0, required=True)
     active = fields.Boolean(default=True)
 
+    connection_id = fields.Many2one(
+        "uniom.connection",
+        string="Account",
+        domain="[('company_id', 'in', [False, company_id])]",
+        ondelete="set null",
+        help="Optional: restrict this template to one Uniom account. "
+        "Leave empty to allow every account of the company.",
+    )
     model_id = fields.Many2one(
         "ir.model",
         string="Applies to",
@@ -296,6 +304,35 @@ class UniomTemplate(models.Model):
         copy=True,
     )
     warning_message = fields.Text(compute="_compute_warning_message")
+    messages_count = fields.Integer(
+        string="Messages",
+        compute="_compute_messages_count",
+    )
+
+    def action_open_messages(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Uniom Messages"),
+            "res_model": "uniom.message",
+            "view_mode": "list,form",
+            "domain": [("template_id", "=", self.id)],
+            "context": {"default_template_id": self.id},
+        }
+
+    def _compute_messages_count(self):
+        if not self.ids:
+            for template in self:
+                template.messages_count = 0
+            return
+        messages = self.env["uniom.message"].sudo()._read_group(
+            [("template_id", "in", self.ids)],
+            ["template_id"],
+            ["__count"],
+        )
+        counts = {template.id: count for template, count in messages}
+        for template in self:
+            template.messages_count = counts.get(template.id, 0)
 
     # ------------------------------------------------------------------
     # Defaults / computed fields

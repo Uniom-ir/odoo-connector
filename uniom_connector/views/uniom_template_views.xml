@@ -9,6 +9,7 @@
             <list string="Uniom Templates" default_order="sequence asc, write_date desc, id asc">
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
+                <field name="connection_id" optional="hidden"/>
                 <field name="model_id"/>
                 <field name="template_type" optional="show"/>
                 <field name="lang_id" optional="show"/>
@@ -42,6 +43,12 @@
                     <field name="warning_message" nolabel="1"/>
                 </div>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button type="object" name="action_open_messages"
+                                class="oe_stat_button" icon="oi-message">
+                            <field name="messages_count" string="Messages" widget="statinfo"/>
+                        </button>
+                    </div>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <div class="oe_title">
                         <label for="name"/>
@@ -50,6 +57,8 @@
                     <group>
                         <group>
                             <field name="active" invisible="1"/>
+                            <field name="connection_id" readonly="status != 'draft'"
+                                   placeholder="Any account"/>
                             <field name="model_id" readonly="status != 'draft'"/>
                             <field name="model" invisible="1"/>
                             <label for="use_default_recipient"/>
@@ -116,11 +125,6 @@
                                    placeholder="Hello {{customer_name}}, here is your order with the reference {{reference_id}} ..."
                                    required="1" invisible="variable_type != 'named'"
                                    readonly="status != 'draft'"/>
-                            <p class="text-muted">
-                                Use numbered placeholders ({{1}}, {{2}}), named placeholders
-                                ({{customer_name}}), or Odoo expressions ({{ object.name }}).
-                                Numbered and named placeholders are mapped in the Variables tab.
-                            </p>
                         </page>
                         <page string="Buttons" name="buttons">
                             <field name="button_ids" readonly="status != 'draft'">
@@ -142,10 +146,6 @@
                                            invisible="button_type != 'url'"/>
                                 </list>
                             </field>
-                            <p class="text-muted">
-                                Buttons are stored with the template for WhatsApp-style
-                                parity; the current Uniom gateway sends text messages only.
-                            </p>
                         </page>
                         <page string="Variables" name="variables">
                             <field name="variable_ids">
@@ -166,15 +166,41 @@
                                     <field name="button_id" column_invisible="True" force_save="1"/>
                                 </list>
                             </field>
-                            <p class="text-muted">
-                                Rows are created automatically for the placeholders found in
-                                the header, body and footer. Pick a field of the template's
-                                model, or keep Free Text and edit the sample value.
-                            </p>
                         </page>
                     </notebook>
                 </sheet>
             </form>
+        </field>
+    </record>
+
+    <record id="view_uniom_template_kanban" model="ir.ui.view">
+        <field name="name">uniom.template.kanban</field>
+        <field name="model">uniom.template</field>
+        <field name="arch" type="xml">
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex">
+                            <div class="d-flex flex-column">
+                                <field name="name" class="fw-bold fs-5"/>
+                                <field name="model_id" class="text-muted o_row"/>
+                            </div>
+                            <field name="status"
+                                   widget="label_selection"
+                                   options="{'classes': {'approved': 'success', 'rejected': 'danger'}}"
+                                   class="ms-auto"/>
+                        </div>
+                        <footer class="mt-1">
+                            <div class="d-flex align-items-center">
+                                <field name="quality" widget="priority" readonly="1" class="me-2 lh-1"/>
+                                <i class="oi me-1" data-icon="message" title="Messages" aria-label="Messages"/>
+                                <field name="messages_count"/>
+                            </div>
+                            <field name="allowed_user_ids" widget="many2many_avatar_user" class="ms-auto"/>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
         </field>
     </record>
 
@@ -194,6 +220,7 @@
                 <filter string="Archived" name="filter_archived" domain="[('active', '=', False)]"/>
                 <group>
                     <filter string="Model" name="group_model" domain="[]" context="{'group_by': 'model_id'}"/>
+                    <filter string="Account" name="group_connection" domain="[]" context="{'group_by': 'connection_id'}"/>
                     <filter string="Category" name="group_type" domain="[]" context="{'group_by': 'template_type'}"/>
                     <filter string="Language" name="group_lang" domain="[]" context="{'group_by': 'lang_id'}"/>
                     <filter string="Status" name="group_status" domain="[]" context="{'group_by': 'status'}"/>
@@ -205,7 +232,7 @@
     <record id="action_uniom_template" model="ir.actions.act_window">
         <field name="name">Templates</field>
         <field name="res_model">uniom.template</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,kanban,form</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_empty_folder">Create your first message template</p>
             <p>

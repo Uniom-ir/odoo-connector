@@ -1015,7 +1015,8 @@
             </div>
         </div>
 
-        <div t-if="this.state.lightbox &amp;&amp; this.lightboxItem()" class="o_uniom_lightbox"
+        <Portal t-if="this.state.lightbox &amp;&amp; this.lightboxItem()" target="'body'">
+        <div class="o_uniom_lightbox"
              t-on-click="this.closeLightbox" role="dialog" aria-modal="true"
              t-att-aria-label="this.labels.viewPhoto">
             <div class="o_uniom_lightbox_head" t-on-click.stop="">
@@ -1061,8 +1062,10 @@
                 <i class="oi" data-icon="chevron_forward" aria-hidden="true"/>
             </button>
         </div>
+        </Portal>
 
-        <div t-if="this.state.forward" class="o_uniom_modal_backdrop" t-on-click="this.closeForward">
+        <Portal t-if="this.state.forward" target="'body'">
+        <div class="o_uniom_modal_backdrop" t-on-click="this.closeForward">
             <div class="o_uniom_modal" role="dialog" aria-modal="true"
                  t-att-aria-label="this.labels.forwardTitle"
                  t-on-click="(ev) => ev.stopPropagation()">
@@ -1095,6 +1098,7 @@
                 </div>
             </div>
         </div>
+        </Portal>
     </div>
 </t>
 

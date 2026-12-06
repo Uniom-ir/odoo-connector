@@ -76,6 +76,10 @@ T = {
     "Open Record": ("باز کردن رکورد", "فتح السجل"),
     "Open Connections": ("باز کردن اتصال‌ها", "فتح الاتصالات"),
     "Preview": ("پیش‌نمایش", "معاينة"),
+    "Content": ("محتوا", "المحتوى"),
+    "Any account": ("هر حساب", "أي حساب"),
+    'e.g. "Send Order Document"': ('مثلاً «ارسال سند سفارش»', 'مثلاً "إرسال مستند الطلب"'),
+    "Accessible to all Users": ("دسترسی برای همه کاربران", "متاح لجميع المستخدمين"),
     "Archived": ("بایگانی شده", "مؤرشف"),
     "Notes": ("یادداشت‌ها", "ملاحظات"),
     "Uniom Messaging": ("پیام‌رسانی یونیوم", "مراسلات Uniom"),
@@ -1122,6 +1126,15 @@ def _build_from_skeleton(skeleton, index=None, code=None, team=None):
     po.metadata = _metadata(code, team)
     table = dict(T)
     table.update(T_EXTRA)
+    existing = {}
+    if index is not None:
+        old_file = I18N / ("fa_IR.po" if index == 0 else "ar_001.po")
+        if old_file.exists():
+            existing = {
+                entry.msgid: entry.msgstr
+                for entry in polib.pofile(str(old_file))
+                if entry.msgid and entry.msgstr
+            }
     count = 0
     for entry in skeleton:
         if entry.obsolete:
@@ -1133,6 +1146,8 @@ def _build_from_skeleton(skeleton, index=None, code=None, team=None):
                 msgstr = _translate_arch(entry.msgid, index)
             elif entry.msgid in table:
                 msgstr = table[entry.msgid][index]
+            elif entry.msgid in existing:
+                msgstr = existing[entry.msgid]  # keep translations edited in the PO
             elif entry.msgstr and entry.msgid:
                 msgstr = entry.msgstr  # keep already-translated code entries
         po.append(
