@@ -2120,9 +2120,15 @@ export class UniomChatDashboard extends Component {
         ev.target.value = "";
         if (this._stickerMode) {
             this._stickerMode = false;
-        this._voiceMode = false;
             if (files.length) {
                 this.sendStickerFile(files[0]);
+            }
+            return;
+        }
+        if (this._voiceMode) {
+            this._voiceMode = false;
+            if (files.length) {
+                this.sendVoiceFile(files[0]);
             }
             return;
         }
