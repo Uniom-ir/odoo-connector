@@ -1,5 +1,11 @@
 # Changelog
 
+## 20.0.1.2.5 (2026-12-07)
+
+* Replace the template notification preview with a modal WhatsApp-style
+  message preview showing header, rendered body, footer and buttons.
+* Add the missing preview model access rule and fix preview SCSS compilation.
+
 ## 20.0.1.2.4 (2026-12-07)
 
 * Add the WhatsApp-style `+ variable`  inserter to template body fields with

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Part of Uniom Messaging Gateway for Odoo. See LICENSE file for full
+     copyright and licensing details. -->
+<odoo>
+    <record id="uniom_template_preview_view_form" model="ir.ui.view">
+        <field name="name">uniom.template.preview.form</field>
+        <field name="model">uniom.template.preview</field>
+        <field name="arch" type="xml">
+            <form string="Template Preview">
+                <sheet>
+                    <field name="preview_html" nolabel="1" readonly="1"/>
+                </sheet>
+                <footer>
+                    <button special="cancel" string="Close" class="btn-secondary" data-hotkey="z"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="uniom_template_preview_action" model="ir.actions.act_window">
+        <field name="name">Template Preview</field>
+        <field name="res_model">uniom.template.preview</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="uniom_template_preview_view_form"/>
+        <field name="target">new</field>
+        <field name="context">{'default_template_id': active_id}</field>
+    </record>
+
+    <template id="template_message_preview" name="Uniom Template Preview">
+        <div class="o_uniom_template_preview">
+            <div class="o_uniom_template_preview_card">
+                <div t-if="header_text" class="o_uniom_template_preview_header" t-out="header_text"/>
+                <div class="o_uniom_template_preview_body" t-out="body"/>
+                <div t-if="footer_text" class="o_uniom_template_preview_footer" t-out="footer_text"/>
+                <div t-if="buttons" class="o_uniom_template_preview_buttons">
+                    <t t-foreach="buttons" t-as="button">
+                        <div class="o_uniom_template_preview_button">
+                            <i t-if="button['type'] == 'url'" class="oi" data-icon="open_in_new" aria-hidden="true"/>
+                            <i t-elif="button['type'] == 'phone_number'" class="oi" data-icon="phone" aria-hidden="true"/>
+                            <i t-else="" class="oi" data-icon="reply" aria-hidden="true"/>
+                            <span t-out="button['name']"/>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </div>
+    </template>
+</odoo>

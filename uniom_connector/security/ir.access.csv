@@ -22,3 +22,4 @@ uniom_chat_company_rule,Uniom chat: multi-company,uniom.chat,,crud,"['|', ('comp
 uniom_template_company_rule,Uniom template: multi-company,uniom.template,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
 access_uniom_template_button_manager,uniom.template.button.manager,uniom.template.button,uniom_connector.group_uniom_manager,crud,
 access_uniom_template_button_user,uniom.template.button.user,uniom.template.button,uniom_connector.group_uniom_user,r,
+access_uniom_template_preview_user,uniom.template.preview.user,uniom.template.preview,uniom_connector.group_uniom_user,crud,

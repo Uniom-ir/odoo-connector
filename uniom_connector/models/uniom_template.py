@@ -784,13 +784,13 @@ class UniomTemplate(models.Model):
         if not records:
             raise UserError(_("Create at least one record of %s first.", self.model_id.name))
         return {
-            "type": "ir.actions.client",
-            "tag": "display_notification",
-            "params": {
-                "title": _("Uniom template preview"),
-                "message": self._render_for(records, use_demo=True)[records.id][:350],
-                "sticky": True,
-            },
+            "type": "ir.actions.act_window",
+            "name": _("Template Preview"),
+            "res_model": "uniom.template.preview",
+            "view_mode": "form",
+            "views": [[False, "form"]],
+            "target": "new",
+            "context": {"default_template_id": self.id},
         }
 
     def action_reset_to_draft(self):
