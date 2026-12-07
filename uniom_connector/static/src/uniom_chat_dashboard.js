@@ -237,6 +237,8 @@ export class UniomChatDashboard extends Component {
             recentEmojis: [],
             recording: false,
             recordSeconds: 0,
+            selectionMode: false,
+            selectedMessageIds: [],
             profileOpen: false,
             profileTab: "media",
             profilePartner: null,
@@ -269,6 +271,7 @@ export class UniomChatDashboard extends Component {
                     this.closeEmojiPanel();
                     this.closeChatMenu();
                     this.cancelEdit();
+                    this.cancelSelection();
                     this.closeConfirmDialog();
                 }
                 if (this.state.lightbox) {
@@ -372,6 +375,9 @@ export class UniomChatDashboard extends Component {
             copy: _t("Copy text"),
             copyDone: _t("Copied to the clipboard"),
             copyLink: _t("Copy message link"),
+            select: _t("Select"),
+            selectedMessages: _t("selected messages"),
+            deleteSelected: _t("Delete selected"),
             forward: _t("Forward"),
             forwardTitle: _t("Forward to"),
             forwardSearch: _t("Search conversations"),
@@ -2872,13 +2878,14 @@ export class UniomChatDashboard extends Component {
             !message.deleted;
         const canDelete = !message.optimistic;
         const canForward = !message.optimistic && !message.deleted;
+        const canSelect = !message.optimistic;
         const canReply =
             !message.optimistic && !message.deleted && Boolean(message.uniom_message_id);
         const canPin =
             !message.optimistic && !message.deleted && Boolean(message.uniom_message_id);
         const itemCount =
             1 + Number(canCopy) + Number(canEdit) + Number(canDelete) +
-            Number(canForward) + Number(canReply) + Number(canPin);
+            Number(canForward) + Number(canReply) + Number(canPin) + Number(canSelect);
         const menuHeight = 8 + itemCount * 32;
         this.state.menu = {
             message,
@@ -2888,6 +2895,7 @@ export class UniomChatDashboard extends Component {
             canEdit,
             canDelete,
             canForward,
+            canSelect,
             canReply,
             canPin,
             pinned: Boolean(message.is_pinned),
@@ -2995,13 +3003,94 @@ export class UniomChatDashboard extends Component {
         }
     }
 
+    startSelection(message) {
+        this.closeMessageMenu();
+        if (!message || message.optimistic) {
+            return;
+        }
+        this.state.selectionMode = true;
+        this.state.selectedMessageIds = [message.id];
+    }
+
+    toggleMessageSelection(message) {
+        if (!this.state.selectionMode) {
+            return;
+        }
+        const selected = this.state.selectedMessageIds || [];
+        this.state.selectedMessageIds = selected.includes(message.id)
+            ? selected.filter((id) => id !== message.id)
+            : [...selected, message.id];
+        if (!this.state.selectedMessageIds.length) {
+            this.cancelSelection();
+        }
+    }
+
+    messageSelected(message) {
+        return (this.state.selectedMessageIds || []).includes(message.id);
+    }
+
+    cancelSelection() {
+        this.state.selectionMode = false;
+        this.state.selectedMessageIds = [];
+    }
+
+    selectedMessages() {
+        const ids = new Set(this.state.selectedMessageIds || []);
+        return this.state.messages.filter((message) => ids.has(message.id));
+    }
+
+    async deleteSelectedMessages() {
+        const messages = this.selectedMessages();
+        if (!messages.length) {
+            return;
+        }
+        try {
+            for (const message of messages) {
+                await this.orm.call("uniom.message", "action_delete_message", [[message.id]]);
+            }
+        } catch (error) {
+            this.notifyError(error);
+            return;
+        }
+        this.cancelSelection();
+        await Promise.all([this.refreshSidebar(), this.syncThread()]);
+    }
+
+    openForwardSelection() {
+        const messages = this.selectedMessages();
+        if (!messages.length) {
+            return;
+        }
+        this.state.forward = {
+            message: messages[0],
+            messages,
+            busy: false,
+            query: "",
+            selected: [],
+        };
+    }
+
+    selectFromMenu() {
+        const menu = this.state.menu;
+        if (!menu) {
+            return;
+        }
+        this.startSelection(menu.message);
+    }
+
     openForward() {
         const menu = this.state.menu;
         this.closeMessageMenu();
         if (!menu || !menu.canForward) {
             return;
         }
-        this.state.forward = { message: menu.message, busy: false, query: "", selected: [] };
+        this.state.forward = {
+            message: menu.message,
+            messages: [menu.message],
+            busy: false,
+            query: "",
+            selected: [],
+        };
     }
 
     closeForward() {
@@ -3053,17 +3142,21 @@ export class UniomChatDashboard extends Component {
         }
         forward.busy = true;
         const chatIds = [...forward.selected];
+        const messages = forward.messages || [forward.message];
         try {
-            await this.orm.call("uniom.message", "action_forward", [
-                [forward.message.id],
-                chatIds,
-            ]);
+            for (const message of messages) {
+                await this.orm.call("uniom.message", "action_forward", [
+                    [message.id],
+                    chatIds,
+                ]);
+            }
         } catch (error) {
             forward.busy = false;
             this.notifyError(error);
             return;
         }
         this.state.forward = null;
+        this.cancelSelection();
         this.notificationService.add(this.labels.forwarded, { type: "success" });
         await this.refreshSidebar();
         if (chatIds.includes(this.state.activeId)) {

@@ -1095,6 +1095,12 @@ msgstr "حذف گفتگو"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Delete selected"
+msgstr "حذف انتخاب‌شده‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Delete this message from the messenger?"
 msgstr "این پیام از پیام‌رسان حذف شود؟"
 
@@ -3591,6 +3597,12 @@ msgstr "تعداد دیده‌شده از getMessageStates."
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Select"
+msgstr "انتخاب"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Select a conversation to start chatting."
 msgstr "برای شروع گفتگو یک مکالمه را انتخاب کنید."
 
@@ -5360,6 +5372,12 @@ msgstr ""
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "selected"
 msgstr "انتخاب‌شده"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "selected messages"
+msgstr "پیام انتخاب‌شده"
 
 #. module: uniom_connector
 #. odoo-python
