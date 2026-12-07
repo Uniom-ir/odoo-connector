@@ -1,5 +1,9 @@
 # Changelog
 
+## 18.0.2.1.7 (2026-12-07)
+
+* Fix the corrupted manifest version key introduced by the 2.1.5/2.1.6 release bump.
+
 ## 18.0.2.1.6 (2026-12-07)
 
 * Fall back to profile-photo URLs for platforms that refuse getFile.
