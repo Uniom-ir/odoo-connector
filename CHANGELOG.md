@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.13 (2026-12-07)
+
+* Restore channel posts as clean media cards (image + in-bubble caption + time) and remove the conflicting transparent/loose-bubble rules.
+
 ## 20.0.1.2.12 (2026-12-07)
 
 * Add manager-only conversation deletion with gateway cleanup and explicit access checks, plus chat-menu delete actions.
