@@ -764,12 +764,29 @@ class UniomChat(models.Model):
         sizes = (photos.get("photos") or [[]])[0] if isinstance(photos, dict) else []
         best = max(sizes, key=lambda s: (s.get("file_size") or 0), default=None) or {}
         file_id = best.get("file_id")
+        remote_url = (
+            best.get("url")
+            or best.get("photo_url")
+            or (photos.get("photo_url") if isinstance(photos, dict) else False)
+        )
         if not file_id:
+            self.write(
+                {
+                    "messenger_photo_url": remote_url or False,
+                    "messenger_photo_updated_at": fields.Datetime.now(),
+                }
+            )
             return True
         try:
             content = self.connection_id.sudo()._download_file_bytes(file_id)
         except Exception:  # noqa: BLE001 - download failures just skip
             _logger.info("Uniom: photo download failed for chat %s", self.id, exc_info=True)
+            self.write(
+                {
+                    "messenger_photo_url": remote_url or False,
+                    "messenger_photo_updated_at": fields.Datetime.now(),
+                }
+            )
             return True
         if content:
             self.write(

@@ -1,5 +1,9 @@
 # Changelog
 
+## 19.0.2.1.6 (2026-12-07)
+
+* Fall back to profile-photo URLs for platforms that refuse getFile.
+
 ## 19.0.2.1.5 (2026-12-07)
 
 * Fix on-open message-state sync (model RPC argument) and debounce member search.
