@@ -704,7 +704,7 @@
         }
 
         .o_uniom_ticks.o_read {
-            color: $o-brand-primary;
+            color: #3390ec;
         }
 
         .o_uniom_edited {
@@ -1454,6 +1454,7 @@
     }
     .o_uniom_entity_action {
         display: inline;
+        color: $o-brand-primary;
         margin: 0;
         padding: 0;
         border: 0;
@@ -2211,7 +2212,7 @@
         color: var(--sp-secondary);
 
         &.o_read {
-            color: var(--sp-primary);
+            color: #3390ec;
         }
     }
 
