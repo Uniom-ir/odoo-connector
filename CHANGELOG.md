@@ -1,5 +1,9 @@
 # Changelog
 
+## 18.0.2.1.5 (2026-12-07)
+
+* Fix recorded voice-note uploads by passing an explicit voice kind through the attachment RPC.
+
 ## 18.0.2.1.4 (2026-12-07)
 
 * Port the Splus chat shell: in-chat search, members modal, thread cache, deep links, polls, voice recording/waveform, channel views.

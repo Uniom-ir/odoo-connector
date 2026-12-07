@@ -470,6 +470,18 @@ class UniomMessage(models.Model):
                 },
             )
             message_kind = "poll"
+        elif message_kind == "voice" and attachment:
+            result = connection._call(
+                "sendVoice",
+                payload={"chat_id": self.chat_id, "caption": (self.body or "")[:1024] or None},
+                files={
+                    "voice": (
+                        attachment.name or "voice.webm",
+                        attachment.raw,
+                        attachment.mimetype or "audio/webm",
+                    )
+                },
+            )
         elif attachment:
             mimetype = (attachment.mimetype or "").lower().split(";")[0].strip()
             method, file_field, message_kind = "sendDocument", "document", "document"

@@ -1291,7 +1291,7 @@ export class UniomChatDashboard extends Component {
         await this.sendFile(file, caption);
     }
 
-    async sendFile(file, caption = "", clearInput = true) {
+    async sendFile(file, caption = "", clearInput = true, messageKind = null) {
         const chatId = this.state.activeId;
         if (!file || !chatId || this.state.uploading) {
             return;
@@ -1303,7 +1303,7 @@ export class UniomChatDashboard extends Component {
                 "uniom.chat",
                 "action_send_dashboard_attachment",
                 [[chatId]],
-                { attachment_id: attachment.id, caption }
+                { attachment_id: attachment.id, caption, message_kind: messageKind }
             );
             const failed =
                 result &&
@@ -1439,7 +1439,7 @@ export class UniomChatDashboard extends Component {
     }
 
     async sendVoiceFile(file) {
-        await this.sendFile(file, "", false);
+        await this.sendFile(file, "", false, "voice");
     }
 
     formatRecordDuration() {

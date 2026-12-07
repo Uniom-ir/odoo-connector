@@ -228,10 +228,11 @@ class UniomChat(models.Model):
     # ------------------------------------------------------------------
     # Reply from the thread view / chat dashboard
     # ------------------------------------------------------------------
-    def _queue_outbound(self, body, attachment=None, extra_values=None):
+    def _queue_outbound(self, body, attachment=None, extra_values=None, message_kind=None):
         """Queue one outbound message through this conversation and attempt
         immediate delivery. Returns the uniom.message record."""
         self.ensure_one()
+        kind_override = message_kind
         chat_id = canonicalize_chat_id(self.chat_id)
         if not chat_id:
             raise UserError(
@@ -263,9 +264,11 @@ class UniomChat(models.Model):
             values.update(
                 {
                     "attachment_id": attachment.id,
-                    "message_kind": message_kind,
+                    "message_kind": kind_override or message_kind,
                 }
             )
+        if kind_override:
+            values["message_kind"] = kind_override
         if extra_values:
             values.update(extra_values)
         message = self.env["uniom.message"].create(values)
@@ -302,7 +305,9 @@ class UniomChat(models.Model):
         message = self._queue_outbound(body)
         return message.read(["state", "error_message"])[0]
 
-    def action_send_dashboard_attachment(self, attachment_id, caption=""):
+    def action_send_dashboard_attachment(
+        self, attachment_id, caption="", message_kind=None
+    ):
         """Send a file from the OWL chat dashboard (client action)."""
         self.ensure_one()
         try:
@@ -324,7 +329,9 @@ class UniomChat(models.Model):
         if attachment.create_uid != self.env.user:
             raise UserError(_("Invalid attachment."))
         message = self._queue_outbound(
-            (caption or "").strip()[:1024], attachment=attachment
+            (caption or "").strip()[:1024],
+            attachment=attachment,
+            message_kind=message_kind if message_kind in ("voice", "audio") else None,
         )
         return message.read(["state", "error_message"])[0]
 
