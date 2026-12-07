@@ -1038,6 +1038,12 @@
                 <i class="oi" data-icon="mark_email_unread" aria-hidden="true"/>
                 <span t-out="this.labels.markUnread"/>
             </button>
+            <button t-if="this.canDeleteChat" type="button"
+                    class="o_uniom_msg_menu_item o_danger" role="menuitem"
+                    t-on-click="this.deleteChatFromMenu">
+                <i class="oi" data-icon="delete" aria-hidden="true"/>
+                <span t-out="this.labels.deleteChat"/>
+            </button>
             <button t-if="this.canLeaveActiveChat" type="button"
                     class="o_uniom_msg_menu_item o_danger" role="menuitem"
                     t-on-click="this.leaveChatFromMenu">

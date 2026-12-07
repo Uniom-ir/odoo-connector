@@ -848,6 +848,12 @@ msgid "Content"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Conversation deleted."
+msgstr ""
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Conversation marked as unread"
@@ -1083,6 +1089,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Delete selected"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Delete this conversation from Odoo and the messenger?"
 msgstr ""
 
 #. module: uniom_connector
@@ -2684,6 +2696,12 @@ msgstr ""
 msgid ""
 "Only HTTPS gateway URLs are accepted (credentials and message content travel"
 " in the clear over HTTP)."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Only Uniom managers can delete conversations."
 msgstr ""
 
 #. module: uniom_connector

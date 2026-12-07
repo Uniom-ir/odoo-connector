@@ -28,6 +28,7 @@ const CHAT_FIELDS = [
     "last_message_preview",
     "last_message_author",
     "last_message_seen_state",
+    "can_delete",
     "last_message_date",
     "last_message_kind",
     "last_message_attachment_id",
@@ -1827,9 +1828,42 @@ export class UniomChatDashboard extends Component {
         this.openChatMenu(ev, this.state.activeChat);
     }
 
+    get canDeleteChat() {
+        const chat = (this.state.chatMenu && this.state.chatMenu.chat) || this.state.activeChat;
+        return Boolean(chat && chat.can_delete);
+    }
+
     get canLeaveActiveChat() {
         const chat = (this.state.chatMenu && this.state.chatMenu.chat) || this.state.activeChat;
         return Boolean(chat && ["group", "supergroup", "channel"].includes(chat.chat_type));
+    }
+
+    async deleteChatFromMenu() {
+        const chat = this.state.chatMenu && this.state.chatMenu.chat;
+        if (!chat) {
+            return;
+        }
+        this.closeChatMenu();
+        this.dialogService.add(ConfirmationDialog, {
+            title: _t("Delete chat"),
+            body: _t("Delete this conversation from Odoo and the messenger?"),
+            confirmLabel: _t("Delete"),
+            cancelLabel: _t("Cancel"),
+            confirm: async () => {
+                try {
+                    await this.orm.call("uniom.chat", "action_delete_chat", [[chat.id]]);
+                    if (this.state.activeId === chat.id) {
+                        this.state.activeId = null;
+                        this.state.activeChat = null;
+                        this.state.messages = [];
+                        this.updateRoute(null);
+                    }
+                    await this.refreshSidebar();
+                } catch (error) {
+                    this.notifyError(error);
+                }
+            },
+        });
     }
 
     async leaveChatFromMenu() {

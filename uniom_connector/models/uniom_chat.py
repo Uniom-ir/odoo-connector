@@ -82,6 +82,7 @@ class UniomChat(models.Model):
     last_message_state = fields.Char(readonly=True)
     last_message_seen_state = fields.Char(readonly=True)
     last_message_author = fields.Char(readonly=True)
+    can_delete = fields.Boolean(compute="_compute_can_delete")
     last_seen_label = fields.Char(help="Verbatim last-activity label from the gateway.")
     last_seen_at = fields.Datetime()
     last_seen_is_exact = fields.Boolean(default=False)
@@ -123,6 +124,11 @@ class UniomChat(models.Model):
     # searching display_name uses the inherited _search_display_name, which
     # ORs the fields below for positive operators and ANDs them for negative
     # ones (see _rec_names_search on the class).
+
+    def _compute_can_delete(self):
+        is_manager = self.env.user.has_group("uniom_connector.group_uniom_manager")
+        for chat in self:
+            chat.can_delete = is_manager
 
     @api.depends("messenger_photo", "messenger_photo_url", "partner_id", "partner_id.image_1920")
     def _compute_avatar_url(self):
@@ -589,6 +595,28 @@ class UniomChat(models.Model):
             "view_mode": "form",
             "views": [[False, "form"]],
             "target": "current",
+        }
+
+    def action_delete_chat(self):
+        """Delete the conversation on the gateway and locally.
+
+        Deleting is destructive and is restricted to connector managers; the
+        regular user ACL deliberately only grants create/read/write.
+        """
+        self.ensure_one()
+        if not self.env.user.has_group("uniom_connector.group_uniom_manager"):
+            raise UserError(_("Only Uniom managers can delete conversations."))
+        self.check_access("unlink")
+        self.connection_id.sudo()._call("deleteChat", {"chat_id": self.chat_id})
+        self.unlink()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "type": "success",
+                "message": _("Conversation deleted."),
+                "next": {"type": "ir.actions.client", "tag": "reload"},
+            },
         }
 
     def action_leave_chat(self):

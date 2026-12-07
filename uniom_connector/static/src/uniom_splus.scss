@@ -2620,3 +2620,7 @@
 .o_uniom_chat .o_uniom_bubble_row.o_uniom_channel_post .o_uniom_bubble:has(.o_uniom_photo) {
     padding: 0;
 }
+
+.o_uniom_chat .o_uniom_bubble_row.o_uniom_channel_post .o_uniom_bubble_body {
+    text-align: start;
+}

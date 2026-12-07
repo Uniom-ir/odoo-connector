@@ -1,5 +1,10 @@
 # Changelog
 
+## 20.0.1.2.12 (2026-12-07)
+
+* Add manager-only conversation deletion with gateway cleanup and explicit access checks, plus chat-menu delete actions.
+* Finish channel post caption alignment and translations.
+
 ## 20.0.1.2.11 (2026-12-07)
 
 * Render channels as centered media-first post cards with captions on the wallpaper, without the per-post sender header or white frame.

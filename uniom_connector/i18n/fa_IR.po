@@ -909,6 +909,12 @@ msgid "Content"
 msgstr "محتوا"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Conversation deleted."
+msgstr "گفتگو حذف شد."
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Conversation marked as unread"
@@ -1154,6 +1160,12 @@ msgstr "حذف گفتگو"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Delete selected"
 msgstr "حذف انتخاب‌شده‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Delete this conversation from Odoo and the messenger?"
+msgstr "این گفتگو از اودو و پیام‌رسان حذف شود؟"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2802,6 +2814,12 @@ msgid ""
 msgstr ""
 "فقط نشانی‌های HTTPS برای دروازه پذیرفته می‌شود (روی HTTP اعتبارنامه و متن "
 "پیام آشکارا منتقل می‌شود)."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Only Uniom managers can delete conversations."
+msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
