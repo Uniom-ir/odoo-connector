@@ -131,6 +131,7 @@ class UniomMessage(models.Model):
             ("location", "Location"),
             ("contact", "Contact"),
             ("poll", "Poll"),
+            ("service", "Service message"),
             ("unknown", "Unsupported"),
         ],
         default="text",

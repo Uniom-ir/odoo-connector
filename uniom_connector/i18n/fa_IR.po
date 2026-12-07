@@ -98,6 +98,18 @@ msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "%(name)s left the conversation"
+msgstr "%(name)s گفتگو را ترک کرد"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "%(names)s joined the conversation"
+msgstr "%(names)s به گفتگو پیوست"
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_chat.py:0
 msgid ""
 "%(sent)s reply(ies) sent, %(failed)s failed — see the message log for the "
@@ -228,6 +240,12 @@ msgstr "مخاطب به نام و شماره تلفن نیاز دارد."
 #: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "A dynamic button variable name must match its button text."
 msgstr "نام متغیر دکمه پویا باید با متن دکمه یکسان باشد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "A message was pinned"
+msgstr "یک پیام سنجاق شد"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
@@ -696,6 +714,12 @@ msgid "Channel"
 msgstr "کانال"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Channel created"
+msgstr "کانال ساخته شد"
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Channels"
@@ -891,9 +915,21 @@ msgid "Conversation marked as unread"
 msgstr "گفتگو خوانده‌نشده علامت خورد"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Conversation renamed to %(title)s"
+msgstr "نام گفتگو به %(title)s تغییر کرد"
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__chat_session_id
 msgid "Conversation this message belongs to (kept for history)."
 msgstr "گفتگویی که این پیام به آن تعلق دارد (برای تاریخچه)."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Conversation updated"
+msgstr "گفتگو به‌روزرسانی شد"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -1619,6 +1655,12 @@ msgid "Group"
 msgstr "گروه"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Group created"
+msgstr "گروه ساخته شد"
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Groups"
@@ -1904,6 +1946,11 @@ msgid "Last Message Attachment"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_author
+msgid "Last Message Author"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_date
 msgid "Last Message Date"
 msgstr "تاریخ آخرین پیام"
@@ -1922,6 +1969,11 @@ msgstr "نوع آخرین پیام"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_preview
 msgid "Last Message Preview"
 msgstr "پیش‌نمایش آخرین پیام"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_seen_state
+msgid "Last Message Seen State"
+msgstr ""
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_state
@@ -3853,6 +3905,11 @@ msgid ""
 msgstr ""
 "جار کوکی requests.Session سریال‌شده (شامل کوکی‌های HttpOnly دروازه). فقط "
 "موقت: هرگز به اتصال کپی نمی‌شود."
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_message__message_kind__service
+msgid "Service message"
+msgstr "پیام سیستمی"
 
 #. module: uniom_connector
 #. odoo-javascript

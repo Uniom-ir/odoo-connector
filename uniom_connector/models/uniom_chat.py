@@ -80,6 +80,8 @@ class UniomChat(models.Model):
     last_message_kind = fields.Char()
     last_message_direction = fields.Char(readonly=True)
     last_message_state = fields.Char(readonly=True)
+    last_message_seen_state = fields.Char(readonly=True)
+    last_message_author = fields.Char(readonly=True)
     last_seen_label = fields.Char(help="Verbatim last-activity label from the gateway.")
     last_seen_at = fields.Datetime()
     last_seen_is_exact = fields.Boolean(default=False)
@@ -233,6 +235,12 @@ class UniomChat(models.Model):
                 "last_message_kind": message.message_kind or "text",
                 "last_message_direction": message.direction or "out",
                 "last_message_state": message.state or "sent",
+                "last_message_seen_state": message.seen_state or "unknown",
+                "last_message_author": (
+                    message.sender_name
+                    if message.direction == "in"
+                    else self.env.user.name
+                ) or "",
             }
         )
 

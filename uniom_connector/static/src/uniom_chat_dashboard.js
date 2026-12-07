@@ -26,6 +26,8 @@ const CHAT_FIELDS = [
     "messenger_photo_url",
     "avatar_url",
     "last_message_preview",
+    "last_message_author",
+    "last_message_seen_state",
     "last_message_date",
     "last_message_kind",
     "last_message_attachment_id",
@@ -403,6 +405,7 @@ export class UniomChatDashboard extends Component {
             forwardSearch: _t("Search conversations"),
             selected: _t("selected"),
             forwarded: _t("Message forwarded"),
+            you: _t("You"),
             markUnread: _t("Mark as unread"),
             markedUnread: _t("Conversation marked as unread"),
             deletedMessage: _t("This message was deleted"),
@@ -3392,6 +3395,19 @@ export class UniomChatDashboard extends Component {
         this.state.forward = null;
     }
 
+    get forwardPreviewText() {
+        const forward = this.state.forward;
+        const messages = (forward && forward.messages) || [];
+        const text = messages
+            .map((message) => (message.body || "").trim())
+            .filter(Boolean)
+            .join("\n");
+        if (!text) {
+            return this.labels.forwardTitle;
+        }
+        return text.length > 140 ? `${text.slice(0, 140)}...` : text;
+    }
+
     get forwardChats() {
         const forward = this.state.forward;
         if (!forward) {
@@ -4235,6 +4251,24 @@ export class UniomChatDashboard extends Component {
             unknown: labels.unknown,
         };
         return map[kind] || labels.unknown;
+    }
+
+    chatPreviewAuthor(chat) {
+        if (!["group", "supergroup"].includes(chat.chat_type)) {
+            return "";
+        }
+        if (chat.last_message_direction === "out") {
+            return this.labels.you;
+        }
+        return chat.last_message_author || "";
+    }
+
+    chatPreviewSeen(chat) {
+        return ["delivered", "read", "seen"].includes(chat.last_message_seen_state);
+    }
+
+    chatPreviewRead(chat) {
+        return ["read", "seen"].includes(chat.last_message_seen_state);
     }
 
     chatPreview(chat) {

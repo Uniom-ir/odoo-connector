@@ -2559,7 +2559,46 @@
 }
 
 .o_uniom_forward_modal {
-    inline-size: 440px;
+    inline-size: 480px;
+    max-block-size: 76vh;
+    border-radius: 18px;
+}
+
+.o_uniom_forward_message {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 10px 12px 0;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: rgba($o-brand-primary, 0.06);
+    color: $o-main-text-color;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+
+    .oi {
+        margin-block-start: 2px;
+        color: $o-brand-primary;
+    }
+}
+
+.o_uniom_forward_modal .o_uniom_modal_empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 28px 16px;
+
+    p {
+        margin: 0;
+    }
+}
+
+.o_uniom_empty_icon {
+    font-size: 1.75rem;
+    opacity: 0.45;
 }
 
 .o_uniom_forward_search {
@@ -2663,4 +2702,30 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.o_uniom_bubble_row.o_uniom_row_service {
+    justify-content: center;
+
+    .o_uniom_bubble {
+        max-inline-size: 80%;
+        background: transparent;
+        box-shadow: none;
+        color: var(--body-color, #{$o-main-text-color});
+        text-align: center;
+        font-size: 0.8125rem;
+    }
+    .o_uniom_bubble_meta,
+    .o_uniom_bubble_tools,
+    .o_uniom_reply_preview,
+    .o_uniom_bubble_reactions,
+    .o_uniom_bubble_sender {
+        display: none !important;
+    }
+    .o_uniom_bubble {
+        margin-inline: auto;
+    }
+    .o_uniom_bubble_body {
+        text-align: center;
+    }
 }

@@ -97,6 +97,18 @@ msgstr " فشل %s وأُضيف إلى قائمة الانتظار أو عُلّ
 
 #. module: uniom_connector
 #. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "%(name)s left the conversation"
+msgstr "غادر %(name)s المحادثة"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "%(names)s joined the conversation"
+msgstr "انضم %(names)s إلى المحادثة"
+
+#. module: uniom_connector
+#. odoo-python
 #: code:addons/uniom_connector/models/uniom_chat.py:0
 msgid ""
 "%(sent)s reply(ies) sent, %(failed)s failed — see the message log for the "
@@ -227,6 +239,12 @@ msgstr "جهة الاتصال تحتاج إلى اسم ورقم هاتف."
 #: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "A dynamic button variable name must match its button text."
 msgstr "يجب أن يطابق اسم متغير الزر الديناميكي نص الزر."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "A message was pinned"
+msgstr "تم تثبيت رسالة"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
@@ -695,6 +713,12 @@ msgid "Channel"
 msgstr "قناة"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Channel created"
+msgstr "تم إنشاء القناة"
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Channels"
@@ -890,9 +914,21 @@ msgid "Conversation marked as unread"
 msgstr "تم وضع علامة غير مقروء على المحادثة"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Conversation renamed to %(title)s"
+msgstr "أُعيدت تسمية المحادثة إلى %(title)s"
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__chat_session_id
 msgid "Conversation this message belongs to (kept for history)."
 msgstr "المحادثة التي تنتمي إليها هذه الرسالة (للأرشيف)."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Conversation updated"
+msgstr "تم تحديث المحادثة"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -1614,6 +1650,12 @@ msgid "Group"
 msgstr "مجموعة"
 
 #. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Group created"
+msgstr "تم إنشاء المجموعة"
+
+#. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Groups"
@@ -1898,6 +1940,11 @@ msgid "Last Message Attachment"
 msgstr ""
 
 #. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_author
+msgid "Last Message Author"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_date
 msgid "Last Message Date"
 msgstr "تاريخ آخر رسالة"
@@ -1916,6 +1963,11 @@ msgstr "نوع آخر رسالة"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_preview
 msgid "Last Message Preview"
 msgstr "معاينة آخر رسالة"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_seen_state
+msgid "Last Message Seen State"
+msgstr ""
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_state
@@ -3836,6 +3888,11 @@ msgid ""
 msgstr ""
 "وعاء كوكيز requests.Session مسلسل (يشمل كوكيز البوابة HttpOnly). مؤقت فقط: "
 "لا يُنسخ إلى اتصال أبداً."
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_message__message_kind__service
+msgid "Service message"
+msgstr "رسالة نظام"
 
 #. module: uniom_connector
 #. odoo-javascript

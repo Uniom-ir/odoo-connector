@@ -201,10 +201,15 @@
                                            class="oi o_uniom_preview_icon" t-att-data-icon="this.lastKindIcon(chat)"
                                            role="img" t-att-aria-label="this.lastKindLabel(chat)"/>
                                         <span t-if="this.lastDirectionIsOut(chat)" class="o_uniom_preview_tick"
-                                              t-att-title="this.labels.sent">
+                                              t-att-class="{ o_read: this.chatPreviewRead(chat) }"
+                                              t-att-title="this.chatPreviewSeen(chat) ? this.labels.delivered : this.labels.sent">
                                             <i class="oi" data-icon="check" aria-hidden="true"/>
-                                            <i class="oi" data-icon="check" aria-hidden="true"/>
+                                            <i t-if="this.chatPreviewSeen(chat)" class="oi"
+                                               data-icon="check" aria-hidden="true"/>
                                         </span>
+                                        <span t-if="this.chatPreviewAuthor(chat)"
+                                              class="o_uniom_preview_author"
+                                              t-out="this.chatPreviewAuthor(chat) + ': '"/>
                                         <span class="o_uniom_preview_text"
                                               t-out="this.chatPreview(chat)"/>
                                     </span>
@@ -459,7 +464,7 @@
                             <div t-if="msg.showDay" class="o_uniom_day">
                                 <span class="o_uniom_day_label" t-out="msg.dayLabel"/>
                             </div>
-                            <div t-att-class="'o_uniom_bubble_row ' + this.bubbleSide(msg.direction)">
+                            <div t-att-class="'o_uniom_bubble_row ' + this.bubbleSide(msg.direction) + (msg.message_kind === 'service' ? ' o_uniom_row_service' : '')">
                                 <div t-att-class="'o_uniom_bubble ' + (msg.direction === 'in' ? 'in' : 'out') + (msg.optimistic ? ' o_uniom_bubble_pending' : '') + (msg.is_pinned ? ' o_uniom_bubble_is_pinned' : '') + (msg.groupStart ? ' o_group_start' : '') + (msg.groupEnd ? ' o_group_end' : '') + (msg.attachments.length &amp;&amp; !msg.showBody &amp;&amp; (msg.attachments[0].isImage || msg.attachments[0].isVideo) ? ' o_uniom_media_only' : '') + (this.messageSelected(msg) ? ' o_uniom_selected' : '')"
                                      t-att-data-uniom-message-id="msg.id"
                                      t-on-contextmenu="(ev) => this.openMessageMenu(ev, msg)"
@@ -660,7 +665,8 @@
                                                       t-att-title="this.seenTitle(msg)"
                                                       t-att-aria-label="this.seenTitle(msg)" role="img">
                                                     <i class="oi" data-icon="check" aria-hidden="true"/>
-                                                    <i class="oi" data-icon="check" aria-hidden="true"/>
+                                                    <i t-if="msg.seen_state === 'delivered' or msg.seen_state === 'read' or msg.seen_state === 'seen'"
+                                                       class="oi" data-icon="check" aria-hidden="true"/>
                                                 </span>
                                             </t>
                                             <t t-elif="msg.state === 'error'">
@@ -1258,6 +1264,10 @@
                         <i class="oi" data-icon="close" aria-hidden="true"/>
                     </button>
                 </header>
+                <div class="o_uniom_forward_message" dir="auto">
+                    <i class="oi" data-icon="forward" aria-hidden="true"/>
+                    <span t-out="this.forwardPreviewText"/>
+                </div>
                 <div class="o_uniom_forward_search">
                     <i class="oi" data-icon="search" aria-hidden="true"/>
                     <input type="search" t-att-value="this.state.forward.query"
@@ -1274,7 +1284,12 @@
                         <span class="o_uniom_forward_check" aria-hidden="true">
                             <i t-if="this.forwardChatSelected(chat.id)" class="oi" data-icon="check"/>
                         </span>
-                        <span class="o_uniom_avatar o_uniom_avatar_initials"
+                        <t t-if="this.chatAvatarUrl(chat) &amp;&amp; !this.state.brokenAvatars.includes(chat.id)">
+                            <img class="o_uniom_avatar" t-att-src="this.chatAvatarUrl(chat)"
+                                 t-att-alt="chat.display_name"
+                                 t-on-error="() => this.onAvatarError(chat.id)"/>
+                        </t>
+                        <span t-else="" class="o_uniom_avatar o_uniom_avatar_initials"
                               t-att-style="this.chatAvatarStyle(chat)">
                             <t t-if="this.chatInitials(chat)" t-out="this.chatInitials(chat)"/>
                             <i t-else="" class="oi" data-icon="forum" aria-hidden="true"/>
@@ -1285,8 +1300,10 @@
                                   t-out="this.chatPreview(chat)"/>
                         </span>
                     </button>
-                    <p t-if="!this.forwardChats.length" class="o_uniom_modal_empty text-muted"
-                       t-out="this.labels.emptyTitle"/>
+                    <div t-if="!this.forwardChats.length" class="o_uniom_modal_empty text-muted">
+                        <i class="oi o_uniom_empty_icon" data-icon="forum" aria-hidden="true"/>
+                        <p t-out="this.labels.emptyTitle"/>
+                    </div>
                 </div>
                 <div class="o_uniom_forward_footer">
                     <span t-if="this.state.forward.selected.length"

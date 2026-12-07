@@ -1142,9 +1142,56 @@ class UniomConnection(models.Model):
             return "contact"
         if message.get("poll"):
             return "poll"
+        if any(
+            message.get(key)
+            for key in (
+                "new_chat_members",
+                "left_chat_member",
+                "new_chat_title",
+                "new_chat_photo",
+                "delete_chat_photo",
+                "group_chat_created",
+                "supergroup_chat_created",
+                "channel_chat_created",
+                "pinned_message",
+            )
+        ):
+            return "service"
         if message.get("text") is not None or message.get("caption") is not None:
             return "text"
         return "unknown"
+
+    def _compose_service_body(self, message):
+        """Human label for join/leave/title service envelopes."""
+        members = message.get("new_chat_members") or []
+        names = []
+        for member in members:
+            if isinstance(member, dict):
+                name = " ".join(
+                    part for part in (member.get("first_name"), member.get("last_name")) if part
+                ).strip() or member.get("username") or ""
+            else:
+                name = str(member)
+            if name:
+                names.append(name)
+        if names:
+            return _("%(names)s joined the conversation", names=", ".join(names))
+        left = message.get("left_chat_member")
+        if isinstance(left, dict):
+            name = " ".join(
+                part for part in (left.get("first_name"), left.get("last_name")) if part
+            ).strip() or left.get("username") or ""
+            if name:
+                return _("%(name)s left the conversation", name=name)
+        if message.get("new_chat_title"):
+            return _("Conversation renamed to %(title)s", title=message["new_chat_title"])
+        if message.get("pinned_message"):
+            return _("A message was pinned")
+        if message.get("group_chat_created") or message.get("supergroup_chat_created"):
+            return _("Group created")
+        if message.get("channel_chat_created"):
+            return _("Channel created")
+        return _("Conversation updated")
 
     def _compose_message_body(self, message, kind):
         """Text/caption, or a readable label for media-only payloads."""
@@ -1153,6 +1200,8 @@ class UniomConnection(models.Model):
             # messengers cap texts around 4096 chars; keep hostile overlong
             # payloads from flooding the log and the chatter
             return text[:4096]
+        if kind == "service":
+            return self._compose_service_body(message)
         if kind == "photo":
             label = _("Photo")
         elif kind == "document":

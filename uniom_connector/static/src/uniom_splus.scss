@@ -2583,3 +2583,12 @@
 .o_uniom_chat .o_uniom_bubble:has(.o_uniom_photo) .o_uniom_photo {
     object-fit: contain;
 }
+
+.o_uniom_preview_tick.o_read {
+    color: var(--sp-primary, #3390ec);
+}
+
+.o_uniom_preview_author {
+    color: var(--sp-text-secondary, #707579);
+    font-weight: 600;
+}

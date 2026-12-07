@@ -1,5 +1,14 @@
 # Changelog
 
+## 20.0.1.2.7 (2026-12-07)
+
+* Rewrite the forward picker to match the Splus layout: message preview,
+  real avatars, empty state and a proper selection footer.
+* Show single/double/read chat-list ticks and sender prefixes in group
+  previews; keep bubble ticks aligned with delivered/read states.
+* Render group/channel service events (join, leave, rename, pin) as centered
+  system messages and translate the new strings.
+
 ## 20.0.1.2.6 (2026-12-07)
 
 * Render @mentions and #hashtags as actions: mentions resolve to a local
