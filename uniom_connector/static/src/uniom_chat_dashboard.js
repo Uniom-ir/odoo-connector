@@ -91,6 +91,7 @@ const PRESENCE_REFRESH_MS = 5 * 60 * 1000;
 const STATE_SYNC_MS = 60 * 1000;
 const SIDEBAR_WIDTH_KEY = "uniom_sidebar_width";
 const EMOJI_RECENT_KEY = "uniom_recent_emojis";
+const THREAD_CACHE_TTL_MS = 5 * 60 * 1000;
 const EMOJI_GROUP_KEYWORDS = {
     smileys: "smile happy sad face laugh cry angry kiss wink cool think",
     people: "hand heart love like thumb pray clap people body",
@@ -185,6 +186,7 @@ export class UniomChatDashboard extends Component {
         this._cancelRecording = false;
         this._manualUnread = new Set();
         this._attachmentCache = new Map();
+        this._threadCache = new Map();
         this._optionalChatFields = [];
         this._displayNameSearchable = false;
         this._locale = user.lang || "en-US";
@@ -709,6 +711,11 @@ export class UniomChatDashboard extends Component {
             return;
         }
         const isSame = this.state.activeId === chatId;
+        if (!isSame && this.state.activeId) {
+            this.cacheActiveThread();
+        }
+        const cached = this._threadCache.get(chatId);
+        const usableCache = cached && Date.now() - cached.at < THREAD_CACHE_TTL_MS;
         this.state.activeId = chatId;
         const listed = this.state.chats.find((chat) => chat.id === chatId);
         if (listed) {
@@ -717,9 +724,20 @@ export class UniomChatDashboard extends Component {
         this.updateRoute(chatId);
         if (!isSame) {
             this._attachmentCache = new Map();
-            this.state.messages = [];
-            this.state.hasMoreHistory = true;
-            await this.loadThread();
+            if (usableCache) {
+                this.state.messages = cached.messages;
+                this.state.hasMoreHistory = cached.hasMoreHistory;
+                this.state.loadingMessages = false;
+                await this.nextFrame();
+                if (this.threadRef()) {
+                    this.threadRef().scrollTop = cached.scrollTop || 0;
+                }
+                this.syncThread().catch(() => {});
+            } else {
+                this.state.messages = [];
+                this.state.hasMoreHistory = true;
+                await this.loadThread();
+            }
         }
         // clicking the conversation clears a manual "mark unread", exactly
         // like opening a chat in Telegram does
@@ -730,7 +748,23 @@ export class UniomChatDashboard extends Component {
         this.focusComposer();
     }
 
+    cacheActiveThread() {
+        const chatId = this.state.activeId;
+        if (!chatId) {
+            return;
+        }
+        this._threadCache.set(chatId, {
+            messages: this.state.messages,
+            hasMoreHistory: this.state.hasMoreHistory,
+            scrollTop: this.threadRef() ? this.threadRef().scrollTop : 0,
+            at: Date.now(),
+        });
+    }
+
     closeThread() {
+        if (this.state.activeId) {
+            this.cacheActiveThread();
+        }
         this.state.activeId = null;
         this.state.activeChat = null;
         this.state.messages = [];
@@ -810,6 +844,7 @@ export class UniomChatDashboard extends Component {
             }
             this.state.messages = messages;
             this.state.hasMoreHistory = rows.length >= THREAD_PAGE_SIZE;
+            this.cacheActiveThread();
             this.rememberLastDirection(chatId, messages);
             await this.nextFrame();
             if (savedScroll === undefined) {
@@ -896,6 +931,7 @@ export class UniomChatDashboard extends Component {
                 this.state.hasMoreHistory = rows.length >= THREAD_PAGE_SIZE;
             }
             this.rememberLastDirection(chatId, this.state.messages);
+            this.cacheActiveThread();
             await this.nextFrame();
             if (wasPinned) {
                 this.scrollToBottom();

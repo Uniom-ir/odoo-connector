@@ -1,5 +1,15 @@
 # Changelog
 
+## 20.0.1.2.3 (2026-12-07)
+
+* Keep the last visited thread and scroll position in memory so switching
+  conversations is instant instead of re-fetching the whole thread.
+* Fix poll modal option initialization and move the Create action into the
+  Splus-style modal header.
+* Group/channel Members tab, in-conversation message search, channel view
+  counts, historical media repair, and custom voice playback are included.
+* Release workflow now publishes tagged versions to GitHub Releases.
+
 ## 20.0.1.2.2 (2026-12-07)
 
 Splus parity, channel and delivery fixes:
