@@ -1,5 +1,9 @@
 # Changelog
 
+## 18.0.2.1.6 (2026-12-07)
+
+* Fall back to profile-photo URLs for platforms that refuse getFile.
+
 ## 18.0.2.1.5 (2026-12-07)
 
 * Fix recorded voice-note uploads by passing an explicit voice kind through the attachment RPC.
