@@ -654,9 +654,11 @@
                     </button>
                     <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_selection_delete"
                             t-on-click="this.deleteSelectedMessages"
-                            t-att-disabled="!this.state.selectedMessageIds.length"
+                            t-att-disabled="!this.state.selectedMessageIds.length || this.state.deletingSelection"
                             t-att-title="this.labels.deleteSelected" t-att-aria-label="this.labels.deleteSelected">
-                        <i class="oi" data-icon="delete" aria-hidden="true"/>
+                        <i class="oi" t-att-class="this.state.deletingSelection ? 'oi-spin' : ''"
+                           t-att-data-icon="this.state.deletingSelection ? 'progress_activity' : 'delete'"
+                           aria-hidden="true"/>
                     </button>
                 </div>
                 <footer t-if="!this.state.selectionMode" class="o_uniom_composer_wrap">

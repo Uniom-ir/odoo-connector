@@ -239,6 +239,7 @@ export class UniomChatDashboard extends Component {
             recordSeconds: 0,
             selectionMode: false,
             selectedMessageIds: [],
+            deletingSelection: false,
             profileOpen: false,
             profileTab: "media",
             profilePartner: null,
@@ -3039,21 +3040,35 @@ export class UniomChatDashboard extends Component {
         return this.state.messages.filter((message) => ids.has(message.id));
     }
 
-    async deleteSelectedMessages() {
+    deleteSelectedMessages() {
         const messages = this.selectedMessages();
-        if (!messages.length) {
+        if (!messages.length || this.state.deletingSelection) {
             return;
         }
-        try {
-            for (const message of messages) {
-                await this.orm.call("uniom.message", "action_delete_message", [[message.id]]);
-            }
-        } catch (error) {
-            this.notifyError(error);
-            return;
-        }
-        this.cancelSelection();
-        await Promise.all([this.refreshSidebar(), this.syncThread()]);
+        this.state.confirmDialog = {
+            title: this.labels.delete,
+            message: `${this.labels.deleteSelected}?`,
+            action: async () => {
+                if (this.state.deletingSelection) {
+                    return;
+                }
+                this.state.deletingSelection = true;
+                try {
+                    for (const message of messages) {
+                        await this.orm.call("uniom.message", "action_delete_message", [
+                            [message.id],
+                        ]);
+                    }
+                } catch (error) {
+                    this.notifyError(error);
+                    return;
+                } finally {
+                    this.state.deletingSelection = false;
+                }
+                this.cancelSelection();
+                await Promise.all([this.refreshSidebar(), this.syncThread()]);
+            },
+        };
     }
 
     openForwardSelection() {
