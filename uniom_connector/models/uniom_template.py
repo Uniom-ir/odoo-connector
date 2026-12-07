@@ -19,6 +19,10 @@ class UniomTemplate(models.Model):
     _order = "name"
 
     name = fields.Char(required=True, translate=True)
+    template_name = fields.Char(
+        help="Optional API-facing name, kept for parity with the WhatsApp "
+        "template editor. Uniom sends template bodies directly.",
+    )
     active = fields.Boolean(default=True)
     model_id = fields.Many2one(
         "ir.model",
@@ -42,6 +46,14 @@ class UniomTemplate(models.Model):
         copy=True,
         help="Map numbered placeholders ({{1}}, {{2}}, ...) to model fields, "
         "like the WhatsApp template Variables tab.",
+    )
+    button_ids = fields.One2many(
+        "uniom.template.button",
+        "template_id",
+        string="Buttons",
+        copy=True,
+        help="Optional buttons kept for parity with the WhatsApp template "
+        "editor; the Uniom API currently sends the body text only.",
     )
     lang_id = fields.Many2one(
         "res.lang",

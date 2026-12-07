@@ -4118,3 +4118,239 @@ msgstr "خطأ غير معروف"
 #: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "yes"
 msgstr "نعم"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Write a channel post"
+msgstr "كتابة منشور في القناة"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Views"
+msgstr "المشاهدات"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send voice message"
+msgstr "إرسال رسالة صوتية"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Record a voice message"
+msgstr "تسجيل رسالة صوتية"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Recording... tap send to stop"
+msgstr "جارٍ التسجيل... اضغط إرسال للإيقاف"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Microphone access is not available. Pick an audio file instead."
+msgstr "تعذر الوصول إلى الميكروفون. اختر ملفاً صوتياً بدلاً من ذلك."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copy message link"
+msgstr "نسخ رابط الرسالة"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search in this conversation"
+msgstr "بحث في هذه المحادثة"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No messages found"
+msgstr "لم يتم العثور على رسائل"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Question"
+msgstr "السؤال"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Answer options"
+msgstr "خيارات الإجابة"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Option"
+msgstr "خيار"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Add an option"
+msgstr "إضافة خيار"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Remove option"
+msgstr "إزالة الخيار"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Create"
+msgstr "إنشاء"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Members"
+msgstr "الأعضاء"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No members to show"
+msgstr "لا يوجد أعضاء لعرضهم"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Load more members"
+msgstr "تحميل المزيد من الأعضاء"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search members"
+msgstr "بحث عن الأعضاء"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "The poll could not be sent."
+msgstr "تعذّر إرسال الاستطلاع."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "Insert variable"
+msgstr "إدراج متغير"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "variable"
+msgstr "متغير"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "You can set a maximum of 10 variables."
+msgstr "يمكنك تعيين 10 متغيرات كحد أقصى."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Write the poll question."
+msgstr "اكتب سؤال الاستطلاع."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "A poll needs at least two options."
+msgstr "يحتاج الاستطلاع إلى خيارين على الأقل."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "A poll can have at most ten options."
+msgstr "يمكن أن يحتوي الاستطلاع على عشرة خيارات كحد أقصى."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__template_name
+msgid "Template Name"
+msgstr "اسم القالب"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__template_name
+msgid ""
+"Optional API-facing name, kept for parity with the WhatsApp template editor."
+" Uniom sends template bodies directly."
+msgstr ""
+"اسم اختياري لواجهة API، للحفاظ على التوافق مع محرر قوالب واتساب. يرسل Uniom "
+"نص القالب مباشرة."
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__button_ids
+msgid "Buttons"
+msgstr "الأزرار"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__name
+msgid "Button Text"
+msgstr "نص الزر"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__website_url
+msgid "Website URL"
+msgstr "رابط الموقع"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__url_type
+msgid "Url Type"
+msgstr "نوع الرابط"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__call_number
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__phone_number
+msgid "Call Number"
+msgstr "رقم الاتصال"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__url
+msgid "Visit Website"
+msgstr "زيارة الموقع"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__quick_reply
+msgid "Quick Reply"
+msgstr "رد سريع"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__url_type__static
+msgid "Static"
+msgstr "ثابت"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__url_type__dynamic
+msgid "Dynamic"
+msgstr "ديناميكي"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template_button__website_url
+msgid "If the URL has no scheme, https:// is added."
+msgstr "إذا لم يكن للرابط مخطط، يضاف https://."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Button names must be unique in a given template."
+msgstr "يجب أن تكون أسماء الأزرار فريدة في القالب."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Button Text cannot exceed 25 characters."
+msgstr "لا يمكن أن يتجاوز نص الزر 25 حرفاً."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "A Website URL is required for a Visit Website button."
+msgstr "رابط الموقع مطلوب لزر زيارة الموقع."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "A Call Number is required for a Call Number button."
+msgstr "رقم الاتصال مطلوب لزر الاتصال."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 10 buttons allowed."
+msgstr "يُسمح بـ 10 أزرار كحد أقصى."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 2 URL buttons allowed."
+msgstr "يُسمح بزرّي رابط كحد أقصى."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 1 Call Number button allowed."
+msgstr "يُسمح بزر اتصال واحد كحد أقصى."
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "e.g. https://www.example.com"
+msgstr "مثلاً https://www.example.com"

@@ -1,5 +1,10 @@
 # Changelog
 
+## 18.0.2.1.4 (2026-12-07)
+
+* Port the Splus chat shell: in-chat search, members modal, thread cache, deep links, polls, voice recording/waveform, channel views.
+* Add the WhatsApp-style template variable inserter, `template_name` and text buttons tab.
+
 ## 18.0.2.1.3 (2026-12-01)
 
 * Link wizard: replay the gateway session cookies against the *current*

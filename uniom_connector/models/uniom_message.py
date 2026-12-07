@@ -10,6 +10,7 @@ the Uniom Bot API documentation.
 """
 
 import hashlib
+import json
 import logging
 import threading
 
@@ -184,6 +185,8 @@ class UniomMessage(models.Model):
         "e.g. account.account_invoices.",
     )
     attachment_id = fields.Many2one("ir.attachment", ondelete="set null")
+    poll_question = fields.Char(copy=False)
+    poll_options_json = fields.Text(copy=False)
     approved_uid = fields.Many2one(
         "res.users",
         readonly=True,
@@ -453,11 +456,29 @@ class UniomMessage(models.Model):
         connection = self.connection_id.sudo()
         attachment = self._ensure_document()
         message_kind = "text"
-        if attachment:
-            is_image = (attachment.mimetype or "").startswith("image/")
-            message_kind = "photo" if is_image else "document"
-            method = "sendPhoto" if is_image else "sendDocument"
-            file_field = "photo" if is_image else "document"
+        if self.message_kind == "poll":
+            try:
+                options = json.loads(self.poll_options_json or "[]")
+            except (TypeError, ValueError):
+                options = []
+            result = connection._call(
+                "sendPoll",
+                payload={
+                    "chat_id": self.chat_id,
+                    "question": self.poll_question or self.body or "",
+                    "options": options,
+                },
+            )
+            message_kind = "poll"
+        elif attachment:
+            mimetype = (attachment.mimetype or "").lower().split(";")[0].strip()
+            method, file_field, message_kind = "sendDocument", "document", "document"
+            if mimetype.startswith("image/"):
+                method, file_field, message_kind = "sendPhoto", "photo", "photo"
+            elif mimetype in ("audio/ogg", "audio/opus", "audio/webm"):
+                method, file_field, message_kind = "sendVoice", "voice", "voice"
+            elif mimetype.startswith("audio/"):
+                method, file_field, message_kind = "sendAudio", "audio", "audio"
             result = connection._call(
                 method,
                 payload={

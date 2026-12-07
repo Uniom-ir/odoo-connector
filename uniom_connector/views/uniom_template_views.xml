@@ -32,16 +32,39 @@
                             <field name="active" invisible="1"/>
                             <field name="model_id" widget="selection"/>
                             <field name="model" invisible="1"/>
+                            <field name="template_name" placeholder="e.g. conversation_reviver"/>
                             <field name="lang_id"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
                     <label for="body"/>
-                    <field name="body" placeholder="Hello {{ object.partner_id.name }},&#10;your order {{ object.name }} is confirmed.&#10;Total: {{ object.amount_total }} {{ object.currency_id.name }}"/>
+                    <field name="body" widget="uniom_text_variables"
+                           placeholder="Hello {{ object.partner_id.name }},&#10;your order {{ object.name }} is confirmed.&#10;Total: {{ object.amount_total }} {{ object.currency_id.name }}"/>
                     <p class="text-muted">
                         Placeholders use the standard Odoo syntax: {{ object.field }}, {{ object.partner_id.name }}, ...
                     </p>
                     <notebook>
+                        <page string="Buttons" name="buttons">
+                            <field name="button_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="button_type"/>
+                                    <field name="name" required="1"/>
+                                    <field name="call_number"
+                                           readonly="button_type != 'phone_number'"
+                                           required="button_type == 'phone_number'"
+                                           invisible="button_type != 'phone_number'"/>
+                                    <field name="website_url"
+                                           readonly="button_type != 'url'"
+                                           required="button_type == 'url'"
+                                           invisible="button_type != 'url'"
+                                           placeholder="e.g. https://www.example.com"/>
+                                    <field name="url_type"
+                                           required="button_type == 'url'"
+                                           invisible="button_type != 'url'"/>
+                                </list>
+                            </field>
+                        </page>
                         <page string="Variables" name="variables">
                             <p class="text-muted">Map {{1}} / {{name}} to model fields. Unmapped placeholders render empty; {{ object.field }} needs no row.</p>
                             <field name="variable_ids">

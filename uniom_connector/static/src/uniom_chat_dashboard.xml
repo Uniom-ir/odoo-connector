@@ -212,6 +212,18 @@
                         </div>
                     </div>
                     <div class="o_uniom_thread_actions">
+                        <button type="button" class="btn btn-sm btn-light o_uniom_icon_btn o_uniom_header_search"
+                                t-on-click="openMessageSearch"
+                                t-att-title="labels.searchInConversation"
+                                t-att-aria-label="labels.searchInConversation">
+                            <i class="fa fa-search" aria-hidden="true"/>
+                        </button>
+                        <button t-if="canShowMembers()" type="button"
+                                class="btn btn-sm btn-light o_uniom_icon_btn o_uniom_header_members"
+                                t-on-click="openMembers"
+                                t-att-title="labels.members" t-att-aria-label="labels.members">
+                            <i class="fa fa-users" aria-hidden="true"/>
+                        </button>
                         <button type="button" class="btn btn-sm btn-light o_uniom_icon_btn o_uniom_load_older_btn"
                                 t-on-click="loadOlder"
                                 t-att-disabled="!state.hasMoreHistory || state.loadingOlder || state.loadingMessages"
@@ -240,6 +252,33 @@
                         </button>
                     </div>
                 </header>
+
+                <div t-if="state.messageSearchOpen" class="o_uniom_message_search" role="search">
+                    <div class="o_uniom_message_search_bar">
+                        <i class="fa fa-search" aria-hidden="true"/>
+                        <input type="search" t-ref="messageSearch"
+                               t-att-value="state.messageSearchQuery"
+                               t-on-input="onMessageSearch"
+                               t-att-placeholder="labels.searchInConversation"
+                               t-att-aria-label="labels.searchInConversation"/>
+                        <button type="button" class="btn btn-sm o_uniom_icon_btn"
+                                t-on-click="closeMessageSearch"
+                                t-att-title="labels.cancel" t-att-aria-label="labels.cancel">
+                            <i class="fa fa-times" aria-hidden="true"/>
+                        </button>
+                    </div>
+                    <div class="o_uniom_message_search_results">
+                        <button t-foreach="state.messageSearchResults" t-as="result" t-key="result.id"
+                                type="button" class="o_uniom_message_search_result"
+                                t-on-click="() => this.jumpToSearchResult(result)">
+                            <span class="o_uniom_message_search_body" t-out="result.body"/>
+                            <span class="o_uniom_message_search_meta"
+                                  t-out="relativeTime(result.date_sent)"/>
+                        </button>
+                        <p t-if="state.messageSearchQuery.length &gt;= 2 &amp;&amp; !state.messageSearchResults.length &amp;&amp; !state.messageSearchLoading"
+                           class="o_uniom_message_search_empty" t-out="labels.noMessageResults"/>
+                    </div>
+                </div>
 
                 <div class="o_uniom_thread flex-grow-1" t-ref="thread" role="log"
                      t-on-scroll="onThreadScroll"
@@ -284,6 +323,7 @@
                             </div>
                             <div t-att-class="'o_uniom_bubble_row ' + bubbleSide(msg.direction)">
                                 <div t-att-class="'o_uniom_bubble ' + (msg.direction === 'in' ? 'in' : 'out') + (msg.optimistic ? ' o_uniom_bubble_pending' : '')"
+                                     t-att-data-uniom-message-id="msg.id"
                                      t-on-contextmenu="(ev) => this.openMessageMenu(ev, msg)">
                                     <button t-if="!msg.optimistic" type="button"
                                             class="o_uniom_bubble_menu_btn"
@@ -303,6 +343,27 @@
                                                     <img class="o_uniom_photo" t-att-src="att.contentUrl" t-on-load="onThreadMediaLoad"
                                                          t-att-alt="att.name"/>
                                                 </a>
+                                                <div t-elif="att.isVoice or msg.kind === 'voice'"
+                                                     class="o_uniom_voice">
+                                                    <button type="button" class="o_uniom_voice_play"
+                                                            t-on-click="() => this.toggleVoice(att)"
+                                                            t-att-title="labels.voice"
+                                                            t-att-aria-label="labels.voice">
+                                                        <i t-att-class="state.voicePlayingId === att.id ? 'fa fa-pause' : 'fa fa-play'"
+                                                           aria-hidden="true"/>
+                                                    </button>
+                                                    <span class="o_uniom_waveform" aria-hidden="true">
+                                                        <i t-foreach="waveformBars" t-as="bar" t-key="bar"
+                                                           t-att-style="'height:' + (30 + ((bar * 37) % 70)) + '%'"/>
+                                                    </span>
+                                                    <span class="o_uniom_voice_time"
+                                                          t-out="state.voiceDurations[att.id] || '0:00'"/>
+                                                    <audio t-att-id="'uniom_voice_' + att.id"
+                                                           class="o_uniom_voice_native"
+                                                           preload="metadata" t-att-src="att.contentUrl"
+                                                           t-on-loadedmetadata="(ev) => this.onVoiceMetadata(att, ev)"
+                                                           t-on-ended="onVoiceEnded"/>
+                                                </div>
                                                 <audio t-elif="att.isAudio" class="o_uniom_audio"
                                                        controls="controls" preload="metadata"
                                                        t-att-src="att.contentUrl"/>
@@ -376,7 +437,15 @@
                                         <span t-if="msg.date_edited or msg.edit_count" class="o_uniom_edited"
                                               t-att-title="labels.edited" t-esc="labels.edited"/>
                                         <span class="o_uniom_time" t-esc="msg.timeLabel"/>
-                                        <t t-if="msg.direction === 'out'">
+                                        <t t-if="msg.direction === 'out' and isChannelThread()">
+                                            <span t-if="msg.views_count" class="o_uniom_views"
+                                                  t-att-title="labels.views"
+                                                  t-att-aria-label="labels.views">
+                                                <i class="fa fa-eye" aria-hidden="true"/>
+                                                <span t-out="msg.views_count"/>
+                                            </span>
+                                        </t>
+                                        <t t-elif="msg.direction === 'out'">
                                             <t t-if="msg.optimistic">
                                                 <i class="fa fa-circle-o-notch fa-spin o_uniom_tick o_queued"
                                                    role="img" t-att-aria-label="labels.sending"/>
@@ -426,6 +495,16 @@
                     </t>
                 </div>
 
+                <div t-if="state.recording" class="o_uniom_recording_bar" role="status">
+                    <span class="o_uniom_recording_dot" aria-hidden="true"/>
+                    <span class="o_uniom_recording_time" t-out="formatRecordDuration()"/>
+                    <span class="o_uniom_recording_hint" t-out="labels.recordingHint"/>
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_recording_cancel"
+                            t-on-click="cancelVoiceRecording"
+                            t-att-title="labels.cancel" t-att-aria-label="labels.cancel">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </div>
                 <footer class="o_uniom_composer d-flex">
                     <input type="file" class="d-none" t-ref="fileInput"
                            t-on-change="onFilePicked" t-att-aria-label="labels.attach"/>
@@ -436,15 +515,22 @@
                         <i t-att-class="state.uploading ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paperclip'"
                            aria-hidden="true"/>
                     </button>
+                    <button type="button" class="btn btn-light o_uniom_composer_poll"
+                            t-on-click="openPollDialog" t-att-disabled="state.uploading || state.recording"
+                            t-att-title="labels.poll" t-att-aria-label="labels.poll">
+                        <i class="fa fa-bar-chart" aria-hidden="true"/>
+                    </button>
                     <textarea class="o_uniom_composer_input flex-grow-1" rows="1" t-ref="composer"
-                              t-att-placeholder="labels.composerPlaceholder"
+                              t-att-placeholder="isChannelThread() ? labels.channelComposer : labels.composerPlaceholder"
                               t-att-aria-label="labels.composerPlaceholder"
                               t-on-input="onComposerInput"
                               t-on-keydown="onComposerKeydown"/>
                     <button type="button" class="btn btn-primary o_uniom_composer_send"
-                            t-on-click="sendReply" t-att-disabled="state.sending || state.uploading"
-                            t-att-title="labels.send" t-att-aria-label="labels.send">
-                        <i t-att-class="state.sending ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'"
+                            t-on-click="onSendOrVoice"
+                            t-att-disabled="state.sending || state.uploading"
+                            t-att-title="state.recording ? labels.sendVoice : (state.hasComposerText ? labels.send : labels.recordVoice)"
+                            t-att-aria-label="state.recording ? labels.sendVoice : (state.hasComposerText ? labels.send : labels.recordVoice)">
+                        <i t-att-class="state.sending ? 'fa fa-circle-o-notch fa-spin' : (state.recording || state.hasComposerText ? 'fa fa-paper-plane' : 'fa fa-microphone')"
                            aria-hidden="true"/>
                     </button>
                 </footer>
@@ -466,6 +552,11 @@
                     role="menuitem" t-on-click="this.copyMessage">
                 <i class="fa fa-files-o" aria-hidden="true"/>
                 <span t-esc="labels.copy"/>
+            </button>
+            <button t-if="state.menu.canCopyLink" type="button" class="o_uniom_msg_menu_item"
+                    role="menuitem" t-on-click="this.copyMessageLink">
+                <i class="fa fa-link" aria-hidden="true"/>
+                <span t-esc="labels.copyLink"/>
             </button>
             <button t-if="state.menu.canForward" type="button" class="o_uniom_msg_menu_item"
                     role="menuitem" t-on-click="this.openForward">
@@ -562,6 +653,98 @@
                     </button>
                     <p t-if="!state.chats.length" class="o_uniom_modal_empty text-muted"
                        t-esc="labels.emptyTitle"/>
+                </div>
+            </div>
+        </div>
+
+        <div t-if="state.membersOpen" class="o_uniom_modal_backdrop" t-on-click="closeMembers">
+            <div class="o_uniom_modal o_uniom_members_modal" role="dialog" aria-modal="true"
+                 t-att-aria-label="labels.members"
+                 t-on-click="(ev) => ev.stopPropagation()">
+                <header class="o_uniom_modal_head">
+                    <h6 t-esc="labels.members"/>
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn"
+                            t-on-click="closeMembers"
+                            t-att-title="labels.cancel" t-att-aria-label="labels.cancel">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </header>
+                <div class="o_uniom_member_search">
+                    <i class="fa fa-search" aria-hidden="true"/>
+                    <input type="search" t-att-value="state.memberQuery"
+                           t-on-input="onMemberSearch"
+                           t-att-placeholder="labels.memberSearchPlaceholder"
+                           t-att-aria-label="labels.memberSearchPlaceholder"/>
+                </div>
+                <div class="o_uniom_modal_list o_uniom_members_list">
+                    <div t-foreach="state.members" t-as="member" t-key="member.id"
+                         class="o_uniom_member">
+                        <span class="o_uniom_avatar o_uniom_avatar_initials o_uniom_avatar_text"
+                              t-out="memberInitials(member)"/>
+                        <span class="o_uniom_member_meta">
+                            <span class="o_uniom_member_name" t-out="memberName(member)"/>
+                            <span t-if="member.username" class="o_uniom_member_username"
+                                  t-out="'@' + member.username"/>
+                        </span>
+                        <span t-if="member.status" class="o_uniom_member_status"
+                              t-out="member.status"/>
+                    </div>
+                    <p t-if="!state.members.length &amp;&amp; !state.membersLoading"
+                       class="o_uniom_modal_empty text-muted" t-esc="labels.noMembers"/>
+                    <button t-if="state.membersCursor" type="button"
+                            class="btn btn-link o_uniom_member_more"
+                            t-on-click="() => this.loadMembers(false)"
+                            t-att-disabled="state.membersLoading"
+                            t-out="labels.loadMoreMembers"/>
+                </div>
+            </div>
+        </div>
+
+        <div t-if="state.dialog &amp;&amp; state.dialog.type === 'poll'"
+             class="o_uniom_modal_backdrop" t-on-click="closeDialog">
+            <div class="o_uniom_modal o_uniom_dialog" role="dialog" aria-modal="true"
+                 t-att-aria-label="labels.poll"
+                 t-on-click="(ev) => ev.stopPropagation()">
+                <header class="o_uniom_modal_head">
+                    <h6 t-esc="labels.poll"/>
+                    <button type="button" class="btn btn-sm btn-primary o_uniom_poll_create"
+                            t-on-click="sendPoll"
+                            t-att-disabled="state.dialog.busy || !pollCanSend"
+                            t-out="labels.createPoll"/>
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn"
+                            t-on-click="closeDialog"
+                            t-att-title="labels.cancel" t-att-aria-label="labels.cancel">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </header>
+                <div class="o_uniom_dialog_body">
+                    <label class="o_uniom_field">
+                        <span t-out="labels.pollQuestion"/>
+                        <input type="text" t-att-value="state.dialog.question"
+                               t-on-input="updatePollQuestion"
+                               t-att-placeholder="labels.pollQuestion"/>
+                    </label>
+                    <div class="o_uniom_field o_uniom_poll_options">
+                        <span t-out="labels.answerOptions"/>
+                        <div class="o_uniom_poll_option_list">
+                            <label t-foreach="state.dialog.options" t-as="option"
+                                   t-key="option_index" class="o_uniom_poll_option">
+                                <input type="text" t-att-value="option"
+                                       t-on-input="(ev) => this.updatePollOption(option_index, ev)"
+                                       t-att-placeholder="labels.pollOptionPlaceholder"/>
+                                <button t-if="state.dialog.options.length &gt; 2"
+                                        type="button" class="btn btn-sm o_uniom_icon_btn"
+                                        t-on-click="() => this.removePollOption(option_index)"
+                                        t-att-title="labels.removePollOption"
+                                        t-att-aria-label="labels.removePollOption">
+                                    <i class="fa fa-times" aria-hidden="true"/>
+                                </button>
+                            </label>
+                        </div>
+                        <button t-if="state.dialog.options.length &lt; 10" type="button"
+                                class="btn btn-link o_uniom_add_poll_option"
+                                t-on-click="addPollOption" t-out="labels.addPollOption"/>
+                    </div>
                 </div>
             </div>
         </div>

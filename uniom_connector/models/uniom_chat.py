@@ -5,6 +5,7 @@ incoming and outgoing message into a messenger-like thread with a quick
 reply box — the WhatsApp-connector style UI, on top of the same queue."""
 
 import base64
+import json
 import logging
 
 from psycopg2 import IntegrityError
@@ -227,7 +228,7 @@ class UniomChat(models.Model):
     # ------------------------------------------------------------------
     # Reply from the thread view / chat dashboard
     # ------------------------------------------------------------------
-    def _queue_outbound(self, body, attachment=None):
+    def _queue_outbound(self, body, attachment=None, extra_values=None):
         """Queue one outbound message through this conversation and attempt
         immediate delivery. Returns the uniom.message record."""
         self.ensure_one()
@@ -249,13 +250,24 @@ class UniomChat(models.Model):
             "record_name": self.partner_id.name,
         }
         if attachment:
-            is_image = (attachment.mimetype or "").startswith("image/")
+            mimetype = (attachment.mimetype or "").lower().split(";")[0].strip()
+            if mimetype.startswith("image/"):
+                message_kind = "photo"
+            elif mimetype in ("audio/ogg", "audio/opus", "audio/webm"):
+                # recorded voice notes and OGG/Opus uploads use sendVoice
+                message_kind = "voice"
+            elif mimetype.startswith("audio/"):
+                message_kind = "audio"
+            else:
+                message_kind = "document"
             values.update(
                 {
                     "attachment_id": attachment.id,
-                    "message_kind": "photo" if is_image else "document",
+                    "message_kind": message_kind,
                 }
             )
+        if extra_values:
+            values.update(extra_values)
         message = self.env["uniom.message"].create(values)
         if attachment:
             # re-link the picked file to the message row, so permissions and
@@ -313,6 +325,34 @@ class UniomChat(models.Model):
             raise UserError(_("Invalid attachment."))
         message = self._queue_outbound(
             (caption or "").strip()[:1024], attachment=attachment
+        )
+        return message.read(["state", "error_message"])[0]
+
+    def action_send_dashboard_poll(self, question, options):
+        """Send a poll from the OWL chat dashboard (client action)."""
+        self.ensure_one()
+        question = (question or "").strip()
+        options = [
+            str(option).strip()
+            for option in (options or [])
+            if str(option).strip()
+        ]
+        if not question:
+            raise UserError(_("Write the poll question."))
+        if len(options) < 2:
+            raise UserError(_("A poll needs at least two options."))
+        if len(options) > 10:
+            raise UserError(_("A poll can have at most ten options."))
+        body = self.connection_id._compose_message_body(
+            {"poll": {"question": question}}, "poll"
+        )
+        message = self._queue_outbound(
+            body,
+            extra_values={
+                "message_kind": "poll",
+                "poll_question": question,
+                "poll_options_json": json.dumps(options),
+            },
         )
         return message.read(["state", "error_message"])[0]
 
@@ -751,6 +791,51 @@ class UniomChat(models.Model):
             )
         return True
 
+    def action_get_members(self, limit=100, cursor=None, search=None):
+        """Read the group/channel roster through the gateway extension."""
+        self.ensure_one()
+        if self.chat_type not in ("group", "supergroup", "channel"):
+            return {"members": [], "next_cursor": False}
+        payload = {
+            "chat_id": self.chat_id,
+            "limit": min(max(int(limit or 100), 1), 100),
+        }
+        if cursor:
+            payload["cursor"] = cursor
+        if search:
+            payload["search"] = search
+        result = self.connection_id.sudo()._call("getChatMembers", payload) or {}
+        if isinstance(result, dict) and isinstance(result.get("result"), dict):
+            result = result["result"]
+        members = result.get("members") if isinstance(result, dict) else []
+        if not isinstance(members, list):
+            members = []
+        cleaned = []
+        for member in members:
+            if not isinstance(member, dict):
+                continue
+            user = member.get("user") if isinstance(member.get("user"), dict) else member
+            cleaned.append(
+                {
+                    "id": str(user.get("id") or member.get("id") or ""),
+                    "name": " ".join(
+                        part
+                        for part in (user.get("first_name"), user.get("last_name"))
+                        if part
+                    ).strip()
+                    or user.get("name")
+                    or user.get("username")
+                    or "",
+                    "username": user.get("username") or "",
+                    "photo_url": user.get("photo_url") or member.get("photo_url") or "",
+                    "status": member.get("status") or "",
+                }
+            )
+        return {
+            "members": cleaned,
+            "next_cursor": result.get("next_cursor") or False,
+        }
+
     def action_load_history(self, limit=30, before_uniom_id=None):
         """Backfill older messages from getChatHistory into this thread."""
         self.ensure_one()
@@ -801,6 +886,7 @@ class UniomChat(models.Model):
                 continue
             message_key = str(raw_id)
             direction = connection._direction_for_sender(item)
+            kind = connection._detect_message_kind(item)
             if message_key in existing:
                 # reconcile rows stored before direction detection existed:
                 # the raw sender is not kept, so the fresh history payload
@@ -810,12 +896,26 @@ class UniomChat(models.Model):
                 if own_known and row and row.direction != direction:
                     row.direction = direction
                     fixed += 1
+                if row and not row.attachment_id:
+                    # media rows stored before history downloaded descriptors
+                    # would stay bare forever; repair them from this payload
+                    descriptor = connection._get_media_descriptor(item, kind)
+                    if descriptor:
+                        try:
+                            connection._download_inbound_media(row, descriptor)
+                        except Exception:  # noqa: BLE001 - repair is best effort
+                            _logger.warning(
+                                "Uniom: could not repair history media for %s",
+                                row.id,
+                                exc_info=True,
+                            )
                 continue
-            kind = connection._detect_message_kind(item)
             body = connection._compose_message_body(item, kind)
             # uniom_backfill tells create() the whole page is historical and
             # must not repopulate the unread badge
-            self.env["uniom.message"].with_context(uniom_backfill=True).create(
+            message_record = self.env["uniom.message"].with_context(
+                uniom_backfill=True
+            ).create(
                 {
                     "connection_id": connection.id,
                     "chat_session_id": self.id,
@@ -835,6 +935,16 @@ class UniomChat(models.Model):
                     "record_name": self.partner_id.name or False,
                 }
             )
+            descriptor = connection._get_media_descriptor(item, kind)
+            if descriptor:
+                try:
+                    connection._download_inbound_media(message_record, descriptor)
+                except Exception:  # noqa: BLE001 - history media is best effort
+                    _logger.warning(
+                        "Uniom: could not download history media for %s",
+                        message_record.id,
+                        exc_info=True,
+                    )
             existing.add(message_key)
             loaded += 1
         return {"loaded": loaded, "fixed": fixed}

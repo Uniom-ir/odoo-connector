@@ -241,7 +241,7 @@ msgstr "کلید API"
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__model_id
 msgid "Applies to"
-msgstr "برای"
+msgstr "مخاطب"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__domain
@@ -4146,3 +4146,239 @@ msgstr "خطای ناشناخته"
 #: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "yes"
 msgstr "بله"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Write a channel post"
+msgstr "نوشتن پست کانال"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Views"
+msgstr "بازدید"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send voice message"
+msgstr "ارسال پیام صوتی"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Record a voice message"
+msgstr "ضبط پیام صوتی"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Recording... tap send to stop"
+msgstr "در حال ضبط... برای توقف ارسال را بزنید"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Microphone access is not available. Pick an audio file instead."
+msgstr "دسترسی به میکروفون ممکن نیست. به‌جای آن یک فایل صوتی انتخاب کنید."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copy message link"
+msgstr "کپی لینک پیام"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search in this conversation"
+msgstr "جستجو در این گفتگو"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No messages found"
+msgstr "پیامی یافت نشد"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Question"
+msgstr "پرسش"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Answer options"
+msgstr "گزینه‌های پاسخ"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Option"
+msgstr "گزینه"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Add an option"
+msgstr "افزودن گزینه"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Remove option"
+msgstr "حذف گزینه"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Create"
+msgstr "ایجاد"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Members"
+msgstr "اعضا"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No members to show"
+msgstr "عضوی برای نمایش نیست"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Load more members"
+msgstr "بارگذاری اعضای بیشتر"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search members"
+msgstr "جستجوی اعضا"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "The poll could not be sent."
+msgstr "نظرسنجی ارسال نشد."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "Insert variable"
+msgstr "درج متغیر"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "variable"
+msgstr "متغیر"
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "You can set a maximum of 10 variables."
+msgstr "حداکثر می‌توانید ۱۰ متغیر تعیین کنید."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Write the poll question."
+msgstr "پرسش نظرسنجی را بنویسید."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "A poll needs at least two options."
+msgstr "نظرسنجی حداقل به دو گزینه نیاز دارد."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "A poll can have at most ten options."
+msgstr "نظرسنجی حداکثر می‌تواند ده گزینه داشته باشد."
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__template_name
+msgid "Template Name"
+msgstr "نام قالب"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__template_name
+msgid ""
+"Optional API-facing name, kept for parity with the WhatsApp template editor."
+" Uniom sends template bodies directly."
+msgstr ""
+"نام اختیاری قالب در API، برای هماهنگی با ویرایشگر قالب واتساپ. یونیوم بدنهٔ "
+"قالب را مستقیماً ارسال می‌کند."
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__button_ids
+msgid "Buttons"
+msgstr "دکمه‌ها"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__name
+msgid "Button Text"
+msgstr "دکمه‌ی حروف"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__website_url
+msgid "Website URL"
+msgstr "وب‌سایت URL"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__url_type
+msgid "Url Type"
+msgstr "نوع Url"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__call_number
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__phone_number
+msgid "Call Number"
+msgstr "شماره تماس"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__url
+msgid "Visit Website"
+msgstr "بازدید از وب‌سایت"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__button_type__quick_reply
+msgid "Quick Reply"
+msgstr "پاسخ سریع"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__url_type__static
+msgid "Static"
+msgstr "ثابت"
+
+#. module: uniom_connector
+#: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_button__url_type__dynamic
+msgid "Dynamic"
+msgstr "پویا"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template_button__website_url
+msgid "If the URL has no scheme, https:// is added."
+msgstr "اگر نشانی بدون طرح باشد، https:// اضافه می‌شود."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Button names must be unique in a given template."
+msgstr "نام دکمه‌ها در هر قالب باید یکتا باشد."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Button Text cannot exceed 25 characters."
+msgstr "متن دکمه نمی‌تواند بیش از ۲۵ نویسه باشد."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "A Website URL is required for a Visit Website button."
+msgstr "برای دکمهٔ بازدید از وب‌سایت، نشانی وب‌سایت لازم است."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "A Call Number is required for a Call Number button."
+msgstr "برای دکمهٔ شماره تماس، شماره تماس لازم است."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 10 buttons allowed."
+msgstr "حداکثر ۱۰ دکمه مجاز است."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 2 URL buttons allowed."
+msgstr "حداکثر ۲ دکمهٔ نشانی مجاز است."
+
+#. module: uniom_connector
+#: code:addons/uniom_connector/models/uniom_template_button.py:0
+msgid "Maximum 1 Call Number button allowed."
+msgstr "حداکثر ۱ دکمهٔ شماره تماس مجاز است."
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "e.g. https://www.example.com"
+msgstr "مثلاً https://www.example.com"
