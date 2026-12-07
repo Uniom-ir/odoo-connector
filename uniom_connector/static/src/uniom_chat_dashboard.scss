@@ -1452,6 +1452,17 @@
         color: $o-brand-primary;
         font-weight: $o-font-weight-medium;
     }
+    .o_uniom_entity_action {
+        display: inline;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        line-height: inherit;
+        text-align: inherit;
+        cursor: pointer;
+    }
     .o_uniom_link {
         color: $o-brand-primary;
         text-decoration: underline;

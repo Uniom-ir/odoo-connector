@@ -580,6 +580,23 @@ class UniomChat(models.Model):
             "target": "current",
         }
 
+    def action_leave_chat(self):
+        """Leave a Uniom group or channel and drop the local mirror."""
+        self.ensure_one()
+        if self.chat_type not in ("group", "supergroup", "channel"):
+            raise UserError(_("Only groups and channels can be left."))
+        self.connection_id._call("leaveChat", {"chat_id": self.chat_id})
+        self.unlink()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "type": "success",
+                "message": _("You left this conversation."),
+                "next": {"type": "ir.actions.client", "tag": "reload"},
+            },
+        }
+
     def action_open_discuss(self):
         """Open the mirrored Discuss thread (creating it on first use)."""
         self.ensure_one()

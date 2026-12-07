@@ -610,6 +610,14 @@
                                                     <a t-if="token.url" t-att-href="token.url"
                                                        class="o_uniom_link" target="_blank"
                                                        rel="noopener noreferrer" t-out="token.text"/>
+                                                    <button t-elif="token.kind === 'mention' or token.kind === 'bot_command'"
+                                                            type="button" class="o_uniom_entity_mention o_uniom_entity_action"
+                                                            t-on-click="() => this.openMention(token)"
+                                                            t-out="token.text"/>
+                                                    <button t-elif="token.kind === 'hashtag'" type="button"
+                                                            class="o_uniom_entity_hashtag o_uniom_entity_action"
+                                                            t-on-click="() => this.searchHashtag(token)"
+                                                            t-out="token.text"/>
                                                     <code t-elif="token.kind === 'code'"
                                                           class="o_uniom_entity_code" t-out="token.text"/>
                                                     <pre t-elif="token.kind === 'pre'"
@@ -1023,6 +1031,12 @@
                     t-on-click="this.markChatUnreadFromMenu">
                 <i class="oi" data-icon="mark_email_unread" aria-hidden="true"/>
                 <span t-out="this.labels.markUnread"/>
+            </button>
+            <button t-if="this.canLeaveActiveChat" type="button"
+                    class="o_uniom_msg_menu_item o_danger" role="menuitem"
+                    t-on-click="this.leaveChatFromMenu">
+                <i class="oi" data-icon="logout" aria-hidden="true"/>
+                <span t-out="this.labels.leaveChat"/>
             </button>
         </div>
 

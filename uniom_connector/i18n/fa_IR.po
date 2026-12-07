@@ -1,7 +1,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 20.0\n"
+"Project-Id-Version: Odoo Server 18.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2025-11-15 13:16+0000\n"
 "PO-Revision-Date: 2025-11-15 13:16+0000\n"
@@ -740,6 +740,7 @@ msgstr ""
 "طریق همان پیام‌رسان می‌فرستد."
 
 #. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.uniom_template_preview_view_form
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Close"
 msgstr "بستن"
@@ -1027,6 +1028,7 @@ msgstr "اتصال ایجادشده"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__create_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__create_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__create_uid
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_preview__create_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__create_uid
 msgid "Created by"
 msgstr "ایجادکننده"
@@ -1042,6 +1044,7 @@ msgstr "ایجادکننده"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__create_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__create_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__create_date
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_preview__create_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__create_date
 msgid "Created on"
 msgstr "تاریخ ایجاد"
@@ -1206,6 +1209,7 @@ msgstr "برچسب نمایشی"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__display_name
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_preview__display_name
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__display_name
 msgid "Display Name"
 msgstr "نام نمایشی"
@@ -1703,6 +1707,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__id
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_preview__id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__id
 msgid "ID"
 msgstr "شناسه"
@@ -1959,6 +1964,7 @@ msgstr "برچسب آخرین بازدید"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__write_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__write_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__write_uid
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_preview__write_uid
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__write_uid
 msgid "Last Updated by"
 msgstr "آخرین به‌روزرسان"
@@ -1974,6 +1980,7 @@ msgstr "آخرین به‌روزرسان"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__write_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__write_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__write_date
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_preview__write_date
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__write_date
 msgid "Last Updated on"
 msgstr "آخرین به‌روزرسانی"
@@ -2021,6 +2028,18 @@ msgid "Latitude"
 msgstr "عرض جغرافیایی"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Leave"
+msgstr "ترک"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Leave conversation"
+msgstr "ترک گفتگو"
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__company_id
 msgid "Leave empty to apply in every company."
 msgstr "خالی بگذارید تا در همه شرکت‌ها اعمال شود."
@@ -2029,6 +2048,12 @@ msgstr "خالی بگذارید تا در همه شرکت‌ها اعمال شو
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__company_id
 msgid "Leave empty to make this connection available in every company."
 msgstr "خالی بگذارید تا این اتصال در همه شرکت‌ها در دسترس باشد."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Leave this conversation?"
+msgstr "این گفتگو را ترک می‌کنید؟"
 
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__res_config_settings__uniom_outgoing_side__left
@@ -2590,6 +2615,12 @@ msgstr "مخاطبی یافت نشد"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No conversation found for this username"
+msgstr "گفتگویی برای این نام کاربری پیدا نشد"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "No conversations match your search or filters."
 msgstr "گفتگویی با جستجو یا فیلترهای شما مطابقت ندارد."
 
@@ -2719,6 +2750,12 @@ msgid ""
 msgstr ""
 "فقط نشانی‌های HTTPS برای دروازه پذیرفته می‌شود (روی HTTP اعتبارنامه و متن "
 "پیام آشکارا منتقل می‌شود)."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "Only groups and channels can be left."
+msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
@@ -3209,6 +3246,16 @@ msgstr "پیش‌نمایش"
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "Preview (nothing was sent)"
 msgstr "پیش‌نمایش (چیزی ارسال نشد)"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_preview__preview_html
+msgid "Preview Html"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model,name:uniom_connector.model_uniom_template_preview
+msgid "Preview Uniom template"
+msgstr ""
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -3899,6 +3946,12 @@ msgstr "برخی پیام‌ها ارسال نشدند"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Something went wrong"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Something went wrong. Please try again."
 msgstr "مشکلی پیش آمد. لطفاً دوباره تلاش کنید."
 
@@ -4041,6 +4094,7 @@ msgstr "تلگرام"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__template_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__template_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_button__template_id
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_preview__template_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__template_id
 msgid "Template"
 msgstr "قالب"
@@ -4061,6 +4115,14 @@ msgstr "متن سرصفحه قالب"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__template_name
 msgid "Template Name"
 msgstr "نام قالب"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_template.py:0
+#: model:ir.actions.act_window,name:uniom_connector.uniom_template_preview_action
+#: model_terms:ir.ui.view,arch_db:uniom_connector.uniom_template_preview_view_form
+msgid "Template Preview"
+msgstr ""
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_attachment_id
@@ -4748,12 +4810,6 @@ msgstr ""
 "نشست‌های کوکی را مجاز می‌داند و دوباره تلاش کنید."
 
 #. module: uniom_connector
-#. odoo-python
-#: code:addons/uniom_connector/models/uniom_template.py:0
-msgid "Uniom template preview"
-msgstr "پیش‌نمایش قالب یونیوم"
-
-#. module: uniom_connector
 #: model:ir.actions.server,name:uniom_connector.ir_cron_uniom_cleanup_diagnostics_ir_actions_server
 msgid "Uniom: expire inbound diagnostics"
 msgstr "یونیوم: انقضای عیب‌یابی ورودی"
@@ -5298,6 +5354,12 @@ msgstr "شما قبلاً وارد یونیوم شده‌اید."
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
 msgid "You can set a maximum of 10 variables."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_chat.py:0
+msgid "You left this conversation."
 msgstr ""
 
 #. module: uniom_connector

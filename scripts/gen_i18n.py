@@ -1067,6 +1067,10 @@ T = {
     "Update %s failed %s times and was skipped; payload kept on the connection.": ("به‌روزرسانی %s بعد از %s بار ناموفق رد شد؛ محموله روی اتصال نگه داشته شد.", "تُخطّي التحديث %s بعد %s محاولات فاشلة؛ الحمولة محفوظة على الاتصال."),
     "Raw payload of the last skipped poison update (JSON), kept for support replay after the retry bound gave up on it.": ("محموله خام آخرین به‌روزرسانی مسموم ردشده (JSON)، نگه داشته شده برای بازپخش پشتیبانی بعد از اینکه سقف تلاش تسلیمش شد.", "الحمولة الخام لآخر تحديث مسموم تم تخطيه (JSON)، محفوظة لإعادة التشغيل بعد استنفاد حد المحاولات."),
     "Poll Dead Update": ("به‌روزرسانی مسموم نظرسنجی", "تحديث الاستطلاع المسموم"),
+    "Leave conversation": ("ترک گفتگو", "مغادرة المحادثة"),
+    "Leave this conversation?": ("این گفتگو را ترک می‌کنید؟", "هل تريد مغادرة هذه المحادثة؟"),
+    "Leave": ("ترک", "مغادرة"),
+    "No conversation found for this username": ("گفتگویی برای این نام کاربری پیدا نشد", "لم يتم العثور على محادثة لهذا المستخدم"),
     "Only outgoing messages can be deleted.": ("فقط پیام‌های خروجی قابل حذف‌اند.", "يمكن حذف الرسائل الصادرة فقط."),
     "Uniom: sync message states": ("یونیوم: همگام‌سازی وضعیت پیام‌ها", "Uniom: مزامنة حالات الرسائل"),
     # whole view terms (model_terms are matched verbatim; never substring)

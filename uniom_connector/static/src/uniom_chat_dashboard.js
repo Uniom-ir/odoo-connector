@@ -6,6 +6,7 @@ import { router, routerBus } from "@web/core/browser/router";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { deserializeDateTime, formatDate } from "@web/core/l10n/dates";
 import { localization } from "@web/core/l10n/localization";
 import { user } from "@web/core/user";
@@ -149,6 +150,7 @@ export class UniomChatDashboard extends Component {
         this.orm = useService("orm");
         this.actionService = useService("action");
         this.notificationService = useService("notification");
+        this.dialogService = useService("dialog");
         this.busService = useService("bus_service");
         // keep the deep-link chat id across router pushes (back/forward,
         // canonical /odoo/ URLs); unlocked keys are dropped from the URL
@@ -445,6 +447,7 @@ export class UniomChatDashboard extends Component {
             comingSoon: _t("Coming soon"),
             navigation: _t("Navigation"),
             editChat: _t("Edit"),
+            leaveChat: _t("Leave conversation"),
             videoCall: _t("Video call"),
             muteChat: _t("Mute..."),
             selectMessages: _t("Select messages"),
@@ -515,6 +518,11 @@ export class UniomChatDashboard extends Component {
             sendVoice: _t("Send voice message"),
             recordVoice: _t("Record a voice message"),
         };
+    }
+
+    notifyError(error) {
+        const message = (error && (error.data?.message || error.message)) || _t("Something went wrong");
+        this.notificationService.add(message, { type: "danger" });
     }
 
     get chatFields() {
@@ -1451,6 +1459,40 @@ export class UniomChatDashboard extends Component {
         return /^(https?:|tg:|mailto:|tel:)/i.test(text) ? text : "";
     }
 
+    async openMention(token) {
+        const username = String(token.text || "").replace(/^@/, "");
+        if (!username) {
+            return;
+        }
+        const chat = this.state.activeChat;
+        const connectionId = chat && (Array.isArray(chat.connection_id) ? chat.connection_id[0] : chat.connection_id);
+        try {
+            const rows = await this.orm.searchRead(
+                "uniom.chat",
+                [["messenger_username", "=", username], ...(connectionId ? [["connection_id", "=", connectionId]] : [])],
+                ["id"],
+                { limit: 1 }
+            );
+            if (rows.length) {
+                await this.openChatById(rows[0].id);
+            } else {
+                this.notificationService.add(
+                    _t("No conversation found for this username") + ": @" + username,
+                    { type: "warning" }
+                );
+            }
+        } catch (error) {
+            this.notifyError(error);
+        }
+    }
+
+    searchHashtag(token) {
+        this.state.messageSearchOpen = true;
+        this.state.messageSearchQuery = token.text || "";
+        this.state.messageSearchResults = [];
+        this.onMessageSearch({ target: { value: this.state.messageSearchQuery } });
+    }
+
     tokenClass(kind) {
         const map = {
             bold: "o_uniom_entity_bold",
@@ -1780,6 +1822,38 @@ export class UniomChatDashboard extends Component {
             return;
         }
         this.openChatMenu(ev, this.state.activeChat);
+    }
+
+    get canLeaveActiveChat() {
+        const chat = (this.state.chatMenu && this.state.chatMenu.chat) || this.state.activeChat;
+        return Boolean(chat && ["group", "supergroup", "channel"].includes(chat.chat_type));
+    }
+
+    async leaveChatFromMenu() {
+        const chat = this.state.chatMenu && this.state.chatMenu.chat;
+        if (!chat) {
+            return;
+        }
+        this.closeChatMenu();
+        this.dialogService.add(ConfirmationDialog, {
+            title: _t("Leave conversation"),
+            body: _t("Leave this conversation?"),
+            confirmLabel: _t("Leave"),
+            cancelLabel: _t("Cancel"),
+            confirm: async () => {
+                try {
+                    await this.orm.call("uniom.chat", "action_leave_chat", [[chat.id]]);
+                    if (this.state.activeId === chat.id) {
+                        this.state.activeId = null;
+                        this.state.activeChat = null;
+                        this.state.messages = [];
+                    }
+                    await this.refreshSidebar();
+                } catch (error) {
+                    this.notifyError(error);
+                }
+            },
+        });
     }
 
     openChatForm() {

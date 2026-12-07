@@ -1,5 +1,13 @@
 # Changelog
 
+## 20.0.1.2.6 (2026-12-07)
+
+* Render @mentions and #hashtags as actions: mentions resolve to a local
+  conversation, hashtags open the in-conversation search.
+* Add a WhatsApp-style confirmation flow for leaving groups and channels and
+  wire it to the gateway leaveChat endpoint.
+* Add the missing notifyError helper used by dashboard actions.
+
 ## 20.0.1.2.5 (2026-12-07)
 
 * Replace the template notification preview with a modal WhatsApp-style
