@@ -264,6 +264,12 @@ msgid "Active Model"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Activity"
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
 msgid "Add a messenger account with one API key — like logging in."
 msgstr ""
@@ -846,6 +852,12 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copy message link"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Copy text"
 msgstr ""
 
@@ -1377,6 +1389,12 @@ msgid "Field path used to find the destination phone number."
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "File"
+msgstr ""
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "File download failed (HTTP %s)."
@@ -1406,6 +1424,12 @@ msgstr ""
 msgid ""
 "First update id that failed processing; the offset is held here for retry "
 "until it succeeds or exceeds the retry bound."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Food"
 msgstr ""
 
 #. module: uniom_connector
@@ -1740,6 +1764,11 @@ msgstr ""
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_form
 msgid "Last Error"
+msgstr ""
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_attachment_id
+msgid "Last Message Attachment"
 msgstr ""
 
 #. module: uniom_connector
@@ -2273,6 +2302,12 @@ msgid "Mgmt Signed In"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Microphone access is not available. Pick an audio file instead."
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__discuss_mail_message_id
 msgid "Mirrored Discuss post, kept in sync with deletions."
 msgstr ""
@@ -2321,6 +2356,12 @@ msgstr ""
 msgid ""
 "Native Discuss thread mirroring this conversation: inbound messages are "
 "posted here so they appear under Discuss."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Nature"
 msgstr ""
 
 #. module: uniom_connector
@@ -2475,6 +2516,12 @@ msgstr ""
 msgid ""
 "Numbered placeholders: {{1}}, {{2}}, ...\n"
 "Named placeholders: {{customer_name}}, {{order_id}}, ..."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Objects"
 msgstr ""
 
 #. module: uniom_connector
@@ -2712,6 +2759,12 @@ msgid "Pending"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "People"
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
 msgid "Per-language templates (fa, ar, ...)"
 msgstr ""
@@ -2755,7 +2808,7 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Photo, video or document"
+msgid "Photo or video"
 msgstr ""
 
 #. module: uniom_connector
@@ -3058,6 +3111,12 @@ msgid "Receive Messages Via"
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Recent"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__recipient_ids
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
 msgid "Recipients"
@@ -3099,6 +3158,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "Record: %s"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Recording... tap send to stop"
 msgstr ""
 
 #. module: uniom_connector
@@ -3322,7 +3387,19 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search conversations"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Search conversations..."
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search emoji"
 msgstr ""
 
 #. module: uniom_connector
@@ -3432,6 +3509,12 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_picking_form_uniom
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_send_wizard_form
 msgid "Send via Uniom"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send voice message"
 msgstr ""
 
 #. module: uniom_connector
@@ -3550,6 +3633,12 @@ msgstr ""
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Smileys"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Some messages could not be sent"
 msgstr ""
 
@@ -3642,6 +3731,12 @@ msgstr ""
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_chat__chat_type__supergroup
 msgid "Supergroup"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Symbols"
 msgstr ""
 
 #. module: uniom_connector
@@ -4051,6 +4146,12 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__template_ids
 msgid "Translated Templates"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Travel"
 msgstr ""
 
 #. module: uniom_connector
@@ -5024,6 +5125,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "sale_order_confirmed"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "selected"
 msgstr ""
 
 #. module: uniom_connector

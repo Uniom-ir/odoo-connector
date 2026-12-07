@@ -1589,24 +1589,42 @@ class UniomConnection(models.Model):
         return str(own_id) if own_id is not None else False
 
     def _direction_for_sender(self, message):
-        """in/out for one Telegram-shaped message by its author.
+        """in/out for one Telegram-shaped message by its actual author.
 
-        Compares every author-carrying field (`from`, `sender_chat`,
-        `forward_from`, `via_bot`) against the cached own id, coercing
-        both sides to text: gateway ids arrive as int, str, or numeric
-        strings depending on platform and route. Unknown author → "in"
-        (safer: badges and chatter fire rather than silently dropping).
+        Only ``from`` and ``sender_chat`` identify the author. Forwarding
+        metadata (``forward_from``) and ``via_bot`` must never decide the
+        direction: a customer forwarding our message, or sending through our
+        inline bot, is still an inbound message.
+
+        Gateway ids arrive as int, str, or numeric strings, so both sides are
+        coerced to text. A native ``out``/``is_outgoing`` flag wins when the
+        route provides one. Unknown author → "in" (safer: inbound badges and
+        chatter fire rather than silently dropping a customer message).
         """
         self.ensure_one()
+        if not isinstance(message, dict):
+            return "in"
+        for key in ("out", "is_outgoing", "outgoing"):
+            if message.get(key) is True:
+                return "out"
         own_id = self._own_user_id()
-        if not own_id or not isinstance(message, dict):
+        if not own_id:
             return "in"
         candidates = []
-        for key in ("from", "sender_chat", "forward_from", "via_bot"):
+        for key in ("from", "sender_chat"):
             author = message.get(key)
             if isinstance(author, dict) and author.get("id") is not None:
                 candidates.append(str(author["id"]))
         if not candidates:
+            # self-chat: the only possible author of a private chat whose id
+            # is our account id is us
+            chat = message.get("chat")
+            if (
+                isinstance(chat, dict)
+                and str(chat.get("id") or "") == own_id
+                and chat.get("type") == "private"
+            ):
+                return "out"
             return "in"
         return "out" if own_id in candidates else "in"
 

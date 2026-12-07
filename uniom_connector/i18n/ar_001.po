@@ -312,6 +312,12 @@ msgid "Active Model"
 msgstr "النموذج النشط"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Activity"
+msgstr "الأنشطة"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
 msgid "Add a messenger account with one API key — like logging in."
 msgstr "إضافة حساب مراسلة بمفتاح API واحد — مثل تسجيل الدخول."
@@ -906,6 +912,12 @@ msgstr "تم النسخ إلى الحافظة"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copy message link"
+msgstr "نسخ رابط الرسالة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Copy text"
 msgstr "نسخ النص"
 
@@ -1454,6 +1466,12 @@ msgid "Field path used to find the destination phone number."
 msgstr "مسار الحقل المستخدم لإيجاد رقم هاتف الوجهة."
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "File"
+msgstr "ملف"
+
+#. module: uniom_connector
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "File download failed (HTTP %s)."
@@ -1486,6 +1504,12 @@ msgid ""
 msgstr ""
 "معرف أول تحديث فشلت معالجته؛ تُحفظ الإزاحة هنا لإعادة المحاولة حتى ينجح أو "
 "يتجاوز الحد."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Food"
+msgstr "الطعام"
 
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template_variable__line_type__footer
@@ -1832,6 +1856,11 @@ msgstr "آخر مزامنة للمحادثات"
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_form
 msgid "Last Error"
 msgstr "آخر خطأ"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_attachment_id
+msgid "Last Message Attachment"
+msgstr ""
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_chat__last_message_date
@@ -2377,6 +2406,12 @@ msgid "Mgmt Signed In"
 msgstr "مسجّل في الإدارة"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Microphone access is not available. Pick an audio file instead."
+msgstr "تعذر الوصول إلى الميكروفون. اختر ملفاً صوتياً بدلاً من ذلك."
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__discuss_mail_message_id
 msgid "Mirrored Discuss post, kept in sync with deletions."
 msgstr "منشور مناقشة منسوخ، يُزامن مع عمليات الحذف."
@@ -2428,6 +2463,12 @@ msgid ""
 msgstr ""
 "سلسلة Discuss الأصلية المطابقة لهذه المحادثة: تُنشر الرسائل الواردة هنا "
 "لتظهر تحت Discuss."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Nature"
+msgstr "الطبيعة"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2584,6 +2625,12 @@ msgid ""
 msgstr ""
 "العناصر المرقمة: {{1}}، {{2}}، ...\n"
 "العناصر المسماة: {{customer_name}}، {{order_id}}، ..."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Objects"
+msgstr "الأشياء"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2838,6 +2885,12 @@ msgid "Pending"
 msgstr "قيد الانتظار"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "People"
+msgstr "الأشخاص"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
 msgid "Per-language templates (fa, ar, ...)"
 msgstr "قوالب لكل لغة (fa، ar، ...)"
@@ -2881,8 +2934,8 @@ msgstr "صورة"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Photo, video or document"
-msgstr "صورة أو فيديو أو مستند"
+msgid "Photo or video"
+msgstr "صورة أو فيديو"
 
 #. module: uniom_connector
 #: model_terms:ir.actions.act_window,help:uniom_connector.action_uniom_rule
@@ -3192,6 +3245,12 @@ msgid "Receive Messages Via"
 msgstr "استلام الرسائل عبر"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Recent"
+msgstr "الأخيرة"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__recipient_ids
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
 msgid "Recipients"
@@ -3234,6 +3293,12 @@ msgstr "تسجيل رسالة صوتية"
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "Record: %s"
 msgstr "السجل: %s"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Recording... tap send to stop"
+msgstr "جارٍ التسجيل... اضغط إرسال للإيقاف"
 
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_template__quality__red
@@ -3460,8 +3525,20 @@ msgstr "الانتقال إلى أحدث رسالة"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search conversations"
+msgstr "بحث في المحادثات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Search conversations..."
 msgstr "البحث في المحادثات..."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search emoji"
+msgstr "بحث عن الرموز"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__webhook_secret
@@ -3579,6 +3656,12 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_send_wizard_form
 msgid "Send via Uniom"
 msgstr "إرسال عبر Uniom"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send voice message"
+msgstr "إرسال رسالة صوتية"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__sender_name
@@ -3702,6 +3785,12 @@ msgstr "تم تسجيل الدخول. اختر حساب المراسلة لرب�
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Smileys"
+msgstr "الوجوه التعبيرية"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Some messages could not be sent"
 msgstr "تعذّر إرسال بعض الرسائل"
 
@@ -3797,6 +3886,12 @@ msgstr "إيقاف الاستطلاع"
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_chat__chat_type__supergroup
 msgid "Supergroup"
 msgstr "مجموعة خارقة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Symbols"
+msgstr "الرموز"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
@@ -4220,6 +4315,12 @@ msgstr "التحويل"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__template_ids
 msgid "Translated Templates"
 msgstr "القوالب المترجمة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Travel"
+msgstr "السفر"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__trigger
@@ -5220,6 +5321,12 @@ msgstr ""
 #: code:addons/uniom_connector/models/uniom_rule.py:0
 msgid "sale_order_confirmed"
 msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "selected"
+msgstr "محدد"
 
 #. module: uniom_connector
 #. odoo-python

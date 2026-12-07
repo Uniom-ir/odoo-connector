@@ -1571,20 +1571,21 @@
     }
 
     .o_uniom_pending_item {
+        position: relative;
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 4px 6px;
+        padding: 5px 8px 5px 5px;
         border: 1px solid $o-gray-300;
-        border-radius: 8px;
+        border-radius: 12px;
         background: $o-view-background-color;
-        max-inline-size: 260px;
+        max-inline-size: 280px;
     }
 
     .o_uniom_pending_thumb {
-        inline-size: 40px;
-        block-size: 40px;
-        border-radius: 6px;
+        inline-size: 56px;
+        block-size: 56px;
+        border-radius: 9px;
         background-size: cover;
         background-position: center;
         flex: 0 0 auto;
@@ -2546,6 +2547,32 @@
     text-align: center;
 }
 
+.o_uniom_forward_modal {
+    inline-size: 440px;
+}
+
+.o_uniom_forward_search {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 12px 0;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: $o-gray-100;
+    color: $o-main-color-muted;
+
+    input {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: $o-main-text-color;
+        font-size: 0.875rem;
+    }
+}
+
 .o_uniom_forward_chat {
     display: flex;
     align-items: center;
@@ -2558,12 +2585,50 @@
     text-align: start;
 
     &:hover,
-    &:focus-visible {
+    &:focus-visible,
+    &.o_selected {
         background: $o-gray-100;
+    }
+
+    &.o_selected {
+        background: rgba($o-brand-primary, 0.1);
     }
 
     &:disabled {
         opacity: 0.6;
+    }
+}
+
+.o_uniom_forward_check {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    inline-size: 20px;
+    block-size: 20px;
+    border: 1px solid $o-gray-400;
+    border-radius: 50%;
+    color: #fff;
+
+    .o_uniom_forward_chat.o_selected & {
+        border-color: $o-brand-primary;
+        background: $o-brand-primary;
+    }
+}
+
+.o_uniom_forward_footer {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    border-block-start: 1px solid $o-gray-300;
+
+    > span:first-child {
+        margin-inline-end: auto;
+        color: $o-main-color-muted;
+        font-size: 0.8125rem;
     }
 }
 

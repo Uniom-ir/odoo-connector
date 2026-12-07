@@ -90,6 +90,17 @@ const SIDEBAR_DEFAULT_WIDTH = 360;
 const PRESENCE_REFRESH_MS = 5 * 60 * 1000;
 const STATE_SYNC_MS = 60 * 1000;
 const SIDEBAR_WIDTH_KEY = "uniom_sidebar_width";
+const EMOJI_RECENT_KEY = "uniom_recent_emojis";
+const EMOJI_GROUP_KEYWORDS = {
+    smileys: "smile happy sad face laugh cry angry kiss wink cool think",
+    people: "hand heart love like thumb pray clap people body",
+    nature: "animal tree flower plant nature dog cat bird",
+    food: "food fruit drink eat coffee tea pizza cake",
+    activity: "sport game ball football trophy music",
+    travel: "travel car plane train ship flight road",
+    objects: "object phone computer camera light money key",
+    symbols: "symbol heart love star check cross warning music",
+};
 
 
 // Messenger platforms with a bundled official icon, mirroring the `platform`
@@ -165,6 +176,11 @@ export class UniomChatDashboard extends Component {
         this._objectUrls = [];
         this._stickerMode = false;
         this._voiceMode = false;
+        this._mediaRecorder = null;
+        this._recordStream = null;
+        this._recordChunks = [];
+        this._recordTimer = null;
+        this._cancelRecording = false;
         this._manualUnread = new Set();
         this._attachmentCache = new Map();
         this._optionalChatFields = [];
@@ -216,6 +232,11 @@ export class UniomChatDashboard extends Component {
             showScrollDown: false,
             hasComposerText: false,
             emojiOpen: false,
+            emojiQuery: "",
+            emojiTab: "smileys",
+            recentEmojis: [],
+            recording: false,
+            recordSeconds: 0,
             profileOpen: false,
             profileTab: "media",
             profilePartner: null,
@@ -266,6 +287,12 @@ export class UniomChatDashboard extends Component {
                 if (saved >= SIDEBAR_MIN_WIDTH && saved <= SIDEBAR_MAX_WIDTH) {
                     this.state.sidebarWidth = saved;
                 }
+                const recent = JSON.parse(
+                    window.localStorage.getItem(EMOJI_RECENT_KEY) || "[]"
+                );
+                if (Array.isArray(recent)) {
+                    this.state.recentEmojis = recent.slice(0, 24);
+                }
             } catch {
                 // private mode without storage: keep the default width
             }
@@ -277,6 +304,9 @@ export class UniomChatDashboard extends Component {
 
         onWillUnmount(() => {
             this._destroyed = true;
+            if (this.state.recording) {
+                this.stopVoiceRecording(false);
+            }
             this.releaseObjectUrls();
             this.stopBus();
             this.stopPolling();
@@ -326,6 +356,8 @@ export class UniomChatDashboard extends Component {
             send: _t("Send"),
             sending: _t("Sending..."),
             attach: _t("Attach a file"),
+            attachMedia: _t("Photo or video"),
+            attachFile: _t("File"),
             uploading: _t("Uploading..."),
             retry: _t("Retry"),
             cancel: _t("Cancel"),
@@ -339,8 +371,11 @@ export class UniomChatDashboard extends Component {
             messageMenu: _t("Message actions"),
             copy: _t("Copy text"),
             copyDone: _t("Copied to the clipboard"),
+            copyLink: _t("Copy message link"),
             forward: _t("Forward"),
             forwardTitle: _t("Forward to"),
+            forwardSearch: _t("Search conversations"),
+            selected: _t("selected"),
             forwarded: _t("Message forwarded"),
             markUnread: _t("Mark as unread"),
             markedUnread: _t("Conversation marked as unread"),
@@ -415,7 +450,7 @@ export class UniomChatDashboard extends Component {
             next: _t("Next"),
             dropFiles: _t("Drop files here to attach them"),
             resizeSidebar: _t("Resize the conversation list"),
-            attachFile: _t("Photo, video or document"),
+            attachFile: _t("File"),
             attachSticker: _t("Sticker"),
             attachLocation: _t("Location"),
             attachContact: _t("Contact"),
@@ -441,6 +476,9 @@ export class UniomChatDashboard extends Component {
             email: _t("Email"),
             noSharedMedia: _t("No shared media yet."),
             emoji: _t("Emoji"),
+            searchEmoji: _t("Search emoji"),
+            recordingHint: _t("Recording... tap send to stop"),
+            sendVoice: _t("Send voice message"),
             recordVoice: _t("Record a voice message"),
         };
     }
@@ -1821,10 +1859,23 @@ export class UniomChatDashboard extends Component {
 
     toggleEmojiPanel() {
         this.state.emojiOpen = !this.state.emojiOpen;
+        if (!this.state.emojiOpen) {
+            this.state.emojiQuery = "";
+        }
     }
 
     closeEmojiPanel() {
         this.state.emojiOpen = false;
+        this.state.emojiQuery = "";
+    }
+
+    selectEmojiTab(tab) {
+        this.state.emojiTab = tab;
+        this.state.emojiQuery = "";
+    }
+
+    onEmojiSearch(ev) {
+        this.state.emojiQuery = (ev.target.value || "").trim();
     }
 
     insertEmoji(emoji) {
@@ -1839,24 +1890,130 @@ export class UniomChatDashboard extends Component {
         input.selectionStart = input.selectionEnd = start + emoji.length;
         this.state.hasComposerText = Boolean(input.value.trim());
         this.autogrow(input);
+        this.rememberEmoji(emoji);
         this.focusComposer();
     }
 
-    onSendOrVoice() {
+    rememberEmoji(emoji) {
+        const recent = [emoji, ...this.state.recentEmojis.filter((item) => item !== emoji)].slice(0, 24);
+        this.state.recentEmojis = recent;
+        try {
+            window.localStorage.setItem(EMOJI_RECENT_KEY, JSON.stringify(recent));
+        } catch {
+            // private mode without storage: recents stay session-only
+        }
+    }
+
+    async onSendOrVoice() {
         if (this.state.editing) {
             if (this.state.hasComposerText) {
                 this.saveEdit();
             }
             return;
         }
+        if (this.state.recording) {
+            this.stopVoiceRecording(true);
+            return;
+        }
         if (this.state.hasComposerText || this.state.pendingFiles.length) {
             this.sendReply();
             return;
         }
-        this._voiceMode = true;
-        if (this.fileInputRef()) {
-            this.fileInputRef().click();
+        await this.startVoiceRecording();
+    }
+
+    async startVoiceRecording() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+            // Old browser: keep the attachment picker fallback.
+            this._voiceMode = true;
+            if (this.fileInputRef()) {
+                this.fileInputRef().click();
+            }
+            return;
         }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mimeType = [
+                "audio/webm;codecs=opus",
+                "audio/webm",
+                "audio/ogg;codecs=opus",
+            ].find((type) => MediaRecorder.isTypeSupported(type));
+            const recorder = mimeType
+                ? new MediaRecorder(stream, { mimeType })
+                : new MediaRecorder(stream);
+            this._recordStream = stream;
+            this._recordChunks = [];
+            this._cancelRecording = false;
+            recorder.addEventListener("dataavailable", (event) => {
+                if (event.data && event.data.size) {
+                    this._recordChunks.push(event.data);
+                }
+            });
+            recorder.addEventListener("stop", () => {
+                this._finishVoiceRecording(recorder.mimeType || mimeType || "audio/webm");
+            });
+            this._mediaRecorder = recorder;
+            recorder.start();
+            this.state.recording = true;
+            this.state.recordSeconds = 0;
+            this._recordTimer = window.setInterval(() => {
+                this.state.recordSeconds += 1;
+                if (this.state.recordSeconds >= 300) {
+                    this.stopVoiceRecording(true);
+                }
+            }, 1000);
+        } catch (error) {
+            this.notificationService.add(
+                _t("Microphone access is not available. Pick an audio file instead."),
+                { title: _t("Voice message"), type: "warning" }
+            );
+            this._voiceMode = true;
+            if (this.fileInputRef()) {
+                this.fileInputRef().click();
+            }
+        }
+    }
+
+    stopVoiceRecording(send = false) {
+        this._cancelRecording = !send;
+        if (this._mediaRecorder && this._mediaRecorder.state !== "inactive") {
+            this._mediaRecorder.stop();
+        }
+        if (this._recordStream) {
+            this._recordStream.getTracks().forEach((track) => track.stop());
+        }
+        if (this._recordTimer) {
+            window.clearInterval(this._recordTimer);
+            this._recordTimer = null;
+        }
+        this.state.recording = false;
+        this.state.recordSeconds = 0;
+    }
+
+    cancelVoiceRecording() {
+        this.stopVoiceRecording(false);
+    }
+
+    async _finishVoiceRecording(mimeType) {
+        this._mediaRecorder = null;
+        this._recordStream = null;
+        const shouldCancel = this._cancelRecording;
+        this._cancelRecording = false;
+        const chunks = this._recordChunks || [];
+        this._recordChunks = [];
+        if (shouldCancel || !chunks.length) {
+            return;
+        }
+        const baseMime = (mimeType || "audio/webm").split(";")[0];
+        const extension = baseMime.includes("ogg") ? "ogg" : "webm";
+        const file = new File(chunks, `voice.${extension}`, { type: baseMime });
+        await this.sendVoiceFile(file);
+    }
+
+    formatRecordDuration() {
+        const minutes = Math.floor(this.state.recordSeconds / 60);
+        const seconds = this.state.recordSeconds % 60;
+        return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
     }
 
     onComposerKeydown(ev) {
@@ -2061,12 +2218,143 @@ export class UniomChatDashboard extends Component {
         }
     }
 
-    get emojiList() {
+    get emojiGroups() {
         return [
-            "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
-            "🤔", "😅", "🙃", "😉", "😢", "😭", "😡", "🥳",
-            "👍", "👎", "👏", "🙏", "💪", "🤝", "❤️", "💙",
-            "🔥", "✨", "🎉", "✅", "❌", "⚡", "🌹", "☕",
+            {
+                key: "smileys",
+                label: _t("Smileys"),
+                icon: "sentiment_satisfied",
+                items: [
+                    "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣",
+                    "😊", "😇", "🙂", "🙃", "😉", "😌", "😍", "🥰",
+                    "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜",
+                    "🤪", "🤨", "🧐", "🤓", "😎", "🥳", "😏", "😒",
+                    "😞", "😔", "😟", "😕", "🙁", "😣", "😖", "😫",
+                    "😩", "🥺", "😢", "😭", "😤", "😠", "😡", "🤬",
+                    "🤯", "😳", "🥵", "🥶", "😱", "😨", "😰", "😥",
+                    "😓", "🤗", "🤔", "🤭", "🤫", "🤥", "😶", "😐",
+                ],
+            },
+            {
+                key: "people",
+                label: _t("People"),
+                icon: "person",
+                items: [
+                    "👋", "🤚", "✋", "🖖", "👌", "🤌", "🤏", "✌️",
+                    "🤞", "🤟", "🤘", "🤙", "👈", "👉", "👆", "👇",
+                    "☝️", "👍", "👎", "✊", "👊", "🤛", "🤜", "👏",
+                    "🙌", "👐", "🤲", "🤝", "🙏", "💪", "🦾", "🫶",
+                    "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
+                    "💔", "❣️", "💕", "💞", "💓", "💗", "💖", "💘",
+                ],
+            },
+            {
+                key: "nature",
+                label: _t("Nature"),
+                icon: "eco",
+                items: [
+                    "🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼",
+                    "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐔",
+                    "🐧", "🐦", "🐤", "🦆", "🦅", "🦉", "🦇", "🐺",
+                    "🐗", "🐴", "🦄", "🐝", "🐛", "🦋", "🐌", "🐞",
+                    "🌵", "🎄", "🌲", "🌳", "🌴", "🌱", "🌿", "☘️",
+                    "🍀", "🎍", "🌾", "🌷", "🌹", "🌺", "🌸", "🌼",
+                ],
+            },
+            {
+                key: "food",
+                label: _t("Food"),
+                icon: "restaurant",
+                items: [
+                    "🍏", "🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇",
+                    "🍓", "🫐", "🍈", "🍒", "🍑", "🥭", "🍍", "🥥",
+                    "🥝", "🍅", "🍆", "🥑", "🥦", "🥬", "🥒", "🌶️",
+                    "🌽", "🥕", "🧄", "🧅", "🥔", "🍠", "🥐", "🍞",
+                    "🥖", "🥨", "🧀", "🥚", "🍳", "🧈", "🥞", "🧇",
+                    "🥓", "🍔", "🍟", "🍕", "🌭", "🥪", "🌮", "🌯",
+                    "☕", "🍵", "🧃", "🥤", "🍺", "🍻", "🍷", "🥂",
+                ],
+            },
+            {
+                key: "activity",
+                label: _t("Activity"),
+                icon: "sports_soccer",
+                items: [
+                    "⚽", "🏀", "🏈", "⚾", "🥎", "🎾", "🏐", "🏉",
+                    "🥏", "🎱", "🪀", "🏓", "🏸", "🏒", "🏑", "🥍",
+                    "🏏", "🥅", "⛳", "🪁", "🏹", "🎣", "🤿", "🥊",
+                    "🥋", "🎽", "🛹", "🛼", "🛷", "⛸️", "🥌", "🎿",
+                    "🎯", "🪃", "🪚", "🎮", "🕹️", "🎲", "🧩", "🎰",
+                    "🎳", "🏆", "🥇", "🥈", "🥉", "🎖️", "🎗️", "🎫",
+                ],
+            },
+            {
+                key: "travel",
+                label: _t("Travel"),
+                icon: "flight",
+                items: [
+                    "🚗", "🚕", "🚙", "🚌", "🚎", "🏎️", "🚓", "🚑",
+                    "🚒", "🚐", "🛻", "🚚", "🚛", "🚜", "🦯", "🦽",
+                    "🦼", "🛴", "🚲", "🛵", "🏍️", "🛺", "🚨", "🚔",
+                    "🚍", "🚘", "🚖", "🚡", "🚠", "🚟", "🚃", "🚋",
+                    "🚞", "🚝", "🚄", "🚅", "🚈", "🚂", "🚆", "🚇",
+                    "✈️", "🛫", "🛬", "🛩️", "💺", "🛰️", "🚀", "🛸",
+                ],
+            },
+            {
+                key: "objects",
+                label: _t("Objects"),
+                icon: "lightbulb",
+                items: [
+                    "⌚", "📱", "💻", "⌨️", "🖥️", "🖨️", "🖱️", "🖲️",
+                    "🕹️", "🗜️", "💽", "💾", "💿", "📀", "📼", "📷",
+                    "📸", "📹", "🎥", "📽️", "🎞️", "📞", "☎️", "📟",
+                    "📠", "📺", "📻", "🎙️", "🎚️", "🎛️", "🧭", "⏱️",
+                    "⏲️", "⏰", "🕰️", "⌛", "⏳", "📡", "🔋", "🪫",
+                    "🔌", "💡", "🔦", "🕯️", "🪔", "🧯", "🛢️", "💸",
+                    "💵", "💴", "💶", "💷", "🪙", "💰", "💳", "💎",
+                ],
+            },
+            {
+                key: "symbols",
+                label: _t("Symbols"),
+                icon: "emoji_symbols",
+                items: [
+                    "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
+                    "💔", "❣️", "💕", "💞", "💓", "💗", "💖", "💘",
+                    "💝", "💟", "☮️", "✝️", "☪️", "🕉️", "☸️", "✡️",
+                    "🔯", "🕎", "☯️", "☦️", "🛐", "⛎", "♈", "♉",
+                    "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑",
+                    "♒", "♓", "🆔", "⚛️", "🉑", "☢️", "☣️", "📴",
+                    "✅", "❌", "❎", "🌐", "💠", "Ⓜ️", "🌀", "💤",
+                    "🔔", "🔕", "🎵", "🎶", "➕", "➖", "➗", "✖️",
+                ],
+            },
+        ];
+    }
+
+    get emojiItems() {
+        const query = this.state.emojiQuery.toLowerCase();
+        if (query) {
+            const matches = this.emojiGroups.filter((group) =>
+                (EMOJI_GROUP_KEYWORDS[group.key] || "").includes(query)
+            );
+            if (matches.length) {
+                return matches.flatMap((group) => group.items);
+            }
+            return [];
+        }
+        if (this.state.emojiTab === "recent") {
+            return this.state.recentEmojis;
+        }
+        const group = this.emojiGroups.find((item) => item.key === this.state.emojiTab);
+        return group ? group.items : this.emojiGroups[0].items;
+    }
+
+    get activeEmojiGroups() {
+        return [
+            { key: "recent", label: _t("Recent"), icon: "history" },
+            ...this.emojiGroups,
         ];
     }
 
@@ -2118,6 +2406,7 @@ export class UniomChatDashboard extends Component {
         // copy before resetting: the FileList is live and empties with value
         const files = Array.from(ev.target.files || []);
         ev.target.value = "";
+        ev.target.accept = "";
         if (this._stickerMode) {
             this._stickerMode = false;
             if (files.length) {
@@ -2145,7 +2434,10 @@ export class UniomChatDashboard extends Component {
 
     chooseAttach(kind) {
         this.closeAttachMenu();
-        if (kind === "file") {
+        if (kind === "file" || kind === "media") {
+            if (this.fileInputRef()) {
+                this.fileInputRef().accept = kind === "media" ? "image/*,video/*" : "";
+            }
             this.openFilePicker();
             return;
         }
@@ -2639,6 +2931,36 @@ export class UniomChatDashboard extends Component {
         this.notificationService.add(this.labels.copyDone, { type: "success" });
     }
 
+    async copyMessageLink() {
+        const menu = this.state.menu;
+        this.closeMessageMenu();
+        if (!menu || !menu.message) {
+            return;
+        }
+        const chatId = this.state.activeId;
+        const messageId = menu.message.id;
+        const url = new URL(window.location.href);
+        url.pathname = "/odoo/action-uniom.chat_dashboard";
+        url.search = `?uniom_chat_id=${encodeURIComponent(chatId)}&uniom_message_id=${encodeURIComponent(messageId)}`;
+        const link = url.toString();
+        try {
+            await navigator.clipboard.writeText(link);
+        } catch {
+            const area = document.createElement("textarea");
+            area.value = link;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            try {
+                document.execCommand("copy");
+            } finally {
+                area.remove();
+            }
+        }
+        this.notificationService.add(this.labels.copyDone, { type: "success" });
+    }
+
     editFromMenu() {
         const menu = this.state.menu;
         this.closeMessageMenu();
@@ -2679,23 +3001,62 @@ export class UniomChatDashboard extends Component {
         if (!menu || !menu.canForward) {
             return;
         }
-        this.state.forward = { message: menu.message, busy: false };
+        this.state.forward = { message: menu.message, busy: false, query: "", selected: [] };
     }
 
     closeForward() {
         this.state.forward = null;
     }
 
-    async doForward(chatId) {
+    get forwardChats() {
+        const forward = this.state.forward;
+        if (!forward) {
+            return [];
+        }
+        const query = (forward.query || "").toLowerCase();
+        if (!query) {
+            return this.state.chats;
+        }
+        return this.state.chats.filter((chat) => {
+            return [chat.display_name, chat.chat_id, this.chatPreview(chat)]
+                .filter(Boolean)
+                .some((value) => String(value).toLowerCase().includes(query));
+        });
+    }
+
+    onForwardSearch(ev) {
+        if (this.state.forward) {
+            this.state.forward.query = ev.target.value || "";
+        }
+    }
+
+    toggleForwardChat(chatId) {
         const forward = this.state.forward;
         if (!forward || forward.busy) {
             return;
         }
+        const selected = forward.selected || [];
+        forward.selected = selected.includes(chatId)
+            ? selected.filter((id) => id !== chatId)
+            : [...selected, chatId];
+    }
+
+    forwardChatSelected(chatId) {
+        const forward = this.state.forward;
+        return Boolean(forward && (forward.selected || []).includes(chatId));
+    }
+
+    async forwardSelected() {
+        const forward = this.state.forward;
+        if (!forward || forward.busy || !(forward.selected || []).length) {
+            return;
+        }
         forward.busy = true;
+        const chatIds = [...forward.selected];
         try {
             await this.orm.call("uniom.message", "action_forward", [
                 [forward.message.id],
-                [chatId],
+                chatIds,
             ]);
         } catch (error) {
             forward.busy = false;
@@ -2705,7 +3066,7 @@ export class UniomChatDashboard extends Component {
         this.state.forward = null;
         this.notificationService.add(this.labels.forwarded, { type: "success" });
         await this.refreshSidebar();
-        if (chatId === this.state.activeId) {
+        if (chatIds.includes(this.state.activeId)) {
             await this.syncThread();
         }
     }

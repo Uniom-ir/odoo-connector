@@ -134,6 +134,30 @@ class TestPolling(UniomTestCase):
                 {"sender_chat": {"id": 555002}}),
             "out",
         )
+        self.assertEqual(
+            self.connection._direction_for_sender(
+                {"from": {"id": 555003}, "forward_from": {"id": 555002}}),
+            "in",
+            "forwarding our own message must stay inbound",
+        )
+        self.assertEqual(
+            self.connection._direction_for_sender(
+                {"from": {"id": 555003}, "via_bot": {"id": 555002}}),
+            "in",
+            "a customer using our inline bot is still inbound",
+        )
+        self.assertEqual(
+            self.connection._direction_for_sender(
+                {"from": {"id": 555003}, "is_outgoing": True}),
+            "out",
+            "native outgoing flag wins",
+        )
+        self.assertEqual(
+            self.connection._direction_for_sender(
+                {"chat": {"id": 555002, "type": "private"}}),
+            "out",
+            "self-chat has no author but belongs to us",
+        )
 
     def test_poll_conflict_backs_off(self):
         script = [FakeResponse(

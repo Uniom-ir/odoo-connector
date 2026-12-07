@@ -532,7 +532,7 @@ class UniomMessage(models.Model):
                 },
             )
         elif attachment:
-            mimetype = (attachment.mimetype or "").lower()
+            mimetype = (attachment.mimetype or "").lower().split(";")[0].strip()
             method = "sendDocument"
             message_kind = "document"
             file_field = "document"
