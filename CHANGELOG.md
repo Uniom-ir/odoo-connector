@@ -1,5 +1,9 @@
 # Changelog
 
+## 18.0.2.1.8 (2026-12-07)
+
+* Add the tag-driven GitHub release workflow to the 18.0 branch.
+
 ## 18.0.2.1.7 (2026-12-07)
 
 * Fix the corrupted manifest version key introduced by the 2.1.5/2.1.6 release bump.
