@@ -152,6 +152,7 @@ export class UniomChatDashboard extends Component {
         // keep the deep-link chat id across router pushes (back/forward,
         // canonical /odoo/ URLs); unlocked keys are dropped from the URL
         router.addLockedKey("uniom_chat_id");
+        router.addLockedKey("uniom_message_id");
 
         this.threadRef = signal.ref();
         this.composerRef = signal.ref();
@@ -302,7 +303,7 @@ export class UniomChatDashboard extends Component {
             }
             const chatId = this.routeChatId();
             if (chatId) {
-                this.openChatById(chatId);
+                this.openChatById(chatId, this.routeMessageId());
             }
         });
 
@@ -713,7 +714,7 @@ export class UniomChatDashboard extends Component {
         this.updateRoute(null);
     }
 
-    async openChatById(chatId) {
+    async openChatById(chatId, messageId = null) {
         chatId = Number(chatId);
         if (!chatId) {
             return;
@@ -739,6 +740,10 @@ export class UniomChatDashboard extends Component {
             this.state.chats = [chat, ...this.state.chats];
         }
         await this.openChat(chat.id);
+        if (messageId) {
+            await this.nextFrame();
+            this.scrollToMessage({ id: Number(messageId) });
+        }
     }
 
     async loadThread(seed = true) {
@@ -1822,8 +1827,11 @@ export class UniomChatDashboard extends Component {
 
     onRouteChange() {
         const chatId = this.routeChatId();
+        const messageId = this.routeMessageId();
         if (chatId && chatId !== this.state.activeId) {
-            this.openChatById(chatId);
+            this.openChatById(chatId, messageId);
+        } else if (chatId && messageId) {
+            this.nextFrame().then(() => this.scrollToMessage({ id: Number(messageId) }));
         }
     }
 
@@ -1834,6 +1842,15 @@ export class UniomChatDashboard extends Component {
         }
         // legacy /web# URLs carry the id in the hash
         const match = (window.location.hash || "").match(/uniom_chat_id=(\d+)/);
+        return match ? Number(match[1]) : null;
+    }
+
+    routeMessageId() {
+        const routed = Number(router.current.uniom_message_id);
+        if (Number.isInteger(routed) && routed > 0) {
+            return routed;
+        }
+        const match = (window.location.hash || "").match(/uniom_message_id=(\d+)/);
         return match ? Number(match[1]) : null;
     }
 
