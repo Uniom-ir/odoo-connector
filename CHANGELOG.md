@@ -1,5 +1,9 @@
 # Changelog
 
+## 19.0.2.1.7 (2026-12-07)
+
+* Add the tag-driven GitHub release workflow to the 19.0 branch.
+
 ## 19.0.2.1.6 (2026-12-07)
 
 * Fall back to profile-photo URLs for platforms that refuse getFile.
