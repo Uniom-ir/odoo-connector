@@ -1,5 +1,12 @@
 # Changelog
 
+## 20.0.1.2.4 (2026-12-07)
+
+* Add the WhatsApp-style `+ variable`  inserter to template body fields with
+  positional numbering and the ten-variable cap.
+* Match the Applies to label (مخاطب) and finish template/member/poll label
+  translations.
+
 ## 20.0.1.2.3 (2026-12-07)
 
 * Keep the last visited thread and scroll position in memory so switching
