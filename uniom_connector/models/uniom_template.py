@@ -19,6 +19,10 @@ class UniomTemplate(models.Model):
     _order = "name"
 
     name = fields.Char(required=True, translate=True)
+    template_name = fields.Char(
+        help="Optional API-facing name, kept for parity with the WhatsApp "
+        "template editor. Uniom sends template bodies directly.",
+    )
     active = fields.Boolean(default=True)
     model_id = fields.Many2one(
         "ir.model",
@@ -212,6 +216,9 @@ class UniomTemplate(models.Model):
                 )
             )
         body = self.body or ""
+        # the body widget inserts {{}} and puts the cursor inside; a template
+        # saved without typing a name must not reach Odoo's inline engine
+        body = re.sub(r"{{\s*}}", "", body)
         if "{{" in body and (self.variable_ids or self._body_placeholders(body)):
             # numbered variables resolve per record; expanding the whole
             # recordset at once would fill every row with the first one's

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<templates xml:space="preserve">
+    <t t-name="uniom_connector.UniomVariablesTextField" t-inherit="web.TextField" t-inherit-mode="primary">
+        <!-- The variable button lives in Odoo's existing input-buttons
+             container so it follows the field's absolute positioning; the
+             inline visibility keeps it readable even though the container
+             itself only becomes visible on hover/focus. -->
+        <xpath expr="//div[@class='o_field_input_buttons']" position="inside">
+            <button type="button"
+                    class="btn m-0 py-2 px-2 o_uniom_variables_button"
+                    style="visibility: visible;"
+                    t-ref="variablesButton"
+                    t-on-click="_onClickAddVariables"
+                    title="Insert variable" aria-label="Insert variable">
+                <i class="fa fa-plus" aria-hidden="true"/>
+                <span>variable</span>
+            </button>
+        </xpath>
+    </t>
+</templates>

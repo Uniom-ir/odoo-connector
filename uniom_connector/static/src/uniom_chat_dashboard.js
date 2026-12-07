@@ -57,6 +57,8 @@ const MESSAGE_FIELDS = [
     "is_read",
     "attachment_ids",
     "chat_session_id",
+    "poll_question",
+    "poll_options_json",
 ];
 
 const ATTACHMENT_FIELDS = ["name", "mimetype", "file_size"];
@@ -73,6 +75,8 @@ const SEARCH_DEBOUNCE_MS = 300;
 const POLL_INTERVAL_MS = 8000;
 const TYPING_THROTTLE_MS = 5000;
 const PIN_TOLERANCE_PX = 48;
+const THREAD_CACHE_TTL_MS = 5 * 60 * 1000;
+const STATE_SYNC_MS = 60 * 1000;
 
 // Messenger platforms with a bundled official icon, mirroring the `platform`
 // selection on uniom.connection. Filenames follow the Uniom frontend assets
@@ -121,9 +125,11 @@ export class UniomChatDashboard extends Component {
         // keep the deep-link chat id across router pushes (back/forward,
         // canonical /odoo/ URLs); unlocked keys are dropped from the URL
         router.addLockedKey("uniom_chat_id");
+        router.addLockedKey("uniom_message_id");
 
         this.threadRef = useRef("thread");
         this.composerRef = useRef("composer");
+        this.messageSearchRef = useRef("messageSearchInput");
         this.fileInputRef = useRef("fileInput");
         this.editInputRef = useRef("editInput");
 
@@ -135,8 +141,12 @@ export class UniomChatDashboard extends Component {
         this._polling = false;
         this._lastTypingAt = 0;
         this._lastErrorAt = 0;
+        this._lastStateSyncAt = 0;
+        this._messageSearchSeq = 0;
+        this._pendingFocusMessageId = null;
         this._manualUnread = new Set();
         this._attachmentCache = new Map();
+        this._threadCache = new Map();
         this._lastDirectionByChat = new Map();
         this._stickToBottom = true;
         this._userScrolling = false;
@@ -173,6 +183,20 @@ export class UniomChatDashboard extends Component {
             forward: null,
             editDialog: null,
             confirmDialog: null,
+            dialog: null,
+            profileOpen: false,
+            profileTab: "media",
+            profilePartner: null,
+            profileMembers: [],
+            profileMembersCursor: false,
+            profileMembersLoading: false,
+            profileMemberQuery: "",
+            messageSearchOpen: false,
+            messageSearchQuery: "",
+            messageSearchResults: [],
+            messageSearchLoading: false,
+            voicePlayingId: null,
+            voiceDurations: {},
         });
 
         onWillStart(async () => {
@@ -193,6 +217,9 @@ export class UniomChatDashboard extends Component {
                 if (ev.key === "Escape") {
                     this.closeMessageMenu();
                     this.closeForward();
+                    this.closeMessageSearch();
+                    this.closeProfile();
+                    this.closeDialog();
                 }
             };
             document.addEventListener("visibilitychange", this._onVisibilityChange);
@@ -200,7 +227,7 @@ export class UniomChatDashboard extends Component {
             routerBus.addEventListener("ROUTE_CHANGE", this._onRouteChange);
             const chatId = this.routeChatId();
             if (chatId) {
-                this.openChatById(chatId);
+                this.openChatById(chatId, this.routeMessageId());
             }
         });
 
@@ -211,6 +238,7 @@ export class UniomChatDashboard extends Component {
             this.clearTimer("search");
             this.clearTimer("sidebarRefresh");
             this.clearTimer("threadSync");
+            window.clearTimeout(this._messageSearchTimer);
             if (this._onVisibilityChange) {
                 document.removeEventListener("visibilitychange", this._onVisibilityChange);
             }
@@ -251,6 +279,29 @@ export class UniomChatDashboard extends Component {
             linkPartner: _t("Link contact"),
             syncPresence: _t("Sync presence"),
             composerPlaceholder: _t("Type a message"),
+            channelComposer: _t("Write a channel post"),
+            searchInConversation: _t("Search in this conversation"),
+            noMessageResults: _t("No messages found"),
+            views: _t("Views"),
+            profileInfo: _t("Profile info"),
+            editChat: _t("Edit conversation"),
+            media: _t("Media"),
+            files: _t("Files"),
+            links: _t("Links"),
+            music: _t("Music"),
+            voiceMessages: _t("Voice messages"),
+            noSharedMedia: _t("No shared media"),
+            members: _t("Members"),
+            noMembers: _t("No members to show"),
+            loadMoreMembers: _t("Load more members"),
+            memberSearchPlaceholder: _t("Search members"),
+            copyLink: _t("Copy message link"),
+            pollQuestion: _t("Question"),
+            pollOptions: _t("Answer options"),
+            pollOptionPlaceholder: _t("Option"),
+            addPollOption: _t("Add an option"),
+            removePollOption: _t("Remove option"),
+            createPoll: _t("Create"),
             send: _t("Send"),
             sending: _t("Sending..."),
             attach: _t("Attach a file"),
@@ -494,7 +545,18 @@ export class UniomChatDashboard extends Component {
         if (!chatId) {
             return;
         }
+        if (this.state.profileOpen) {
+            this.state.profileOpen = false;
+        }
+        this.closeMessageSearch();
+        this.closeDialog();
         const isSame = this.state.activeId === chatId;
+        if (!isSame && this.state.activeId) {
+            this.cacheActiveThread();
+        }
+        const cached = this._threadCache.get(chatId);
+        const usableCache = cached && Date.now() - cached.at < THREAD_CACHE_TTL_MS;
+        const pendingFocus = Boolean(this._pendingFocusMessageId);
         this.state.activeId = chatId;
         const listed = this.state.chats.find((chat) => chat.id === chatId);
         if (listed) {
@@ -503,16 +565,55 @@ export class UniomChatDashboard extends Component {
         this.updateRoute(chatId);
         if (!isSame) {
             this._attachmentCache = new Map();
-            this.state.messages = [];
-            this.state.hasMoreHistory = true;
-            await this.loadThread();
+            if (usableCache) {
+                this.state.messages = cached.messages;
+                this.state.hasMoreHistory = cached.hasMoreHistory;
+                this.state.loadingMessages = false;
+                await this.nextFrame();
+                if (this.threadRef.el) {
+                    this.threadRef.el.scrollTop = cached.scrollTop || 0;
+                }
+                if (!pendingFocus) {
+                    this.syncThread().catch(() => {});
+                }
+            } else {
+                this.state.messages = [];
+                this.state.hasMoreHistory = true;
+                await this.loadThread();
+            }
         }
         this._manualUnread.delete(chatId);
         this.markRead(chatId);
+        if (!pendingFocus) {
+            this.syncThreadStates();
+        }
         this.focusComposer();
     }
 
+    cacheActiveThread() {
+        const chatId = this.state.activeId;
+        if (!chatId) {
+            return;
+        }
+        this._threadCache.set(chatId, {
+            messages: this.state.messages,
+            hasMoreHistory: this.state.hasMoreHistory,
+            scrollTop: this.threadRef.el ? this.threadRef.el.scrollTop : 0,
+            at: Date.now(),
+        });
+    }
+
     closeThread() {
+        if (this.state.activeId) {
+            this.cacheActiveThread();
+        }
+        if (this._voiceAudio) {
+            this._voiceAudio.pause();
+            this._voiceAudio = null;
+        }
+        this.state.voicePlayingId = null;
+        this.closeProfile();
+        this.closeMessageSearch();
         this.state.activeId = null;
         this.state.activeChat = null;
         this.state.messages = [];
@@ -520,7 +621,7 @@ export class UniomChatDashboard extends Component {
         this.updateRoute(null);
     }
 
-    async openChatById(chatId) {
+    async openChatById(chatId, messageId = null) {
         chatId = Number(chatId);
         if (!chatId) {
             return;
@@ -545,7 +646,19 @@ export class UniomChatDashboard extends Component {
         if (!this.state.chats.some((item) => item.id === chat.id)) {
             this.state.chats = [chat, ...this.state.chats];
         }
-        await this.openChat(chat.id);
+        this._pendingFocusMessageId = messageId || null;
+        try {
+            await this.openChat(chat.id);
+            if (messageId) {
+                await this.nextFrame();
+                await this.focusMessage(messageId);
+            }
+        } finally {
+            this._pendingFocusMessageId = null;
+        }
+        if (messageId) {
+            this.syncThreadStates();
+        }
     }
 
     async loadThread() {
@@ -572,6 +685,7 @@ export class UniomChatDashboard extends Component {
             }
             this.state.messages = messages;
             this.state.hasMoreHistory = rows.length >= THREAD_PAGE_SIZE;
+            this.cacheActiveThread();
             this.rememberLastDirection(chatId, messages);
             await this.nextFrame();
             this.scrollToBottom();
@@ -638,6 +752,7 @@ export class UniomChatDashboard extends Component {
                 this.state.hasMoreHistory = rows.length >= THREAD_PAGE_SIZE;
             }
             this.rememberLastDirection(chatId, this.state.messages);
+            this.cacheActiveThread();
             await this.nextFrame();
             if (wasPinned) {
                 this.scrollToBottom();
@@ -760,6 +875,18 @@ export class UniomChatDashboard extends Component {
         }
     }
 
+    syncThreadStates() {
+        const chatId = this.state.activeId;
+        if (!chatId) {
+            return;
+        }
+        this._lastStateSyncAt = Date.now();
+        this.orm
+            .call("uniom.message", "action_sync_chat_states", [[chatId]])
+            .then(() => this.syncThread())
+            .catch(() => {});
+    }
+
     async syncPresence() {
         if (!this.state.activeId || this.state.syncingPresence) {
             return;
@@ -812,6 +939,180 @@ export class UniomChatDashboard extends Component {
         if (!this.state.brokenAvatars.includes(chatId)) {
             this.state.brokenAvatars.push(chatId);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // In-conversation search + message targeting
+    // ------------------------------------------------------------------
+    openMessageSearch() {
+        if (!this.state.activeId) {
+            return;
+        }
+        this.state.messageSearchOpen = true;
+        this.state.messageSearchQuery = "";
+        this.state.messageSearchResults = [];
+        window.requestAnimationFrame(() => {
+            if (this.messageSearchRef.el) {
+                this.messageSearchRef.el.focus();
+            }
+        });
+    }
+
+    closeMessageSearch() {
+        window.clearTimeout(this._messageSearchTimer);
+        this._messageSearchSeq += 1;
+        this.state.messageSearchOpen = false;
+        this.state.messageSearchQuery = "";
+        this.state.messageSearchResults = [];
+        this.state.messageSearchLoading = false;
+    }
+
+    onMessageSearch(ev) {
+        this.state.messageSearchQuery = ev.target.value || "";
+        const query = this.state.messageSearchQuery.trim();
+        const chatId = this.state.activeId;
+        const seq = ++this._messageSearchSeq;
+        window.clearTimeout(this._messageSearchTimer);
+        if (query.length < 2 || !chatId) {
+            this.state.messageSearchResults = [];
+            this.state.messageSearchLoading = false;
+            return;
+        }
+        this._messageSearchTimer = window.setTimeout(async () => {
+            if (seq !== this._messageSearchSeq) {
+                return;
+            }
+            this.state.messageSearchLoading = true;
+            try {
+                const rows = await this.orm.searchRead(
+                    "uniom.message",
+                    [
+                        ["chat_session_id", "=", chatId],
+                        ["body", "ilike", query],
+                    ],
+                    ["body", "date_sent", "direction", "message_kind"],
+                    { limit: 30, order: "date_sent desc, id desc" }
+                );
+                if (
+                    this._destroyed ||
+                    seq !== this._messageSearchSeq ||
+                    this.state.activeId !== chatId
+                ) {
+                    return;
+                }
+                this.state.messageSearchResults = rows;
+            } catch (error) {
+                if (seq === this._messageSearchSeq) {
+                    this.notifyError(error);
+                }
+            } finally {
+                if (seq === this._messageSearchSeq) {
+                    this.state.messageSearchLoading = false;
+                }
+            }
+        }, 250);
+    }
+
+    jumpToSearchResult(result) {
+        this.closeMessageSearch();
+        this.focusMessage(result.id);
+    }
+
+    /**
+     * Show the bubble with this local id, loading a page around it when the
+     * target is older than the current thread page. This is what makes
+     * /odoo/action-uniom.chat_dashboard?uniom_message_id=... land on the
+     * copied message even though the dashboard pages 30 rows at a time.
+     */
+    async focusMessage(messageId) {
+        const id = Number(messageId);
+        const chatId = this.state.activeId;
+        if (!id || !chatId || this._destroyed) {
+            return;
+        }
+        let message = this.state.messages.find((row) => Number(row.id) === id);
+        if (!message) {
+            try {
+                const rows = await this.orm.read("uniom.message", [id], MESSAGE_FIELDS);
+                if (this._destroyed || this.state.activeId !== chatId) {
+                    return;
+                }
+                const row = rows && rows[0];
+                if (!row) {
+                    return;
+                }
+                const rowChatId = Array.isArray(row.chat_session_id)
+                    ? row.chat_session_id[0]
+                    : row.chat_session_id;
+                if (Number(rowChatId) !== chatId) {
+                    return;
+                }
+                let contextRows = [row];
+                if (row.date_sent) {
+                    const page = await this.orm.searchRead(
+                        "uniom.message",
+                        [
+                            ["chat_session_id", "=", chatId],
+                            ["date_sent", "<=", row.date_sent],
+                        ],
+                        MESSAGE_FIELDS,
+                        { limit: THREAD_PAGE_SIZE, order: MESSAGE_ORDER }
+                    );
+                    if (page && page.length) {
+                        contextRows = page;
+                    }
+                }
+                if (this._destroyed || this.state.activeId !== chatId) {
+                    return;
+                }
+                const messages = await this.decorateMessages(contextRows);
+                if (this._destroyed || this.state.activeId !== chatId) {
+                    return;
+                }
+                const merged = new Map(
+                    this.state.messages.map((current) => [current.id, current])
+                );
+                for (const current of messages) {
+                    merged.set(current.id, current);
+                }
+                this.state.messages = this.applyDayDividers(
+                    this.sortMessages([...merged.values()])
+                );
+                this.state.hasMoreHistory = true;
+                this._stickToBottom = false;
+                this.cacheActiveThread();
+                message = this.state.messages.find((current) => Number(current.id) === id);
+            } catch (error) {
+                this.notifyError(error);
+                return;
+            }
+        }
+        if (!message) {
+            return;
+        }
+        await this.nextFrame();
+        this.scrollToMessage({ id });
+    }
+
+    scrollToMessage(target) {
+        let message = target;
+        if (typeof target !== "object" || target === null) {
+            message = this.state.messages.find(
+                (row) => String(row.id) === String(target)
+            );
+        }
+        if (!message) {
+            return;
+        }
+        const element = document.querySelector(
+            `[data-uniom-message-id="${Number(message.id)}"]`
+        );
+        if (!element) {
+            return;
+        }
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+        element.classList.add("o_uniom_bubble_flash");
+        window.setTimeout(() => element.classList.remove("o_uniom_bubble_flash"), 1200);
     }
 
     // ------------------------------------------------------------------
@@ -902,6 +1203,9 @@ export class UniomChatDashboard extends Component {
             await this.refreshSidebar();
             if (this.state.activeId) {
                 await this.syncThread();
+                if (Date.now() - this._lastStateSyncAt > STATE_SYNC_MS) {
+                    this.syncThreadStates();
+                }
             }
         } finally {
             this._polling = false;
@@ -922,8 +1226,11 @@ export class UniomChatDashboard extends Component {
 
     onRouteChange() {
         const chatId = this.routeChatId();
+        const messageId = this.routeMessageId();
         if (chatId && chatId !== this.state.activeId) {
-            this.openChatById(chatId);
+            this.openChatById(chatId, messageId);
+        } else if (chatId && messageId) {
+            this.nextFrame().then(() => this.focusMessage(messageId));
         }
     }
 
@@ -934,6 +1241,16 @@ export class UniomChatDashboard extends Component {
         }
         // legacy /web# URLs carry the id in the hash
         const match = (window.location.hash || "").match(/uniom_chat_id=(\d+)/);
+        return match ? Number(match[1]) : null;
+    }
+
+    routeMessageId() {
+        const routed = Number(router.current.uniom_message_id);
+        if (Number.isInteger(routed) && routed > 0) {
+            return routed;
+        }
+        // legacy /web# URLs carry the id in the hash
+        const match = (window.location.hash || "").match(/uniom_message_id=(\d+)/);
         return match ? Number(match[1]) : null;
     }
 
@@ -1110,6 +1427,110 @@ export class UniomChatDashboard extends Component {
         }
     }
 
+    openPollDialog() {
+        if (!this.state.activeId || this.state.sending || this.state.uploading) {
+            return;
+        }
+        this.state.dialog = {
+            type: "poll",
+            question: "",
+            options: ["", ""],
+            busy: false,
+        };
+    }
+
+    closeDialog() {
+        this.state.dialog = null;
+    }
+
+    updatePollQuestion(ev) {
+        if (this.state.dialog && this.state.dialog.type === "poll") {
+            this.state.dialog.question = ev.target.value || "";
+        }
+    }
+
+    updatePollOption(index, ev) {
+        if (this.state.dialog && this.state.dialog.type === "poll") {
+            const options = [...(this.state.dialog.options || [])];
+            options[index] = ev.target.value || "";
+            this.state.dialog.options = options;
+        }
+    }
+
+    addPollOption() {
+        if (!this.state.dialog || this.state.dialog.type !== "poll") {
+            return;
+        }
+        if ((this.state.dialog.options || []).length >= 10) {
+            return;
+        }
+        this.state.dialog.options = [...(this.state.dialog.options || []), ""];
+    }
+
+    removePollOption(index) {
+        if (!this.state.dialog || this.state.dialog.type !== "poll") {
+            return;
+        }
+        const options = [...(this.state.dialog.options || [])];
+        if (options.length <= 2) {
+            return;
+        }
+        options.splice(index, 1);
+        this.state.dialog.options = options;
+    }
+
+    get pollCanSend() {
+        const dialog = this.state.dialog;
+        if (!dialog || dialog.type !== "poll") {
+            return false;
+        }
+        const filled = (dialog.options || []).filter((option) =>
+            String(option || "").trim()
+        ).length;
+        return Boolean((dialog.question || "").trim()) && filled >= 2;
+    }
+
+    async sendPoll() {
+        const dialog = this.state.dialog;
+        if (!dialog || dialog.type !== "poll" || dialog.busy || !this.pollCanSend) {
+            return;
+        }
+        dialog.busy = true;
+        try {
+            const result = await this.orm.call(
+                "uniom.chat",
+                "action_send_dashboard_poll",
+                [[this.state.activeId]],
+                {
+                    question: dialog.question,
+                    options: (dialog.options || [])
+                        .map((option) => String(option || "").trim())
+                        .filter(Boolean),
+                }
+            );
+            const failed =
+                result &&
+                ((result.state && result.state !== "sent") || result.error_message);
+            if (failed) {
+                dialog.busy = false;
+                this.notificationService.add(
+                    result.error_message || _t("The poll could not be sent."),
+                    {
+                        title: this.labels.messageNotSent,
+                        type: "warning",
+                        sticky: true,
+                    }
+                );
+                return;
+            }
+            this.state.dialog = null;
+            await Promise.all([this.refreshSidebar(), this.syncThread()]);
+        } catch (error) {
+            dialog.busy = false;
+            this.notifyError(error);
+        }
+    }
+
     async onFilePicked(ev) {
         const file = ev.target.files && ev.target.files[0];
         ev.target.value = "";
@@ -1280,6 +1701,7 @@ export class UniomChatDashboard extends Component {
             x: Math.max(8, Math.min(point, window.innerWidth - 292)),
             y: Math.max(8, Math.min(pointY, window.innerHeight - 360 - 8)),
             canCopy: Boolean((message.body || "").trim()) && !message.deleted,
+            canCopyLink: !message.optimistic,
             canEdit:
                 message.direction === "out" &&
                 message.message_kind === "text" &&
@@ -1315,6 +1737,36 @@ export class UniomChatDashboard extends Component {
         } catch {
             const area = document.createElement("textarea");
             area.value = text;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            try {
+                document.execCommand("copy");
+            } finally {
+                area.remove();
+            }
+        }
+        this.notificationService.add(this.labels.copyDone, { type: "success" });
+    }
+
+    async copyMessageLink() {
+        const menu = this.state.menu;
+        this.closeMessageMenu();
+        if (!menu || !menu.message) {
+            return;
+        }
+        const chatId = this.state.activeId;
+        const messageId = menu.message.id;
+        const url = new URL(window.location.href);
+        url.pathname = "/odoo/action-uniom.chat_dashboard";
+        url.search = `?uniom_chat_id=${encodeURIComponent(chatId)}&uniom_message_id=${encodeURIComponent(messageId)}`;
+        const link = url.toString();
+        try {
+            await navigator.clipboard.writeText(link);
+        } catch {
+            const area = document.createElement("textarea");
+            area.value = link;
             area.style.position = "fixed";
             area.style.opacity = "0";
             document.body.appendChild(area);
@@ -1404,6 +1856,60 @@ export class UniomChatDashboard extends Component {
         this.notificationService.add(this.labels.markedUnread, { type: "info" });
     }
 
+    // ------------------------------------------------------------------
+    // Voice player
+    // ------------------------------------------------------------------
+    toggleVoice(attachment) {
+        const audio = document.getElementById(`uniom_voice_${attachment.id}`);
+        if (!audio) {
+            return;
+        }
+        if (!audio.paused) {
+            audio.pause();
+            this._voiceAudio = null;
+            this.state.voicePlayingId = null;
+            return;
+        }
+        document.querySelectorAll("audio.o_uniom_voice_native").forEach((element) => {
+            if (element.id !== audio.id) {
+                element.pause();
+            }
+        });
+        this._voiceAudio = audio;
+        audio.play();
+        this.state.voicePlayingId = attachment.id;
+    }
+
+    onVoiceMetadata(attachment, ev) {
+        const duration = Number(ev.target.duration);
+        if (!Number.isFinite(duration)) {
+            return;
+        }
+        const minutes = Math.floor(duration / 60);
+        const seconds = Math.round(duration % 60);
+        this.state.voiceDurations = {
+            ...this.state.voiceDurations,
+            [attachment.id]: `${minutes}:${String(seconds).padStart(2, "0")}`,
+        };
+    }
+
+    onVoiceEnded() {
+        this._voiceAudio = null;
+        this.state.voicePlayingId = null;
+    }
+
+    isChannelThread() {
+        return Boolean(
+            this.state.activeChat && this.state.activeChat.chat_type === "channel"
+        );
+    }
+
+    isGroupThread(chat) {
+        return Boolean(
+            chat && ["group", "supergroup", "channel"].includes(chat.chat_type)
+        );
+    }
+
     primeVideo(ev) {
         const video = ev.target;
         if (!video || video.currentTime) {
@@ -1446,6 +1952,188 @@ export class UniomChatDashboard extends Component {
         } catch (error) {
             this.notifyError(error);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Profile panel (media, files, links, voice, group members)
+    // ------------------------------------------------------------------
+    async openProfile() {
+        const chat = this.state.activeChat;
+        if (!chat) {
+            return;
+        }
+        this.state.profileOpen = true;
+        this.state.profileTab = "media";
+        this.state.profilePartner = null;
+        this.state.profileMembers = [];
+        this.state.profileMembersCursor = false;
+        this.state.profileMemberQuery = "";
+        const partnerId = Array.isArray(chat.partner_id)
+            ? chat.partner_id[0]
+            : chat.partner_id;
+        if (!partnerId) {
+            return;
+        }
+        try {
+            const rows = await this.orm.read(
+                "res.partner",
+                [partnerId],
+                ["name", "phone", "email", "function"]
+            );
+            if (this.state.activeChat && this.state.activeChat.id === chat.id) {
+                this.state.profilePartner = rows && rows.length ? rows[0] : null;
+            }
+        } catch {
+            if (this.state.activeChat && this.state.activeChat.id === chat.id) {
+                this.state.profilePartner = null;
+            }
+        }
+    }
+
+    closeProfile() {
+        this.state.profileOpen = false;
+    }
+
+    openActiveChatForm() {
+        const chat = this.state.activeChat;
+        if (!chat) {
+            return;
+        }
+        this.state.profileOpen = false;
+        this.actionService.doAction({
+            type: "ir.actions.act_window",
+            name: this.labels.editChat,
+            res_model: "uniom.chat",
+            res_id: chat.id,
+            view_mode: "form",
+            views: [[false, "form"]],
+            target: "new",
+        });
+    }
+
+    onIdentityKeydown(ev) {
+        if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            this.openProfile();
+        }
+    }
+
+    setProfileTab(key) {
+        this.state.profileTab = key;
+        if (key === "members") {
+            this.loadMembers(true);
+        }
+    }
+
+    get profileTabs() {
+        const tabs = [
+            { key: "media", label: this.labels.media },
+            { key: "files", label: this.labels.files },
+            { key: "links", label: this.labels.links },
+            { key: "music", label: this.labels.music },
+            { key: "voice", label: this.labels.voiceMessages },
+        ];
+        if (this.isGroupThread(this.state.activeChat)) {
+            tabs.push({ key: "members", label: this.labels.members });
+        }
+        return tabs;
+    }
+
+    async loadMembers(reset = false) {
+        const chat = this.state.activeChat;
+        if (!chat || this.state.profileMembersLoading) {
+            return;
+        }
+        if (reset) {
+            this.state.profileMembers = [];
+            this.state.profileMembersCursor = false;
+        }
+        this.state.profileMembersLoading = true;
+        try {
+            const result = await this.orm.call(
+                "uniom.chat",
+                "action_get_members",
+                [[chat.id]],
+                {
+                    limit: 100,
+                    cursor: this.state.profileMembersCursor || false,
+                    search: this.state.profileMemberQuery || false,
+                }
+            );
+            const known = new Set(this.state.profileMembers.map((member) => member.id));
+            const members = (result.members || []).filter(
+                (member) => member.id && !known.has(member.id)
+            );
+            this.state.profileMembers = [...this.state.profileMembers, ...members];
+            this.state.profileMembersCursor = result.next_cursor || false;
+        } catch (error) {
+            this.notifyError(error);
+        } finally {
+            this.state.profileMembersLoading = false;
+        }
+    }
+
+    onMemberSearch(ev) {
+        this.state.profileMemberQuery = ev.target.value || "";
+        this.loadMembers(true);
+    }
+
+    memberName(member) {
+        return member.name || member.username || `#${member.id}`;
+    }
+
+    memberInitials(member) {
+        const words = this.memberName(member).split(" ").filter(Boolean);
+        return words.length > 1
+            ? (Array.from(words[0])[0] || "") +
+                  (Array.from(words[words.length - 1])[0] || "")
+            : Array.from(words[0] || "").slice(0, 2).join("");
+    }
+
+    profileItems() {
+        const tab = this.state.profileTab;
+        const items = [];
+        const seenUrls = new Set();
+        for (const message of this.state.messages) {
+            for (const attachment of message.attachments || []) {
+                if (tab === "media" && (attachment.isImage || attachment.isVideo)) {
+                    items.push({ attachment, message });
+                } else if (tab === "files" && attachment.isFile) {
+                    items.push({ attachment, message });
+                } else if (tab === "music" && attachment.isAudio && !attachment.isVoice) {
+                    items.push({ attachment, message });
+                } else if (tab === "voice" && attachment.isVoice) {
+                    items.push({ attachment, message });
+                }
+            }
+            if (tab === "links" && message.body) {
+                const matches =
+                    String(message.body).match(/https?:\/\/[^\s<>"']+/g) || [];
+                for (const url of matches) {
+                    if (seenUrls.has(url)) {
+                        continue;
+                    }
+                    seenUrls.add(url);
+                    items.push({ url, text: url, message });
+                }
+            }
+        }
+        return items;
+    }
+
+    profileRowValue(key) {
+        const partner = this.state.profilePartner || {};
+        const chat = this.state.activeChat || {};
+        if (key === "phone") {
+            return partner.phone || "";
+        }
+        if (key === "email") {
+            return partner.email || "";
+        }
+        if (key === "username") {
+            return chat.messenger_username ? `@${chat.messenger_username}` : "";
+        }
+        return "";
     }
 
     openNewChat() {
@@ -1496,6 +2184,17 @@ export class UniomChatDashboard extends Component {
             .filter((attachment) => attachment && attachment.id)
             .map((attachment) => this.decorateAttachment(attachment));
         message.kind = message.message_kind || this.inferKind(message);
+        if (message.kind === "voice") {
+            // the gateway does not always ship an audio/* mimetype: trust the
+            // message kind and keep the file out of the document branch
+            for (const attachment of message.attachments) {
+                attachment.isImage = false;
+                attachment.isVideo = false;
+                attachment.isAudio = true;
+                attachment.isVoice = true;
+                attachment.isFile = false;
+            }
+        }
         const sentAt = this.toDateTime(message.date_sent || message.create_date);
         message.timestamp = sentAt ? sentAt.toMillis() : null;
         message.timeLabel = sentAt ? sentAt.toFormat(this.timeFormat) : "";
@@ -1571,13 +2270,27 @@ export class UniomChatDashboard extends Component {
     }
 
     decorateAttachment(attachment) {
-        const mimetype = attachment.mimetype || "";
+        const mimetype = (attachment.mimetype || "").toLowerCase();
+        const isImage = mimetype.startsWith("image/");
+        // Some gateways label OGG/Opus voice notes as application/ogg, and
+        // MediaRecorder uploads as video/webm. Treat the audio carry-alls as
+        // audio so the waveform player (not a video tag) renders them.
+        const isAudio =
+            mimetype.startsWith("audio/") ||
+            [
+                "application/ogg",
+                "application/x-ogg",
+                "application/x-opus+ogg",
+            ].includes(mimetype);
+        const isVideo = mimetype.startsWith("video/");
         return {
             ...attachment,
             name: attachment.name || _t("Attachment"),
-            isImage: mimetype.startsWith("image/"),
-            isAudio: mimetype.startsWith("audio/"),
-            isVideo: mimetype.startsWith("video/"),
+            isImage,
+            isAudio,
+            isVideo,
+            isVoice: false,
+            isFile: !(isImage || isAudio || isVideo),
             contentUrl: `/web/content/${attachment.id}`,
             downloadUrl: `/web/content/${attachment.id}?download=true`,
             sizeLabel: this.formatFileSize(attachment.file_size),
@@ -1704,18 +2417,35 @@ export class UniomChatDashboard extends Component {
             };
         }
         if (message.kind === "poll") {
+            let question = (message.poll_question || "").trim();
+            let options = [];
+            if (message.poll_options_json) {
+                const stored = this.parseJson(message.poll_options_json);
+                if (Array.isArray(stored)) {
+                    options = stored
+                        .map((option) =>
+                            typeof option === "string" ? option : option && option.text
+                        )
+                        .filter(Boolean);
+                }
+            }
             const raw = this.parseJson(message.body);
             const data = raw && raw.poll && typeof raw.poll === "object" ? raw.poll : raw;
-            if (data && data.question) {
-                const options = (data.options || data.answers || [])
+            if (!question && data && data.question) {
+                question = data.question;
+                const parsed = (data.options || data.answers || [])
                     .map((option) =>
                         typeof option === "string" ? option : option && option.text
                     )
                     .filter(Boolean);
-                return { type: "poll", question: data.question, options };
+                if (!options.length) {
+                    options = parsed;
+                }
             }
-            const question = this.parsePollLabel(message.body);
-            return question ? { type: "poll", question, options: [] } : null;
+            if (!question) {
+                question = this.parsePollLabel(message.body);
+            }
+            return question ? { type: "poll", question, options } : null;
         }
         return null;
     }

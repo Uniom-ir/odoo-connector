@@ -4118,3 +4118,165 @@ msgstr "خطأ غير معروف"
 #: code:addons/uniom_connector/models/uniom_template.py:0
 msgid "yes"
 msgstr "نعم"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search in this conversation"
+msgstr "البحث في هذه المحادثة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No messages found"
+msgstr "لا توجد رسائل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Views"
+msgstr "المشاهدات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Write a channel post"
+msgstr "اكتب منشوراً في القناة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Profile info"
+msgstr "معلومات الملف الشخصي"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Edit conversation"
+msgstr "تعديل المحادثة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Files"
+msgstr "الملفات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Links"
+msgstr "الروابط"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Music"
+msgstr "الموسيقى"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Voice messages"
+msgstr "الرسائل الصوتية"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No shared media"
+msgstr "لا توجد وسائط مشتركة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Members"
+msgstr "الأعضاء"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No members to show"
+msgstr "لا يوجد أعضاء للعرض"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Load more members"
+msgstr "تحميل المزيد من الأعضاء"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search members"
+msgstr "البحث عن الأعضاء"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Copy message link"
+msgstr "نسخ رابط الرسالة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.xml:0
+msgid "Insert variable"
+msgstr "إدراج متغير"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.xml:0
+msgid "variable"
+msgstr "متغير"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "You can set a maximum of 10 variables."
+msgstr "يمكنك تعيين 10 متغيرات كحد أقصى."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/models/uniom_template.py:0
+msgid "Template Name"
+msgstr "اسم القالب"
+
+#. module: uniom_connector
+#. o:doo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Question"
+msgstr "سؤال"
+
+#. module: uniom_connector
+#. o:doo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Answer options"
+msgstr "خيارات الإجابة"
+
+#. module: uniom_connector
+#. o:doo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Option"
+msgstr "خيار"
+
+#. module: uniom_connector
+#. o:doo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Add an option"
+msgstr "إضافة خيار"
+
+#. module: uniom_connector
+#. o:doo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Remove option"
+msgstr "إزالة الخيار"
+
+#. module: uniom_connector
+#. o:doo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Create"
+msgstr "إنشاء"
+
+#. module: uniom_connector
+#. o:doo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "The poll could not be sent."
+msgstr "تعذّر إرسال الاستطلاع."

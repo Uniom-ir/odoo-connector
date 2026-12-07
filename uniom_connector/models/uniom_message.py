@@ -10,6 +10,7 @@ the Uniom Bot API documentation.
 """
 
 import hashlib
+import json
 import logging
 import threading
 
@@ -94,6 +95,10 @@ class UniomMessage(models.Model):
     )
     partner_id = fields.Many2one("res.partner", index=True, ondelete="set null")
     body = fields.Text()
+    poll_question = fields.Char(copy=False)
+    poll_options_json = fields.Text(
+        copy=False, help="JSON list of answer options for an outgoing poll."
+    )
     record_res_model = fields.Char(index=True)
     record_res_id = fields.Integer(index=True)
     record_name = fields.Char()
@@ -449,8 +454,23 @@ class UniomMessage(models.Model):
         self._backend_write({"error_message": False})
         connection = self.connection_id.sudo()
         attachment = self._ensure_document()
-        message_kind = "text"
-        if attachment:
+        message_kind = self.message_kind or "text"
+        if message_kind == "poll":
+            try:
+                options = json.loads(self.poll_options_json or "[]")
+            except (TypeError, ValueError):
+                options = []
+            if not isinstance(options, list):
+                options = []
+            result = connection._call(
+                "sendPoll",
+                payload={
+                    "chat_id": self.chat_id,
+                    "question": self.poll_question or self.body or "",
+                    "options": options,
+                },
+            )
+        elif attachment:
             is_image = (attachment.mimetype or "").startswith("image/")
             message_kind = "photo" if is_image else "document"
             method = "sendPhoto" if is_image else "sendDocument"
@@ -843,6 +863,32 @@ class UniomMessage(models.Model):
             "views": [[False, "form"]],
             "target": "current",
         }
+
+    @api.model
+    def action_sync_chat_states(self, chat_id):
+        """Refresh sent-message states (seen/views/edited) for one thread.
+
+        The dashboard calls this when a conversation opens and on a slow
+        timer; channel view counts come from the same ``getMessageStates``
+        batch, so no extra gateway call is needed.
+        """
+        try:
+            chat_id = int(chat_id or 0)
+        except (TypeError, ValueError):
+            return True
+        if not chat_id:
+            return True
+        messages = self.search(
+            [
+                ("chat_session_id", "=", chat_id),
+                ("direction", "=", "out"),
+                ("state", "=", "sent"),
+                ("uniom_message_id", "!=", False),
+            ],
+            limit=100,
+            order="date_sent desc, id desc",
+        )
+        return messages.action_sync_states()
 
     def action_sync_states(self):
         """Refresh seen/edited/deleted state from getMessageStates (≤100)."""

@@ -44,7 +44,7 @@ Highlights
     "support": "support@uniom.ir",
     "website": "https://uniom.ir",
     "category": "Discuss",
-    "version": "19.0.2.1.3",
+    "version": "19.0.2.1.4",
     "license": "LGPL-3",
     "development_status": "Production/Stable",
     "depends": [
@@ -63,6 +63,8 @@ Highlights
             "uniom_connector/static/src/uniom_chat_dashboard.js",
             "uniom_connector/static/src/uniom_chat_dashboard.scss",
             "uniom_connector/static/src/uniom_splus.scss",
+            "uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.xml",
+            "uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js",
             "uniom_connector/static/src/uniom_platform_picker.xml",
             "uniom_connector/static/src/uniom_platform_picker.js",
             "uniom_connector/static/src/uniom_platform_picker.scss",
