@@ -2718,6 +2718,8 @@
     }
     .o_uniom_bubble_meta,
     .o_uniom_bubble_tools,
+    .o_uniom_bubble_menu_btn,
+    .o_uniom_bubble_actions,
     .o_uniom_reply_preview,
     .o_uniom_bubble_reactions,
     .o_uniom_bubble_sender {
@@ -2729,4 +2731,13 @@
     .o_uniom_bubble_body {
         text-align: center;
     }
+}
+
+.o_uniom_forward_chat .o_uniom_avatar {
+    inline-size: 40px;
+    block-size: 40px;
+    min-inline-size: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: 0 0 auto;
 }

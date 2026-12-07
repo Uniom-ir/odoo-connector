@@ -1472,7 +1472,7 @@ export class UniomChatDashboard extends Component {
         try {
             const rows = await this.orm.searchRead(
                 "uniom.chat",
-                [["messenger_username", "=", username], ...(connectionId ? [["connection_id", "=", connectionId]] : [])],
+                [["messenger_username", "=ilike", username], ...(connectionId ? [["connection_id", "=", connectionId]] : [])],
                 ["id"],
                 { limit: 1 }
             );
@@ -1850,6 +1850,7 @@ export class UniomChatDashboard extends Component {
                         this.state.activeId = null;
                         this.state.activeChat = null;
                         this.state.messages = [];
+                        this.updateRoute(null);
                     }
                     await this.refreshSidebar();
                 } catch (error) {
@@ -2791,7 +2792,7 @@ export class UniomChatDashboard extends Component {
                 "uniom.chat",
                 "action_send_dashboard_attachment",
                 [[chatId]],
-                { attachment_id: attachment.id, caption: "" }
+                { attachment_id: attachment.id, caption: "", message_kind: "voice" }
             );
             if (result && (result.error_message || (result.state && result.state !== "sent"))) {
                 this.notificationService.add(

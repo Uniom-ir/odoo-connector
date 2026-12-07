@@ -615,7 +615,7 @@
                                                     <a t-if="token.url" t-att-href="token.url"
                                                        class="o_uniom_link" target="_blank"
                                                        rel="noopener noreferrer" t-out="token.text"/>
-                                                    <button t-elif="token.kind === 'mention' or token.kind === 'bot_command'"
+                                                    <button t-elif="token.kind === 'mention'"
                                                             type="button" class="o_uniom_entity_mention o_uniom_entity_action"
                                                             t-on-click="() => this.openMention(token)"
                                                             t-out="token.text"/>
@@ -1280,6 +1280,7 @@
                             type="button" class="o_uniom_forward_chat"
                             t-att-class="{ o_selected: this.forwardChatSelected(chat.id) }"
                             t-att-disabled="this.state.forward.busy"
+                            t-att-aria-pressed="this.forwardChatSelected(chat.id)"
                             t-on-click="() => this.toggleForwardChat(chat.id)">
                         <span class="o_uniom_forward_check" aria-hidden="true">
                             <i t-if="this.forwardChatSelected(chat.id)" class="oi" data-icon="check"/>

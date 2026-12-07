@@ -520,6 +520,18 @@ class UniomMessage(models.Model):
                     **reply_payload,
                 },
             )
+        elif message_kind == "voice" and attachment:
+            result = connection._call(
+                "sendVoice",
+                payload={"chat_id": self.chat_id, **reply_payload},
+                files={
+                    "voice": (
+                        attachment.name or "voice.webm",
+                        attachment.raw,
+                        attachment.mimetype or "audio/webm",
+                    )
+                },
+            )
         elif message_kind == "sticker" and attachment:
             result = connection._call(
                 "sendSticker",
@@ -1105,6 +1117,13 @@ class UniomMessage(models.Model):
                 if item.get("deleted") or item.get("status") == "deleted":
                     values["deleted_on_messenger"] = True
                 message._backend_write(values)
+            # keep the sidebar preview tick in sync with the refreshed state
+            for chat in batch.mapped("chat_session_id"):
+                latest = chat.message_ids.sorted(
+                    lambda message: (message.date_sent or message.create_date or fields.Datetime.now(), message.id)
+                )[-1:]
+                if latest:
+                    chat._touch_from(latest)
         return True
 
     def action_delete_from_messenger(self):

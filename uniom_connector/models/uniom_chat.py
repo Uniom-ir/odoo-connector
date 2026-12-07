@@ -247,7 +247,7 @@ class UniomChat(models.Model):
     # ------------------------------------------------------------------
     # Reply from the thread view / chat dashboard
     # ------------------------------------------------------------------
-    def _queue_outbound(self, body, attachment=None, reply_to=None):
+    def _queue_outbound(self, body, attachment=None, reply_to=None, message_kind=None):
         """Queue one outbound message through this conversation and attempt
         immediate delivery. Returns the uniom.message record."""
         self.ensure_one()
@@ -291,7 +291,7 @@ class UniomChat(models.Model):
             values.update(
                 {
                     "attachment_id": attachment.id,
-                    "message_kind": "photo" if is_image else "document",
+                    "message_kind": message_kind or ("photo" if is_image else "document"),
                 }
             )
         message = self.env["uniom.message"].create(values)
@@ -328,7 +328,9 @@ class UniomChat(models.Model):
         message = self._queue_outbound(body, reply_to=reply_to_message_id)
         return message.read(["state", "error_message"])[0]
 
-    def action_send_dashboard_attachment(self, attachment_id, caption="", reply_to_message_id=None):
+    def action_send_dashboard_attachment(
+        self, attachment_id, caption="", reply_to_message_id=None, message_kind=None
+    ):
         """Send a file from the OWL chat dashboard (client action)."""
         self.ensure_one()
         try:
@@ -353,6 +355,7 @@ class UniomChat(models.Model):
             (caption or "").strip()[:1024],
             attachment=attachment,
             reply_to=reply_to_message_id,
+            message_kind=message_kind if message_kind in ("voice", "audio") else None,
         )
         return message.read(["state", "error_message"])[0]
 
@@ -593,8 +596,8 @@ class UniomChat(models.Model):
         self.ensure_one()
         if self.chat_type not in ("group", "supergroup", "channel"):
             raise UserError(_("Only groups and channels can be left."))
-        self.connection_id._call("leaveChat", {"chat_id": self.chat_id})
-        self.unlink()
+        self.connection_id.sudo()._call("leaveChat", {"chat_id": self.chat_id})
+        self.sudo().unlink()
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
