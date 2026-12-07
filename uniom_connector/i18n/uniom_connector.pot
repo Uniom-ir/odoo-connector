@@ -1665,6 +1665,12 @@ msgid ""
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.xml:0
+msgid "Insert variable"
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__edit_previous
 msgid ""
 "Instead of sending a new message, edit the one this rule sent earlier for "
@@ -5063,6 +5069,12 @@ msgid "You are already signed in to Uniom."
 msgstr ""
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "You can set a maximum of 10 variables."
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_setup_wizard_form
 msgid ""
 "Your Odoo URL is not publicly reachable, so the gateway cannot push messages"
@@ -5256,6 +5268,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/uniom_connector/wizards/uniom_link_wizard.py:0
 msgid "unknown error"
+msgstr ""
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.xml:0
+msgid "variable"
 msgstr ""
 
 #. module: uniom_connector

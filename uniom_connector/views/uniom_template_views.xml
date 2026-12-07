@@ -119,11 +119,11 @@
                     </group>
                     <notebook>
                         <page string="Content" name="content">
-                            <field name="body"
+                            <field name="body" widget="uniom_text_variables"
                                    placeholder="Hello {{1}}, here is your order with the reference {{2}} ..."
                                    required="1" invisible="variable_type != 'positional'"
                                    readonly="status != 'draft'"/>
-                            <field name="body"
+                            <field name="body" widget="uniom_text_variables"
                                    placeholder="Hello {{customer_name}}, here is your order with the reference {{reference_id}} ..."
                                    required="1" invisible="variable_type != 'named'"
                                    readonly="status != 'draft'"/>

@@ -401,7 +401,7 @@ msgstr "کلید API"
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__model_id
 msgid "Applies to"
-msgstr "برای"
+msgstr "مخاطب"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__domain
@@ -1753,6 +1753,12 @@ msgid ""
 msgstr ""
 "پیام‌های ورودی خوانده‌نشده شروع می‌شوند و با باز شدن گفتگو یا تأیید رسید "
 "خواندن علامت خوانده می‌گیرند."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.xml:0
+msgid "Insert variable"
+msgstr ""
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__edit_previous
@@ -5289,6 +5295,12 @@ msgid "You are already signed in to Uniom."
 msgstr "شما قبلاً وارد یونیوم شده‌اید."
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.js:0
+msgid "You can set a maximum of 10 variables."
+msgstr ""
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_setup_wizard_form
 msgid ""
 "Your Odoo URL is not publicly reachable, so the gateway cannot push messages"
@@ -5485,6 +5497,12 @@ msgstr ""
 #: code:addons/uniom_connector/wizards/uniom_link_wizard.py:0
 msgid "unknown error"
 msgstr "خطای ناشناخته"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/components/uniom_variables_text_field/uniom_variables_text_field.xml:0
+msgid "variable"
+msgstr ""
 
 #. module: uniom_connector
 #. odoo-python
