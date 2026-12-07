@@ -1,5 +1,20 @@
 # Changelog
 
+## 20.0.1.2.10 (2026-12-07)
+
+* Fall back to the profile-photo URL when a platform exposes avatar URLs but refuses getFile, so Bale/Rubika avatars can use the server-side proxy.
+
+## 20.0.1.2.9 (2026-12-07)
+
+* Fix leave-chat for non-managers (sudo gateway call and local unlink), refresh chat-list ticks after state sync, and ignore bot commands in mention lookups.
+* Fix recorded voice uploads by carrying an explicit voice kind through the send RPC.
+* Size forward-picker avatars globally and hide message actions on service events.
+
+## 20.0.1.2.8 (2026-12-07)
+
+* Refine the forward picker preview naming and styles, and use blue double ticks for delivered/read states in bubbles and chat-list previews.
+* Colour @mention actions and keep group-preview sender prefixes consistent.
+
 ## 20.0.1.2.7 (2026-12-07)
 
 * Rewrite the forward picker to match the Splus layout: message preview,
