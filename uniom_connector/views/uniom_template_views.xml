@@ -80,6 +80,8 @@
                             <field name="variable_type" readonly="status != 'draft'"/>
                         </group>
                         <group>
+                            <field name="template_name" readonly="status != 'draft'"
+                                   placeholder="e.g. conversation_reviver"/>
                             <field name="lang_id" readonly="status != 'draft'"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <field name="header_type" readonly="status != 'draft'" required="1"/>

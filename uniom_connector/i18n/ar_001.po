@@ -323,6 +323,12 @@ msgid "Add a messenger account with one API key — like logging in."
 msgstr "إضافة حساب مراسلة بمفتاح API واحد — مثل تسجيل الدخول."
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Add an option"
+msgstr "إضافة خيار"
+
+#. module: uniom_connector
 #: model:res.groups,name:uniom_connector.group_uniom_manager
 msgid "Administrator"
 msgstr "مدير"
@@ -373,6 +379,12 @@ msgstr "يمكن أن يحتوي الألبوم على عشرة عناصر كح�
 #: model:uniom.rule,name:uniom_connector.rule_product_created
 msgid "Announce new product in channel"
 msgstr "الإعلان عن منتج جديد في القناة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Answer options"
+msgstr "خيارات الإجابة"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
@@ -938,6 +950,12 @@ msgid "Could not render the PDF report: %s"
 msgstr "تعذّر إنشاء تقرير PDF: %s"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Create"
+msgstr "إنشاء"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Create Connection"
 msgstr "إنشاء الاتصال"
@@ -990,7 +1008,7 @@ msgstr "أنشئ أول اتصال Uniom لك"
 #. module: uniom_connector
 #: model_terms:ir.actions.act_window,help:uniom_connector.action_uniom_template
 msgid "Create your first message template"
-msgstr "Create your first message template"
+msgstr "إنشاء your first message template"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__created_connection_id
@@ -2111,6 +2129,12 @@ msgstr "تحميل السجل"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Load more members"
+msgstr "تحميل المزيد من الأعضاء"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Load older messages"
 msgstr "تحميل الرسائل الأقدم"
 
@@ -2229,6 +2253,12 @@ msgstr "يُسمح بزرّي رابط كحد أقصى."
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_message_search
 msgid "Media"
 msgstr "الوسائط"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Members"
+msgstr "الأعضاء"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2560,6 +2590,18 @@ msgstr "لا محادثات بعد"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No members to show"
+msgstr "لا يوجد أعضاء لعرضهم"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "No messages found"
+msgstr "لم يتم العثور على رسائل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "No messages yet. Say hello!"
 msgstr "لا رسائل بعد. قل مرحباً!"
 
@@ -2727,6 +2769,19 @@ msgid "Open in Uniom Conversations"
 msgstr "فتح في محادثات Uniom"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Option"
+msgstr "خيار"
+
+#. module: uniom_connector
+#: model:ir.model.fields,help:uniom_connector.field_uniom_template__template_name
+msgid ""
+"Optional API-facing name, kept for parity with the WhatsApp template editor."
+" Uniom sends template bodies directly."
+msgstr ""
+
+#. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__domain
 msgid ""
 "Optional Odoo domain restricting which records trigger this rule, e.g. "
@@ -2786,12 +2841,6 @@ msgid ""
 "connection of the company."
 msgstr ""
 "اختياري: استخدم اتصال Uniom (مراسلة) محدداً. فارغ = أول اتصال نشط للشركة."
-
-#. module: uniom_connector
-#. odoo-javascript
-#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
-msgid "Options (one per line)"
-msgstr "الخيارات (سطر لكل خيار)"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -3348,6 +3397,12 @@ msgstr "إزالة Webhook"
 #. module: uniom_connector
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Remove option"
+msgstr "إزالة الخيار"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Remove this message from the conversation?"
 msgstr "إزالة هذه الرسالة من المحادثة؟"
 
@@ -3545,6 +3600,18 @@ msgstr "البحث في المحادثات..."
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Search emoji"
 msgstr "بحث عن الرموز"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search in this conversation"
+msgstr "بحث في هذه المحادثة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search members"
+msgstr "بحث عن الأعضاء"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__webhook_secret
@@ -3966,6 +4033,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_text
 msgid "Template Header Text"
 msgstr "نص رأس القالب"
+
+#. module: uniom_connector
+#: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__template_name
+msgid "Template Name"
+msgstr "اسم القالب"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__header_attachment_id
@@ -4943,6 +5015,12 @@ msgid "View media"
 msgstr "عرض الوسائط"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Views"
+msgstr "المشاهدات"
+
+#. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_message__views_count
 msgid "Views Count"
 msgstr "عدد المشاهدات"
@@ -5114,6 +5192,12 @@ msgid "Wizard"
 msgstr "المعالج"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Write a channel post"
+msgstr "كتابة منشور في القناة"
+
+#. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
 msgid "Write a reply and press Send Reply..."
 msgstr "اكتب الرد ثم اضغط زر إرسال الرد..."
@@ -5233,6 +5317,11 @@ msgstr "e.g. Invitation for {{user_name}}"
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
 msgid "e.g. Notify customer when order is confirmed"
 msgstr "مثال: إشعار العميل عند تأكيد الطلب"
+
+#. module: uniom_connector
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
+msgid "e.g. conversation_reviver"
+msgstr "e.g. conversation_reviver"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form

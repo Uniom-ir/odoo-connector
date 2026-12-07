@@ -1,5 +1,27 @@
 # Changelog
 
+## 20.0.1.2.2 (2026-12-07)
+
+Splus parity, channel and delivery fixes:
+
+* Full-screen media lightbox and forward/selection/dialog overlays moved to a
+  body portal so they are never clipped by the chat pane.
+* Inline message editing in the composer with the Splus embedded preview.
+* Splus-matched context menu (176x32, 14px), copy-message deep link that
+  opens and highlights the target bubble, message selection with confirmed
+  bulk delete and multi-message forwarding.
+* Expanded searchable emoji picker with recent emojis and eight categories.
+* Real microphone voice recording (MediaRecorder) with timer, cancel/send and
+  correct ``sendVoice`` classification; explicit photo/video and file
+  attachment actions; larger pending-file previews.
+* Chat-list media thumbnails, poll options and channel view counts.
+* Direction detection now trusts only the actual author fields, ignores
+  forward/via-bot metadata, and honors native outgoing flags and self-chat.
+* Template button labels match the WhatsApp editor; templates retain all
+  header/body/footer/button/variable fields.
+* Channel history loads through the existing gateway pagination path and
+  channel posting works from the dashboard composer.
+
 ## 20.0.1.2.0 (2026-12-02)
 
 Messenger parity round:

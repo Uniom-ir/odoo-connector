@@ -139,6 +139,10 @@ class UniomTemplate(models.Model):
     _order = "sequence asc, write_date desc, id"
 
     name = fields.Char(required=True, translate=True)
+    template_name = fields.Char(
+        help="Optional API-facing name, kept for parity with the WhatsApp "
+        "template editor. Uniom sends template bodies directly.",
+    )
     sequence = fields.Integer(default=0, required=True)
     active = fields.Boolean(default=True)
 
