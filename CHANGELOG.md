@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.11 (2026-12-07)
+
+* Render channels as centered media-first post cards with captions on the wallpaper, without the per-post sender header or white frame.
+
 ## 20.0.1.2.10 (2026-12-07)
 
 * Fall back to the profile-photo URL when a platform exposes avatar URLs but refuses getFile, so Bale/Rubika avatars can use the server-side proxy.

@@ -2741,3 +2741,21 @@
     object-fit: cover;
     flex: 0 0 auto;
 }
+
+.o_uniom_chat .o_uniom_bubble_row.o_uniom_channel_post {
+    justify-content: center;
+
+    .o_uniom_bubble {
+        inline-size: 100%;
+        max-inline-size: 30rem;
+    }
+
+    .o_uniom_bubble:has(.o_uniom_photo) .o_uniom_photo {
+        max-inline-size: 30rem;
+        border-radius: 1rem;
+    }
+
+    .o_uniom_bubble_meta {
+        padding-inline: 0.375rem;
+    }
+}
