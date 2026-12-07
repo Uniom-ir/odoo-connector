@@ -1,5 +1,9 @@
 # Changelog
 
+## 19.0.2.1.5 (2026-12-07)
+
+* Fix on-open message-state sync (model RPC argument) and debounce member search.
+
 ## 19.0.2.1.4 (2026-12-07)
 
 * Port the Splus chat shell: in-chat search, members/profile panel, thread cache, deep links, polls, voice waveform, channel views.

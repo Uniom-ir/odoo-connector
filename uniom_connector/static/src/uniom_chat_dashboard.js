@@ -882,7 +882,7 @@ export class UniomChatDashboard extends Component {
         }
         this._lastStateSyncAt = Date.now();
         this.orm
-            .call("uniom.message", "action_sync_chat_states", [[chatId]])
+            .call("uniom.message", "action_sync_chat_states", [chatId])
             .then(() => this.syncThread())
             .catch(() => {});
     }
@@ -2075,7 +2075,8 @@ export class UniomChatDashboard extends Component {
 
     onMemberSearch(ev) {
         this.state.profileMemberQuery = ev.target.value || "";
-        this.loadMembers(true);
+        window.clearTimeout(this._memberSearchTimer);
+        this._memberSearchTimer = window.setTimeout(() => this.loadMembers(true), 300);
     }
 
     memberName(member) {
