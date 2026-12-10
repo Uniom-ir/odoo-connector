@@ -1,5 +1,9 @@
 # Changelog
 
+## 19.0.2.1.10 (2026-12-10)
+
+* Existing databases: archive the shipped automation rules and switch them to manual sending on upgrade (the noupdate data never picked up the new defaults).
+
 ## 19.0.2.1.9 (2026-12-10)
 
 * Automation is off by default: rules ship inactive and manual, and the master switch defaults off. Enable a rule (list toggle) only when you want it to send.
