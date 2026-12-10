@@ -9,7 +9,7 @@ class ResConfigSettings(models.TransientModel):
     uniom_enabled = fields.Boolean(
         string="Uniom Notifications Enabled",
         config_parameter="uniom_connector.enabled",
-        default=True,
+        default=False,
     )
     uniom_default_base_url = fields.Char(
         string="Uniom Gateway URL",

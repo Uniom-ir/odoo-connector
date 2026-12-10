@@ -1,5 +1,15 @@
 # Changelog
 
+## 19.0.2.1.9 (2026-12-10)
+
+* Automation is off by default: rules ship inactive and manual, and the master switch defaults off. Enable a rule (list toggle) only when you want it to send.
+
+## 19.0.2.1.8 (2026-12-10)
+
+* Template variables work on new templates (default invoice model, dotted named placeholders auto-map).
+* Invoice/payment rules send only on posting and once per template+record.
+* Deleting an outgoing message removes the local row after the gateway delete (author or manager).
+
 ## 19.0.2.1.7 (2026-12-07)
 
 * Add the tag-driven GitHub release workflow to the 19.0 branch.
