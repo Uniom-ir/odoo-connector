@@ -15,7 +15,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tools.urls import urljoin as url_join
 
 TEMPLATE_VARIABLE_RE = re.compile(r"\{\{([^{}]+)\}\}")
-NAMED_VARIABLE_VALUE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+NAMED_VARIABLE_VALUE_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$")
 POSITIONAL_VARIABLE_VALUE_RE = re.compile(r"^[1-9][0-9]*$")
 
 HEADER_MEDIA_TYPES = ("image", "video", "document")
@@ -158,8 +158,13 @@ class UniomTemplate(models.Model):
         "ir.model",
         string="Applies to",
         required=True,
+        default=lambda self: self.env["ir.model"]._get("account.move").id
+        if self.env["ir.model"]._get("account.move")
+        else False,
         domain=[("transient", "=", False)],
         ondelete="cascade",
+        help="Document the template renders against. Variables can map to "
+        "its fields; set it before mapping any field below.",
     )
     model = fields.Char(
         related="model_id.model",
@@ -407,7 +412,7 @@ class UniomTemplate(models.Model):
         value = variable if with_braces else _placeholder_name(variable)
         if self.variable_type == "named":
             value_re = NAMED_VARIABLE_VALUE_RE
-            braced_re = re.compile(r"\{\{[a-z][a-z0-9_]*\}\}")
+            braced_re = re.compile(r"\{\{[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*\}\}")
         else:
             value_re = POSITIONAL_VARIABLE_VALUE_RE
             braced_re = re.compile(r"\{\{[1-9][0-9]*\}\}")
@@ -419,11 +424,19 @@ class UniomTemplate(models.Model):
             return "{{customer_name}}, {{order_id}}, ..."
         return "{{1}}, {{2}}, ..."
 
+    def _candidate_is_path(self, name):
+        if not name or name.isdigit():
+            return False
+        parts = name.split(".")
+        return bool(parts) and all(part.isidentifier() for part in parts)
+
     def _matching_field_path(self, name):
         """Return the placeholder as a field path when it happens to be a
-        valid field on the template model, so auto-created rows are mapped."""
+        valid field on the template model, so auto-created rows are mapped.
+        Dotted names ({{ partner_id.name }}) map as-is; simple identifiers
+        map only when they are real fields."""
         self.ensure_one()
-        if not self.model or not name or not name.isidentifier() or name.isdigit():
+        if not self.model or not self._candidate_is_path(name):
             return False
         try:
             return _validate_field_path(self.env, self.model, name)
@@ -812,7 +825,7 @@ class UniomTemplateVariable(models.Model):
     button_id = fields.Many2one(
         "uniom.template.button", ondelete="cascade", index=True
     )
-    model = fields.Char(related="template_id.model", readonly=True)
+    model = fields.Char(related="template_id.model", readonly=True, store=True)
     sequence = fields.Integer(default=10)
     line_type = fields.Selection(
         [

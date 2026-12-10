@@ -118,7 +118,8 @@ class TestMessageActions(UniomTestCase):
         message = self._message(self.source, state="sent", uniom_message_id="501")
         with patched_transport([FakeResponse(ok_response(True))]) as transport:
             message.action_delete_message()
-        self.assertTrue(message.deleted_on_messenger)
+        # the gateway delete happens first, then the local row is gone
+        self.assertFalse(message.exists())
         self.assertEqual(transport.calls[0]["json"]["message_id"], "501")
 
     def test_mark_unread_flags_only_the_newest_incoming(self):

@@ -828,16 +828,35 @@ class UniomMessage(models.Model):
             except Exception:  # noqa: BLE001 - Discuss history is a bonus
                 _logger.info("Uniom: could not remove Discuss mirror %s", mirrored.id)
 
+    def _delete_locally(self):
+        """Remove the local row (and its Discuss mirror) after the gateway
+        side is settled. Uses the record-level delete access: managers have
+        it, regular users reach this only via action_delete_message's
+        explicit ownership check below."""
+        self.ensure_one()
+        self._remove_discuss_mirror()
+        # the caller already verified authorship (or manager rights);
+        # regular users have no unlink ACL on uniom.message
+        self.sudo().unlink()
+
     def action_delete_message(self):
         """Delete one message (client RPC).
 
-        Outgoing messages are removed on the messenger side; incoming ones
-        cannot be recalled from the gateway, so they are hidden locally.
+        Outgoing messages are removed on the messenger side first and then
+        locally, so the bubble disappears for good instead of lingering as a
+        tombstone. Incoming messages cannot be recalled from the gateway, so
+        they are hidden locally. Only the author may delete their own
+        outgoing messages; managers may delete any.
         """
         self.ensure_one()
         if self.direction == "out":
+            is_manager = self.env.user.has_group(
+                "uniom_connector.group_uniom_manager"
+            )
+            if not is_manager and self.create_uid != self.env.user:
+                raise UserError(_("Only the author can delete this message."))
             self.action_delete_from_messenger()
-            self._remove_discuss_mirror()
+            self._delete_locally()
             return True
         self._backend_write(
             {

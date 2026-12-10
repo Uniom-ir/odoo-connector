@@ -8,5 +8,5 @@ class AccountPayment(models.Model):
 
     def action_post(self):
         result = super().action_post()
-        self.env["uniom.rule"]._apply_trigger("payment_received", self)
+        self.env["uniom.rule"]._apply_trigger("payment_received", self, just_posted=True)
         return result

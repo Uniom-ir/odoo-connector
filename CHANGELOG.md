@@ -1,5 +1,11 @@
 # Changelog
 
+## 20.0.1.2.14 (2026-12-10)
+
+* Fix template Variables on new templates: templates default to the invoice model so the field selector has a model, dotted named placeholders ({{ partner_id.name }}) are accepted and auto-mapped, and the variable model field is stored for the selector.
+* Invoice/payment automation rules now send only on posting, and only once per template+record; editing an invoice no longer re-sends it.
+* Deleting an outgoing chat message now removes the local row after the gateway delete (author or manager only).
+
 ## 20.0.1.2.13 (2026-12-07)
 
 * Restore channel posts as clean media cards (image + in-bubble caption + time) and remove the conflicting transparent/loose-bubble rules.

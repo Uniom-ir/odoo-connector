@@ -352,3 +352,90 @@ class TestReviewFixes(UniomTestCase):
         self.assertEqual(out.seen_state, "read")
         self.assertEqual(out.seen_count, 2)
         self.assertNotEqual(inbound.seen_state, "read")
+
+    def test_new_template_defaults_to_invoice_model(self):
+        tpl = self.env["uniom.template"].create(
+            {"name": "Defaults", "body": "Hi {{1}}"}
+        )
+        self.assertEqual(tpl.model, "account.move")
+        self.assertTrue(tpl.variable_ids)
+        self.assertEqual(tpl.variable_ids[0].model, "account.move")
+        tpl.variable_ids[0].write(
+            {"field_type": "field", "field_path": "partner_id.name"}
+        )
+        self.assertEqual(tpl.variable_ids[0].field_path, "partner_id.name")
+
+    def test_named_dotted_placeholder_auto_maps(self):
+        tpl = self.env["uniom.template"].create(
+            {
+                "name": "Dotted",
+                "model_id": self.env["ir.model"]._get("account.move").id,
+                "variable_type": "named",
+                "body": "Hi {{ partner_id.name }}",
+            }
+        )
+        rows = tpl.variable_ids.filtered(lambda v: v.placeholder == "{{partner_id.name}}")
+        self.assertTrue(rows)
+        self.assertEqual(rows[0].field_type, "field")
+        self.assertEqual(rows[0].field_path, "partner_id.name")
+
+    def test_delete_message_removes_outgoing_row(self):
+        partner = self.env["res.partner"].create({"name": "Del P"})
+        msg = self.env["uniom.message"].sudo().create(
+            {
+                "connection_id": self.connection.id,
+                "direction": "out",
+                "state": "sent",
+                "chat_id": "+989126666666",
+                "partner_id": partner.id,
+                "body": "bye",
+                "uniom_message_id": "77",
+                "date_sent": fields.Datetime.now(),
+            }
+        )
+        with patched_transport([FakeResponse(ok_response(True))]):
+            msg.action_delete_message()
+        self.assertFalse(msg.exists())
+
+    def test_invoice_rule_skips_when_flag_off_and_after_first_send(self):
+        partner = self.env["res.partner"].create({"name": "Inv P"})
+        tpl = self.env["uniom.template"].create(
+            {
+                "name": "Inv tpl",
+                "model_id": self.env["ir.model"]._get("account.move").id,
+                "body": "Inv {{1}}",
+            }
+        )
+        tpl.variable_ids[0].write(
+            {"field_type": "field", "field_path": "partner_id.name"}
+        )
+        rule = self.env["uniom.rule"].create(
+            {
+                "name": "inv rule",
+                "trigger": "invoice_posted",
+                "template_id": tpl.id,
+                "manual_chat_ids": "@chan",
+                "send_immediately": False,
+            }
+        )
+        move = self.env["account.move"].create(
+            {"move_type": "out_invoice", "partner_id": partner.id}
+        )
+        with patched_transport():
+            self.assertFalse(
+                rule._process_record(move, self.connection, just_posted=True)
+            )
+        rule.send_immediately = True
+        with patched_transport():
+            self.assertFalse(
+                rule._process_record(move, self.connection, just_posted=False)
+            )
+        with patched_transport([FakeResponse(ok_response({"message_id": 5}))]):
+            self.assertTrue(
+                rule._process_record(move, self.connection, just_posted=True)
+            )
+        # a second posting/edit pass must not send again
+        with patched_transport():
+            self.assertFalse(
+                rule._process_record(move, self.connection, just_posted=True)
+            )

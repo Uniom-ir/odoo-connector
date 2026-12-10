@@ -117,10 +117,12 @@ class UniomRule(models.Model):
         "earlier for the same record (ideal for price updates in a channel).",
     )
     send_immediately = fields.Boolean(
-        string="Send Immediately",
+        string="Send on Posting Events",
         default=True,
-        help="Send the moment the event happens. Unchecked: only queue for "
-        "the periodic cron. Failures are always re-queued either way.",
+        help="Send when the business record reaches its final state "
+        "(invoice posted, order confirmed, delivery done, ...). "
+        "Uncheck this to send the message manually from the record instead. "
+        "Editing a record later never re-sends it.",
     )
 
     # ------------------------------------------------------------------
@@ -148,7 +150,7 @@ class UniomRule(models.Model):
     # Entry point used by business hooks
     # ------------------------------------------------------------------
     @api.model
-    def _apply_trigger(self, trigger, records):
+    def _apply_trigger(self, trigger, records, just_posted=False):
         """Fire all active rules for *trigger* on *records*.
 
         Never raises into the caller: a messaging failure must not block an
@@ -162,12 +164,12 @@ class UniomRule(models.Model):
         try:
             rules = self.search([("trigger", "=", trigger), ("active", "=", True)])
             for rule in rules:
-                rule._process(records)
+                rule._process(records, just_posted=just_posted)
         except Exception:  # noqa: BLE001 - deliberate business-flow guard
             _logger.exception("Uniom: applying trigger %s failed", trigger)
         return True
 
-    def _process(self, records):
+    def _process(self, records, just_posted=False):
         self.ensure_one()
         model_name = TRIGGER_MODELS[self.trigger][0]
         records = records.filtered(lambda r: r._name == model_name)
@@ -198,7 +200,7 @@ class UniomRule(models.Model):
                 )
                 continue
             for record in company_records:
-                self._process_record(record, connection)
+                self._process_record(record, connection, just_posted=just_posted)
                 processed = True
         return processed
 
@@ -239,7 +241,7 @@ class UniomRule(models.Model):
     # ------------------------------------------------------------------
     # One record
     # ------------------------------------------------------------------
-    def _process_record(self, record, connection):
+    def _process_record(self, record, connection, just_posted=False):
         self.ensure_one()
         lang = self._get_lang(record)
         template = self._get_template_for(record, lang)
@@ -248,6 +250,36 @@ class UniomRule(models.Model):
                 "Uniom rule %s has no template, skipped", self.name
             )
             return False
+        # Invoice/payment rules fire on posting; other edit paths (the
+        # send_immediately flag off, a manual re-send) must not auto-fire.
+        if self.trigger in ("invoice_posted", "payment_received"):
+            if not self.send_immediately:
+                return False
+            if not just_posted:
+                return False
+        # One automatic send per rule+record+template+destination. A manual
+        # wizard send does not count (it carries no rule_id), and an
+        # edit_previous rule is exempt: editing is its whole purpose.
+        if not self.edit_previous and self.trigger in (
+            "invoice_posted",
+            "payment_received",
+        ):
+            already = self.env["uniom.message"].search_count(
+                [
+                    ("rule_id", "=", self.id),
+                    ("template_id", "=", template.id),
+                    ("record_res_model", "=", record._name),
+                    ("record_res_id", "=", record.id),
+                    ("direction", "=", "out"),
+                    ("state", "in", ("sent", "outgoing")),
+                ]
+            )
+            if already:
+                _logger.info(
+                    "Uniom rule %s skipped %s/%s: already sent for this template",
+                    self.name, record._name, record.id,
+                )
+                return False
         render_record = record.with_context(lang=lang) if lang else record
         rendered = template._render_for(render_record)
         body = rendered.get(record.id)
