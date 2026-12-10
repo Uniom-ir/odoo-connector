@@ -44,7 +44,7 @@ Highlights
     "support": "support@uniom.ir",
     "website": "https://uniom.ir",
     "category": "Discuss",
-    "version": "18.0.2.1.8",
+    "version": "18.0.2.1.9",
     "license": "LGPL-3",
     "development_status": "Production/Stable",
     "depends": [

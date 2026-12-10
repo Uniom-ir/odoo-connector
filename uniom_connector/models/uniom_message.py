@@ -753,7 +753,13 @@ class UniomMessage(models.Model):
         """
         self.ensure_one()
         if self.direction == "out":
+            is_manager = self.env.user.has_group(
+                "uniom_connector.group_uniom_manager"
+            )
+            if not is_manager and self.create_uid != self.env.user:
+                raise UserError(_("Only the author can delete this message."))
             self.action_delete_from_messenger()
+            self.sudo().unlink()
             return True
         self._backend_write(
             {

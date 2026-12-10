@@ -28,8 +28,12 @@ class UniomTemplate(models.Model):
         "ir.model",
         string="Applies to",
         required=True,
+        default=lambda self: self.env["ir.model"]._get("account.move").id
+        if self.env["ir.model"]._get("account.move")
+        else False,
         domain=[("transient", "=", False)],
         ondelete="cascade",
+        help="Document the template renders against. Set it before mapping any field below.",
     )
     model = fields.Char(related="model_id.model", store=True)
     body = fields.Text(
