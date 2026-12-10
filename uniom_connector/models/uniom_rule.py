@@ -49,7 +49,7 @@ class UniomRule(models.Model):
     _order = "sequence, id"
 
     name = fields.Char(required=True, translate=True)
-    active = fields.Boolean(default=True)
+    active = fields.Boolean(default=False, help="Rules are inactive until you enable them. Nothing sends automatically on a fresh install.")
     sequence = fields.Integer(default=10)
     company_id = fields.Many2one(
         "res.company",
@@ -118,7 +118,7 @@ class UniomRule(models.Model):
     )
     send_immediately = fields.Boolean(
         string="Send on Posting Events",
-        default=True,
+        default=False,
         help="Send when the business record reaches its final state "
         "(invoice posted, order confirmed, delivery done, ...). "
         "Uncheck this to send the message manually from the record instead. "
@@ -157,7 +157,7 @@ class UniomRule(models.Model):
         order confirmation or an invoice posting.
         """
         enabled = (
-            self.env["ir.config_parameter"].sudo().get_bool("uniom_connector.enabled", True)
+            self.env["ir.config_parameter"].sudo().get_bool("uniom_connector.enabled", False)
         )
         if not enabled or not records:
             return False

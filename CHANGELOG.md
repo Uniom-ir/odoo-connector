@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.15 (2026-12-10)
+
+* Automation is off by default: rules ship inactive, send manually by default, and the master switch defaults off. Enable a rule from its toggle only when you want automatic sends. Rules can be deleted from the list/form as usual.
+
 ## 20.0.1.2.14 (2026-12-10)
 
 * Fix template Variables on new templates: templates default to the invoice model so the field selector has a model, dotted named placeholders ({{ partner_id.name }}) are accepted and auto-mapped, and the variable model field is stored for the selector.

@@ -9,7 +9,11 @@ class ResConfigSettings(models.TransientModel):
     uniom_enabled = fields.Boolean(
         string="Uniom Notifications Enabled",
         config_parameter="uniom_connector.enabled",
-        default=True,
+        default=False,
+        help="Master switch for all automated Uniom messages. Off by "
+        "default: nothing sends automatically until you turn this on "
+        "and enable a rule. Manual sends from the chat UI and the "
+        "send wizard are unaffected.",
     )
     uniom_default_base_url = fields.Char(
         string="Uniom Gateway URL",

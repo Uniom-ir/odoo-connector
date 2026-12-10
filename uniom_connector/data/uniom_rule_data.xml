@@ -17,6 +17,8 @@
         <record id="rule_sale_order_confirmed" model="uniom.rule">
             <field name="name">Notify customer: order confirmed</field>
             <field name="trigger">sale_order_confirmed</field>
+            <field name="active" eval="False"/>
+            <field name="send_immediately" eval="False"/>
         </record>
 
         <record id="rule_invoice_posted" model="uniom.rule">
@@ -25,6 +27,8 @@
             <field name="domain">[('move_type', 'in', ('out_invoice', 'out_refund'))]</field>
             <field name="include_document" eval="True"/>
             <field name="report_ref">account.account_invoices</field>
+            <field name="active" eval="False"/>
+            <field name="send_immediately" eval="False"/>
         </record>
 
         <record id="rule_payment_received" model="uniom.rule">
@@ -37,6 +41,8 @@
         <record id="rule_picking_done" model="uniom.rule">
             <field name="name">Notify customer: delivery done</field>
             <field name="trigger">picking_done</field>
+            <field name="active" eval="False"/>
+            <field name="send_immediately" eval="False"/>
         </record>
 
         <record id="rule_product_created" model="uniom.rule">
