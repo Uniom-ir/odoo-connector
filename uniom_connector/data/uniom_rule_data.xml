@@ -12,6 +12,7 @@
             <field name="template_id" ref="template_quotation_sent_en"/>
             <field name="template_ids" eval="[]"/>
             <field name="active" eval="False"/>
+                    <field name="send_immediately" eval="False"/>
         </record>
 
         <record id="rule_sale_order_confirmed" model="uniom.rule">
@@ -19,6 +20,8 @@
             <field name="trigger">sale_order_confirmed</field>
             <field name="template_id" ref="template_sale_confirmed_en"/>
             <field name="template_ids" eval="[(6, 0, [ref('template_sale_confirmed_fa'), ref('template_sale_confirmed_ar')])]"/>
+                    <field name="active" eval="False"/>
+            <field name="send_immediately" eval="False"/>
         </record>
 
         <record id="rule_invoice_posted" model="uniom.rule">
@@ -29,6 +32,8 @@
             <field name="template_ids" eval="[(6, 0, [ref('template_invoice_posted_fa'), ref('template_invoice_posted_ar')])]"/>
             <field name="include_document" eval="True"/>
             <field name="report_ref">account.account_invoices</field>
+                    <field name="active" eval="False"/>
+            <field name="send_immediately" eval="False"/>
         </record>
 
         <record id="rule_payment_received" model="uniom.rule">
@@ -45,6 +50,8 @@
             <field name="trigger">picking_done</field>
             <field name="template_id" ref="template_picking_done_en"/>
             <field name="template_ids" eval="[(6, 0, [ref('template_picking_done_fa'), ref('template_picking_done_ar')])]"/>
+                    <field name="active" eval="False"/>
+            <field name="send_immediately" eval="False"/>
         </record>
 
         <record id="rule_product_created" model="uniom.rule">

@@ -13,7 +13,7 @@
                 <field name="template_id"/>
                 <field name="connection_id" optional="show"/>
                 <field name="company_id" groups="base.group_multi_company" optional="show"/>
-                <field name="active" column_invisible="1"/>
+                <field name="active" widget="boolean_toggle"/>
             </list>
         </field>
     </record>
@@ -34,7 +34,7 @@
                     </div>
                     <group>
                         <group>
-                            <field name="active" invisible="1"/>
+                            <field name="active" widget="boolean_toggle"/>
                             <field name="trigger"/>
                             <field name="trigger_model" invisible="1"/>
                             <field name="partner_field" invisible="trigger_model not in ('sale.order', 'account.move', 'account.payment', 'stock.picking')"/>

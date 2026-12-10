@@ -18,6 +18,26 @@ class TestSaleOrderEvent(UniomTestCase):
         self.product = self.env["product.product"].create(
             {"name": "Test Service", "list_price": 100, "type": "service"}
         )
+        self._attach_template(
+            "uniom_connector.rule_sale_order_confirmed",
+            "sale.order",
+            "Order {{ object.name }} for {{ object.partner_id.name }}",
+        )
+
+    def _attach_template(self, rule_xmlid, model, body):
+        template = self.env["uniom.template"].create(
+            {
+                "name": "Event: %s" % rule_xmlid.rsplit(".", 1)[-1],
+                "model_id": self.env["ir.model"]._get_id(model),
+                "body": body,
+            }
+        )
+        rule = self.env.ref(rule_xmlid)
+        rule.template_id = template.id
+        rule.active = True
+        rule.send_immediately = True
+        self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", "1")
+        return template
 
     def _create_order(self, partner=None):
         return self.env["sale.order"].create(
@@ -78,12 +98,12 @@ class TestSaleOrderEvent(UniomTestCase):
         self.assertEqual(len(chat_ids), 2)
 
     def test_master_switch_disables_events(self):
-        self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", "False")
+        self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", "0")
         order = self._create_order()
         with patched_transport() as transport:
             order.action_confirm()
         self.assertFalse(transport.calls)
-        self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", "True")
+        self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", "1")
 
     def test_no_connection_no_error(self):
         self.connection.active = False
@@ -101,6 +121,8 @@ class TestProductPriceEdit(UniomTestCase):
         )
         self.rule = self.env.ref("uniom_connector.rule_product_price_changed")
         self.rule.active = True
+        self.rule.send_immediately = True
+        self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", "1")
         self.rule.manual_chat_ids = "@shopchannel"
 
     def test_price_change_edits_previous_post(self):

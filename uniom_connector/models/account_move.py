@@ -8,7 +8,7 @@ class AccountMove(models.Model):
 
     def action_post(self):
         result = super().action_post()
-        self.env["uniom.rule"]._apply_trigger("invoice_posted", self)
+        self.env["uniom.rule"]._apply_trigger("invoice_posted", self, just_posted=True)
         return result
 
     def action_uniom_send(self):
