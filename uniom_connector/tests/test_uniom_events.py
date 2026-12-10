@@ -33,7 +33,11 @@ class TestSaleOrderEvent(UniomTestCase):
                 "status": "approved",
             }
         )
-        self.env.ref(rule_xmlid).template_id = template.id
+        rule = self.env.ref(rule_xmlid)
+        rule.template_id = template.id
+        rule.active = True
+        rule.send_immediately = True
+        self.env["ir.config_parameter"].sudo().set_bool("uniom_connector.enabled", True)
         return template
 
     def _create_order(self, partner=None):
@@ -118,6 +122,8 @@ class TestProductPriceEdit(UniomTestCase):
         )
         self.rule = self.env.ref("uniom_connector.rule_product_price_changed")
         self.rule.active = True
+        self.rule.send_immediately = True
+        self.env["ir.config_parameter"].sudo().set_bool("uniom_connector.enabled", True)
         self.rule.manual_chat_ids = "@shopchannel"
         template = self.env["uniom.template"].create(
             {

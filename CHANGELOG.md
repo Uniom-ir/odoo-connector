@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.16 (2026-12-10)
+
+* Align the event tests with opt-in automation (enable the rule + master switch explicitly).
+
 ## 20.0.1.2.15 (2026-12-10)
 
 * Automation is off by default: rules ship inactive, send manually by default, and the master switch defaults off. Enable a rule from its toggle only when you want automatic sends. Rules can be deleted from the list/form as usual.
