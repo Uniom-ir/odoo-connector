@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.17 (2026-12-10)
+
+* Existing databases: archive the shipped automation rules and switch them to manual sending on upgrade (the noupdate data never picked up the new defaults).
+
 ## 20.0.1.2.16 (2026-12-10)
 
 * Align the event tests with opt-in automation (enable the rule + master switch explicitly).
