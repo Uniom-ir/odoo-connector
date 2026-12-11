@@ -3367,9 +3367,11 @@ msgid "Open contact"
 msgstr "فتح جهة الاتصال"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
 msgid "Open in Discuss"
-msgstr "فتح في Discuss"
+msgstr "فتح في المحادثات"
 
 #. module: uniom_connector
 #. odoo-python
@@ -6422,3 +6424,189 @@ msgstr "مسح التنسيق"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Formatting"
 msgstr "التنسيق"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Downloading..."
+msgstr "جارٍ التنزيل..."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Retry download"
+msgstr "إعادة محاولة التنزيل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Invite Link"
+msgstr "رابط الدعوة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Info"
+msgstr "معلومات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Could not load conversation history right now."
+msgstr "تعذر تحميل سجل المحادثة حالياً."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Loading history took longer than expected. Click to retry."
+msgstr "استغرق تحميل السجل وقتاً أطول من المتوقع. انقر لإعادة المحاولة."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Start chat"
+msgstr "بدء محادثة"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "This message is no longer available on the messenger and cannot be pinned."
+msgstr "هذه الرسالة لم تعد متاحة على تطبيق المراسلة ولا يمكن تثبيتها."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "The media attachment is not available to forward right now."
+msgstr "ملف الوسائط غير متاح لإعادة التوجيه حالياً."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "Media is no longer available on the messenger."
+msgstr "ملف الوسائط لم يعد متاحاً على تطبيق المراسلة."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "Media file could not be downloaded from the messenger."
+msgstr "تعذر تنزيل ملف الوسائط من تطبيق المراسلة."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "Only outgoing text or captioned media messages can be edited."
+msgstr "يمكن تعديل الرسائل النصية الصادرة أو تعليقات الوسائط فقط."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Chat Settings"
+msgstr "إعدادات المحادثة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Animations and Performance"
+msgstr "الحركات والأداء"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Notifications and Sounds"
+msgstr "الإشعارات والأصوات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Data and Storage"
+msgstr "البيانات والتخزين"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Folders and Display"
+msgstr "المجلدات والعرض"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Accounts and Connections"
+msgstr "الحسابات والاتصالات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Photos"
+msgstr "الصور"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Videos and GIFs"
+msgstr "الفيديوهات والصور المتحركة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Files and Music"
+msgstr "الملفات والموسيقى"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Private chats"
+msgstr "المحادثات الخاصة"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Group chats"
+msgstr "المحادثات الجماعية"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Max auto-download file size"
+msgstr "الحد الأقصى لحجم التنزيل التلقائي"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Auto-load conversation history"
+msgstr "تحميل سجل المحادثة تلقائياً"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Auto-play videos and GIFs"
+msgstr "التشغيل التلقائي للفيديوهات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Show message preview in chat list"
+msgstr "عرض معاينة الرسالة في قائمة المحادثات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Show unread counts on tabs"
+msgstr "عرض العدادات على علامات التبويب"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Sync conversations from messengers"
+msgstr "مزامنة المحادثات من التطبيقات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Conversations synchronized."
+msgstr "تمت مزامنة المحادثات."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "99+"
+msgstr "99+"

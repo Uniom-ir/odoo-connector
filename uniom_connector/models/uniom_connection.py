@@ -300,6 +300,17 @@ class UniomConnection(models.Model):
             except ValidationError as error:
                 return {"warning": {"title": _("Invalid gateway URL"), "message": str(error)}}
 
+    def write(self, vals):
+        if "api_key" in vals and "account_details" not in vals:
+            changed = self.filtered(lambda conn: conn.api_key != vals["api_key"])
+            result = super().write(vals)
+            if changed:
+                super(UniomConnection, changed.sudo()).write(
+                    {"account_details": False, "account_display": False}
+                )
+            return result
+        return super().write(vals)
+
     # ------------------------------------------------------------------
     # Low-level Bot API call
     # ------------------------------------------------------------------
@@ -729,16 +740,38 @@ class UniomConnection(models.Model):
         synced_at = fields.Datetime.now()
         total = 0
         for connection in self:
-            try:
-                dialogs = connection._call("getDialogs", {"limit": 100}) or []
-            except UniomAPIError as error:
-                return self._notify_warning(self._friendly_gateway_error(error))
-            if not isinstance(dialogs, list):
-                dialogs = []
-            for item in dialogs:
-                if isinstance(item, dict):
+            seen_ids = set()
+            offset = 0
+            page_limit = 100
+            while offset < 500:
+                payload = {"limit": page_limit}
+                if offset:
+                    payload["offset"] = offset
+                try:
+                    dialogs = connection._call("getDialogs", payload) or []
+                except UniomAPIError as error:
+                    if offset == 0:
+                        return self._notify_warning(self._friendly_gateway_error(error))
+                    break
+                if not isinstance(dialogs, list) or not dialogs:
+                    break
+                new_in_page = 0
+                for item in dialogs:
+                    if not isinstance(item, dict):
+                        continue
+                    raw_id = item.get("id")
+                    key = str(raw_id) if raw_id is not None else None
+                    if key is not None and key in seen_ids:
+                        continue
+                    if key is not None:
+                        seen_ids.add(key)
                     connection._upsert_dialog(item, synced_at)
                     total += 1
+                    new_in_page += 1
+                if len(dialogs) < page_limit or new_in_page == 0:
+                    break
+                offset += len(dialogs)
+            connection.sudo()._ensure_own_user_id()
             connection.write({"last_dialog_sync_at": synced_at})
         return self._notify_success(_("%s conversations synchronized.", total))
 
@@ -761,6 +794,23 @@ class UniomConnection(models.Model):
             "messenger_username": item.get("username") or False,
             "messenger_photo_url": item.get("photo_url") or "",
         }
+        # If the gateway includes last_message / top_message metadata on a dialog,
+        # seed preview & timestamp immediately without waiting for history warm-up.
+        top_msg = item.get("last_message") or item.get("top_message")
+        if isinstance(top_msg, dict):
+            top_kind = self._detect_message_kind(top_msg)
+            top_body = self._compose_message_body(top_msg, top_kind)
+            top_dt = _datetime_from_timestamp(top_msg.get("date"))
+            if top_body:
+                values["last_message_preview"] = top_body[:64]
+                values["last_message_kind"] = top_kind
+            if top_dt:
+                values["last_message_date"] = top_dt
+        elif item.get("last_message_text"):
+            values["last_message_preview"] = str(item["last_message_text"])[:64]
+            top_dt = _datetime_from_timestamp(item.get("last_message_date"))
+            if top_dt:
+                values["last_message_date"] = top_dt
         chat = chat_model.search(
             [("connection_id", "=", self.id), ("chat_id", "=", chat_id)], limit=1
         )
@@ -1096,6 +1146,18 @@ class UniomConnection(models.Model):
                     values["reply_to_author"] = author.get("first_name") or ""
                     values["reply_to_direction"] = self._direction_for_sender(reply)
         descriptor = self._get_media_descriptor(message, kind)
+        if descriptor:
+            values.update(
+                {
+                    "media_file_id": descriptor.get("file_id") or False,
+                    "media_file_name": (descriptor.get("name") or "")[:255] or False,
+                    "media_file_size": int(descriptor.get("file_size") or 0),
+                    "media_mime_type": descriptor.get("mimetype") or False,
+                    "media_download_state": "pending" if descriptor.get("file_id") else "none",
+                }
+            )
+        if isinstance(message, dict):
+            self._populate_interactive_values(values, message, kind)
         # media is downloaded after create(); mirror only once the file is
         # attached so Discuss gets the picture, not an empty bubble
         create_values = self.env["uniom.message"].with_context(
@@ -1111,7 +1173,13 @@ class UniomConnection(models.Model):
         if descriptor:
             try:
                 self._download_inbound_media(message_record, descriptor)
-            except Exception:  # noqa: BLE001 - a file must never lose the message
+            except Exception as err:  # noqa: BLE001 - a file must never lose the message
+                message_record._backend_write(
+                    {
+                        "media_download_state": "failed",
+                        "media_download_error": self._safe_error(err)[:255],
+                    }
+                )
                 _logger.warning(
                     "Uniom: could not download media for message %s",
                     message_record.id,
@@ -1302,10 +1370,54 @@ class UniomConnection(models.Model):
             label = _("Unsupported message")
         return label[:4096]
 
+    @staticmethod
+    def _populate_interactive_values(values, message, kind):
+        """Extract location/contact/poll structured fields from a gateway Message."""
+        if kind == "location":
+            loc = message.get("location") or message.get("venue", {}).get("location") or {}
+            if isinstance(loc, dict):
+                if loc.get("latitude") is not None:
+                    try:
+                        values["latitude"] = float(loc["latitude"])
+                    except (TypeError, ValueError):
+                        pass
+                if loc.get("longitude") is not None:
+                    try:
+                        values["longitude"] = float(loc["longitude"])
+                    except (TypeError, ValueError):
+                        pass
+        elif kind == "contact":
+            contact = message.get("contact") or {}
+            if isinstance(contact, dict):
+                full_name = " ".join(
+                    part for part in (contact.get("first_name"), contact.get("last_name")) if part
+                ).strip()
+                if full_name:
+                    values["contact_name"] = full_name
+                if contact.get("phone_number"):
+                    values["contact_phone"] = str(contact["phone_number"])
+        elif kind == "poll":
+            poll = message.get("poll") or {}
+            if isinstance(poll, dict):
+                if poll.get("question"):
+                    values["poll_question"] = str(poll["question"])
+                options = poll.get("options") or []
+                if isinstance(options, list) and options:
+                    cleaned = [
+                        (opt.get("text") if isinstance(opt, dict) else str(opt))
+                        for opt in options
+                    ]
+                    cleaned = [c for c in cleaned if c]
+                    if cleaned:
+                        values["poll_options_json"] = json.dumps(cleaned, ensure_ascii=False)
+
     def _get_media_descriptor(self, message, kind):
         """Pick the downloadable file carried by a media message."""
         if kind == "photo":
             photos = message.get("photo") or []
+            if isinstance(photos, dict):
+                photos = [photos]
+            photos = [item for item in photos if isinstance(item, dict) and item.get("file_id")]
             if photos:
                 # Telegram lists sizes ascending; max() also copes with
                 # gateways that do not guarantee the order.
@@ -1324,11 +1436,16 @@ class UniomConnection(models.Model):
                 }
         elif kind == "document":
             document = message.get("document") or {}
+            thumb = document.get("thumbnail") or document.get("thumb") or {}
+            mime = (document.get("mime_type") or "application/octet-stream").strip().lower()
+            if mime == "image/jpg":
+                mime = "image/jpeg"
             return {
                 "file_id": document.get("file_id"),
                 "file_size": document.get("file_size"),
                 "name": document.get("file_name") or "document",
-                "mimetype": document.get("mime_type") or "application/octet-stream",
+                "mimetype": mime,
+                "thumbnail_file_id": thumb.get("file_id") if isinstance(thumb, dict) else None,
             }
         elif kind == "video":
             video = (
@@ -1337,19 +1454,23 @@ class UniomConnection(models.Model):
                 or message.get("animation")
                 or {}
             )
+            thumb = video.get("thumbnail") or video.get("thumb") or {}
             return {
                 "file_id": video.get("file_id"),
                 "file_size": video.get("file_size"),
                 "name": video.get("file_name") or "video.mp4",
                 "mimetype": video.get("mime_type") or "video/mp4",
+                "thumbnail_file_id": thumb.get("file_id") if isinstance(thumb, dict) else None,
             }
         elif kind == "audio":
             audio = message.get("audio") or {}
+            thumb = audio.get("thumbnail") or audio.get("thumb") or {}
             return {
                 "file_id": audio.get("file_id"),
                 "file_size": audio.get("file_size"),
-                "name": "audio.mp3",
+                "name": audio.get("file_name") or audio.get("title") or "audio.mp3",
                 "mimetype": audio.get("mime_type") or "audio/mpeg",
+                "thumbnail_file_id": thumb.get("file_id") if isinstance(thumb, dict) else None,
             }
         elif kind == "voice":
             voice = message.get("voice") or {}
@@ -1369,23 +1490,32 @@ class UniomConnection(models.Model):
             }
         return None
 
-    def _download_file_bytes(self, file_id):
+    def _file_download_base_url(self):
+        base = (self.base_url or DEFAULT_BASE_URL).strip().rstrip("/")
+        if base.endswith("/bot"):
+            base = base[:-4].rstrip("/")
+        return base
+
+    def _download_file_bytes(self, file_id, timeout=None):
         """getFile + stream the bytes, returning them (profile photos)."""
         self.ensure_one()
         if not file_id:
             return False
-        file_info = self._call("getFile", {"file_id": file_id}) or {}
+        file_info = self._call("getFile", {"file_id": file_id}, timeout=timeout) or {}
         file_path = file_info.get("file_path")
         if not file_path:
             return False
-        base = (self.base_url or DEFAULT_BASE_URL).strip().rstrip("/")
+        base = self._file_download_base_url()
         url = "%s/file/bot%s/%s" % (base, self.api_key, str(file_path).lstrip("/"))
         try:
             validate_public_http_url(url)
         except ValidationError as error:
             raise ValidationError(self._safe_error(error)) from None
+        req_kwargs = {"stream": True}
+        if timeout is not None:
+            req_kwargs["timeout"] = timeout
         try:
-            response = _request("GET", url, stream=True)
+            response = _request("GET", url, **req_kwargs)
         except requests.RequestException as error:
             raise UniomAPIError(
                 _("Network error while downloading a file: %s", self._safe_error(error)),
@@ -1408,7 +1538,7 @@ class UniomConnection(models.Model):
                 chunks.append(chunk)
             return b"".join(chunks)
 
-    def _download_inbound_media(self, message_record, descriptor):
+    def _download_inbound_media(self, message_record, descriptor, timeout=None):
         """getFile + stream the bytes into an ir.attachment.
 
         The download URL is built from our own validated gateway base, so it
@@ -1418,18 +1548,21 @@ class UniomConnection(models.Model):
         file_id = descriptor.get("file_id")
         if not file_id:
             return False
-        file_info = self._call("getFile", {"file_id": file_id}) or {}
+        file_info = self._call("getFile", {"file_id": file_id}, timeout=timeout) or {}
         file_path = file_info.get("file_path")
         if not file_path:
             return False
-        base = (self.base_url or DEFAULT_BASE_URL).strip().rstrip("/")
+        base = self._file_download_base_url()
         url = "%s/file/bot%s/%s" % (base, self.api_key, str(file_path).lstrip("/"))
         try:
             validate_public_http_url(url)
         except ValidationError as error:
             raise ValidationError(self._safe_error(error)) from None
+        req_kwargs = {"stream": True}
+        if timeout is not None:
+            req_kwargs["timeout"] = timeout
         try:
-            response = _request("GET", url, stream=True)
+            response = _request("GET", url, **req_kwargs)
         except requests.RequestException as error:
             raise UniomAPIError(
                 _("Network error while downloading a file: %s", self._safe_error(error)),
@@ -1454,11 +1587,20 @@ class UniomConnection(models.Model):
                     raise UniomAPIError(self._too_large_message())
                 chunks.append(chunk)
             content = b"".join(chunks)
-            header_type = (response.headers.get("Content-Type") or "").split(";")[0].strip()
+            header_type = (response.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if header_type and "/" not in header_type:
             # some platform adapters answer with a bare extension ("png")
             header_type = mimetypes.guess_type("file." + header_type.lower())[0] or ""
-        mimetype = header_type or descriptor.get("mimetype") or "application/octet-stream"
+        if header_type == "image/jpg":
+            header_type = "image/jpeg"
+        desc_type = (descriptor.get("mimetype") or "").strip().lower()
+        if desc_type == "image/jpg":
+            desc_type = "image/jpeg"
+        # Do not let a generic application/octet-stream header clobber a known media MIME
+        if header_type and header_type != "application/octet-stream":
+            mimetype = header_type
+        else:
+            mimetype = desc_type or header_type or "application/octet-stream"
         attachment = self.env["ir.attachment"].sudo().create(
             {
                 "name": descriptor.get("name") or "file",
@@ -1468,15 +1610,22 @@ class UniomConnection(models.Model):
                 "res_id": message_record.id,
             }
         )
+        update_vals = {
+            "media_download_state": "ready",
+            "media_download_error": False,
+            "media_file_size": len(content),
+            "media_mime_type": mimetype,
+        }
         if not message_record.attachment_id:
-            message_record._backend_write({"attachment_id": attachment.id})
+            update_vals["attachment_id"] = attachment.id
+        message_record._backend_write(update_vals)
         chat = message_record.chat_session_id
         if chat and (
             not chat.last_message_date
             or (message_record.date_sent and message_record.date_sent >= chat.last_message_date)
         ):
             chat.sudo().write({"last_message_attachment_id": attachment.id})
-        return True
+        return attachment
 
     def _too_large_message(self):
         return _(
@@ -1703,6 +1852,55 @@ class UniomConnection(models.Model):
             return False
         own_id = details.get("id")
         return str(own_id) if own_id is not None else False
+
+    def _ensure_own_user_id(self):
+        """Return own messenger user id, lazily calling getMe once if uncached."""
+        self.ensure_one()
+        own_id = self._own_user_id()
+        if own_id:
+            return own_id
+        if not self.api_key:
+            return False
+        cache_attr = "_uniom_own_id_attempted"
+        attempted = getattr(self.env.cr, cache_attr, None)
+        if attempted is None:
+            attempted = set()
+            setattr(self.env.cr, cache_attr, attempted)
+        if self.id in attempted:
+            return False
+        attempted.add(self.id)
+        try:
+            result = self._call("getMe", timeout=(3, 5)) or {}
+        except Exception:  # noqa: BLE001 - best-effort identity hydration
+            _logger.debug(
+                "Uniom: lazy getMe failed for connection %s", self.id, exc_info=True
+            )
+            return False
+        if not isinstance(result, dict) or result.get("id") is None:
+            return False
+        display = (
+            result.get("title")
+            or " ".join(
+                p for p in (result.get("first_name"), result.get("last_name")) if p
+            ).strip()
+            or result.get("username")
+            or _("Account #%s", result.get("id"))
+        )
+        try:
+            with self.env.cr.savepoint():
+                super(UniomConnection, self.sudo()).write(
+                    {
+                        "account_display": display,
+                        "account_details": json.dumps(
+                            result, indent=2, sort_keys=True, ensure_ascii=False
+                        ),
+                    }
+                )
+        except Exception:  # noqa: BLE001 - read-only context must not break callers
+            _logger.debug(
+                "Uniom: could not persist getMe for connection %s", self.id, exc_info=True
+            )
+        return str(result["id"])
 
     def _direction_for_sender(self, message):
         """in/out for one Telegram-shaped message by its actual author.
