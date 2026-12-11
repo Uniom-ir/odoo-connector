@@ -15,13 +15,29 @@ import { standardFieldProps } from "@web/views/fields/standard_field_props";
  * Reads `available_platforms` (JSON [{name, display_name}]) from the same
  * record and writes the picked name into `link_platform`.
  */
+const DEFAULT_PLATFORMS = [
+    { name: "bale", display_name: "Bale" },
+    { name: "rubika", display_name: "Rubika" },
+    { name: "eitaa", display_name: "Eitaa" },
+    { name: "soroushplus", display_name: "Soroush+" },
+    { name: "telegram", display_name: "Telegram" },
+];
+
 export class UniomPlatformPicker extends Component {
     static template = "uniom_connector.PlatformPicker";
     props = useProps(standardFieldProps);
 
+    get fieldName() {
+        return this.props.name || "link_platform";
+    }
+
     get platforms() {
+        const data = this.props.record.data;
+        if (!("available_platforms" in data)) {
+            return DEFAULT_PLATFORMS;
+        }
         try {
-            const raw = this.props.record.data.available_platforms || "[]";
+            const raw = data.available_platforms || "[]";
             const list = JSON.parse(raw);
             return Array.isArray(list) ? list.filter((p) => p && p.name) : [];
         } catch {
@@ -49,11 +65,11 @@ export class UniomPlatformPicker extends Component {
     }
 
     isActive(name) {
-        return this.props.record.data.link_platform === name;
+        return this.props.record.data[this.fieldName] === name;
     }
 
     async pick(name) {
-        await this.props.record.update({ link_platform: name });
+        await this.props.record.update({ [this.fieldName]: name });
     }
 }
 
@@ -62,6 +78,52 @@ export const uniomPlatformPicker = {
 };
 
 registry.category("fields").add("uniom_platform_picker", uniomPlatformPicker);
+
+/**
+ * Clickable cards for already-linked Uniom messenger credentials fetched from
+ * GET /platforms/credentials after sign-in. Writes the selected credential id
+ * into `selected_credential_id`.
+ */
+export class UniomExistingCredentials extends Component {
+    static template = "uniom_connector.ExistingCredentials";
+    props = useProps(standardFieldProps);
+
+    get credentials() {
+        try {
+            const raw = this.props.record.data.existing_credentials || "[]";
+            const list = JSON.parse(raw);
+            return Array.isArray(list) ? list.filter((c) => c && c.id) : [];
+        } catch {
+            return [];
+        }
+    }
+
+    platformIcon(name) {
+        const files = {
+            bale: "bale.png",
+            rubika: "rubika.png",
+            eitaa: "eitaa.svg",
+            soroushplus: "soroushplus.svg",
+            telegram: "telegram.svg",
+        };
+        const file = files[name];
+        return file ? `/uniom_connector/static/img/platforms/${file}` : "";
+    }
+
+    isSelected(credId) {
+        return Number(this.props.record.data.selected_credential_id) === Number(credId);
+    }
+
+    async pick(cred) {
+        await this.props.record.update({ selected_credential_id: Number(cred.id) });
+    }
+}
+
+export const uniomExistingCredentials = {
+    component: UniomExistingCredentials,
+};
+
+registry.category("fields").add("uniom_existing_credentials", uniomExistingCredentials);
 
 /**
  * Auth-method radio cards for the chosen platform, from the live

@@ -10,15 +10,19 @@
                 <field name="step" invisible="1"/>
                 <field name="mgmt_signed_in" invisible="1"/>
                 <field name="link_session_id" invisible="1"/>
+                <field name="wizard_step_index" invisible="1"/>
+                <field name="has_existing_credentials" invisible="1"/>
+                <field name="existing_credentials" invisible="1"/>
+                <field name="wizard_stepper_html" readonly="1" nolabel="1"/>
 
                 <div class="alert alert-info" role="alert" invisible="not link_message">
                     <field name="link_message" readonly="1" nolabel="1"/>
                 </div>
 
                 <!-- Step 1: sign in to Uniom with a one-time code. -->
-                <div class="mb-3" invisible="step != 'draft' or mgmt_signed_in">
+                <div class="mb-3 o_uniom_bidi_body" invisible="step != 'draft' or mgmt_signed_in">
                     <h3>Sign in to Uniom</h3>
-                    <p class="text-muted">
+                    <p class="text-muted" dir="auto">
                         Use the phone number of your Uniom account. We send a
                         one-time code, then let you choose the messenger account
                         to link.
@@ -26,7 +30,7 @@
                 </div>
                 <group invisible="step != 'draft' or mgmt_signed_in">
                     <field name="base_url" invisible="1"/>
-                    <field name="uniom_phone" placeholder="+989123456789"/>
+                    <field name="uniom_phone" placeholder="+989123456789" class="o_uniom_ltr_input"/>
                 </group>
 
                 <!-- Step 2: the Uniom sign-in code. -->
@@ -38,10 +42,21 @@
                     </p>
                 </div>
                 <group invisible="step != 'otp' or link_session_id">
-                    <field name="uniom_otp" placeholder="123456"/>
+                    <field name="uniom_otp" placeholder="123456" class="o_uniom_ltr_input"/>
                 </group>
 
-                <!-- Step 3: choose and phone-link the messenger account. -->
+                <!-- Step 3: pick an existing linked credential OR link a new messenger account. -->
+                <div class="mb-3 p-3 border rounded bg-light" invisible="step != 'draft' or not mgmt_signed_in or not has_existing_credentials">
+                    <h4 class="mb-1">Already linked in Uniom</h4>
+                    <p class="text-muted small mb-2">
+                        Pick an existing messenger account to connect in one click, or link a new one below.
+                    </p>
+                    <field name="selected_credential_id" widget="uniom_existing_credentials" nolabel="1"/>
+                    <div class="mt-2">
+                        <button name="action_use_existing_credential" string="Use Selected Account"
+                                type="object" class="btn btn-sm btn-primary"/>
+                    </div>
+                </div>
                 <div class="mb-3" invisible="step != 'draft' or not mgmt_signed_in">
                     <h3>Link a messenger account</h3>
                     <p class="text-muted">
@@ -59,7 +74,7 @@
                     <field name="link_platform" widget="uniom_platform_picker" nolabel="1"/>
                 </div>
                 <group invisible="step != 'draft' or not mgmt_signed_in">
-                    <field name="link_phone" placeholder="09123456789 or +989123456789"/>
+                    <field name="link_phone" placeholder="09123456789 or +989123456789" class="o_uniom_ltr_input"/>
                 </group>
                 <div invisible="step != 'draft' or not mgmt_signed_in">
                     <label for="link_auth_type"/>
@@ -80,13 +95,14 @@
                     </p>
                 </div>
                 <group invisible="step != 'otp' or not link_session_id">
-                    <field name="link_otp" placeholder="123456" invisible="verification_mode == 'qr' or verification_mode == 'pair_code'"/>
+                    <field name="link_otp" placeholder="123456" class="o_uniom_ltr_input" invisible="verification_mode == 'qr' or verification_mode == 'pair_code'"/>
                     <field name="verification_mode" invisible="1"/>
-                    <field name="link_pair_code" readonly="1" invisible="not link_pair_code"/>
+                    <field name="link_pair_code" readonly="1" class="o_uniom_ltr_input" invisible="not link_pair_code"/>
                 </group>
                 <div class="mb-3" invisible="step != 'otp' or not link_session_id or not link_qr_link">
-                    <p class="text-muted">Scan this code with the messenger app, then press Verify.</p>
-                    <field name="link_qr_link" readonly="1" nolabel="1" widget="url"/>
+                    <p class="text-muted">Scan this QR code with the messenger app, then press Verify.</p>
+                    <field name="link_qr_html" readonly="1" nolabel="1"/>
+                    <field name="link_qr_link" invisible="1"/>
                 </div>
 
                 <!-- Password-based verification (two-step accounts). -->
@@ -158,6 +174,9 @@
                     <button name="action_verify_link" string="Verify"
                             type="object" class="btn-primary"
                             invisible="step != 'otp' or not link_session_id"/>
+                    <button name="action_resend_link_otp" string="Resend Code"
+                            type="object" class="btn-link"
+                            invisible="step != 'otp' or not link_session_id or verification_mode in ('qr', 'pair_code')"/>
                     <button name="action_verify_password" string="Verify Password"
                             type="object" class="btn-primary"
                             invisible="step != 'password'"/>
@@ -166,14 +185,14 @@
                             invisible="step != 'bot_token'"/>
                     <button name="action_back_to_link_phone" string="Back"
                             type="object" class="btn-secondary"
-                            invisible="step != 'bot_token'"/>
+                            invisible="step not in ('bot_token', 'otp', 'password')"/>
                     <button name="action_create_key" string="Create Connection"
                             type="object" class="btn-primary"
                             invisible="step != 'done' or created_connection_id"/>
                     <button name="action_open_connection" string="Open Connection"
                             type="object" class="btn-primary"
                             invisible="step != 'done' or not created_connection_id"/>
-                    <button string="Close" class="btn-secondary" special="cancel"/>
+                    <button name="action_cancel" string="Close" type="object" class="btn-secondary"/>
                 </footer>
             </form>
         </field>

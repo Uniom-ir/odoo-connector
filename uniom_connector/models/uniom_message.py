@@ -10,6 +10,7 @@ the Uniom Bot API documentation.
 """
 
 import hashlib
+import html as html_lib
 import json
 import logging
 import threading
@@ -176,6 +177,10 @@ class UniomMessage(models.Model):
         copy=False, help="Display name of the group/channel author reported by the messenger."
     )
     sender_username = fields.Char(copy=False)
+    forward_from_name = fields.Char(
+        copy=False,
+        help="Original author or channel name when this message was forwarded.",
+    )
     reply_to_uniom_id = fields.Char(
         copy=False, help="Gateway id of the message this one replies to."
     )
@@ -190,6 +195,32 @@ class UniomMessage(models.Model):
     pinned_at = fields.Datetime(copy=False)
     entities_json = fields.Text(
         copy=False, help="Raw Telegram-style entities of the message body."
+    )
+    parse_mode = fields.Selection(
+        [("HTML", "HTML"), ("Markdown", "Markdown"), ("MarkdownV2", "MarkdownV2")],
+        copy=False,
+        help="Optional Telegram-style parse mode sent to the gateway.",
+    )
+    disable_notification = fields.Boolean(
+        default=False,
+        copy=False,
+        help="Send silently without notifying recipients.",
+    )
+    reply_markup_json = fields.Text(
+        copy=False,
+        help="Optional Telegram-style reply_markup JSON (inline keyboard).",
+    )
+    display_state = fields.Selection(
+        [
+            ("outgoing", "Queued"),
+            ("sent", "Sent"),
+            ("received", "Received"),
+            ("error", "Failed"),
+            ("canceled", "Canceled"),
+        ],
+        string="Status",
+        compute="_compute_display_state",
+        store=False,
     )
     latitude = fields.Float(copy=False)
     longitude = fields.Float(copy=False)
@@ -249,6 +280,106 @@ class UniomMessage(models.Model):
         for message in self:
             label = (message.body or "").strip().replace("\n", " ")[:80]
             message.display_label = label or _("Uniom message to %s", message.chat_id)
+
+    @api.depends("direction", "state")
+    def _compute_display_state(self):
+        for message in self:
+            if message.direction == "in" and message.state == "sent":
+                message.display_state = "received"
+            else:
+                message.display_state = message.state or "outgoing"
+
+    @staticmethod
+    def _render_html_from_entities(text, entities_json):
+        """Convert plain text + Telegram UTF-16 offset/length entities into HTML."""
+        if not text:
+            return ""
+        try:
+            entities = (
+                json.loads(entities_json)
+                if isinstance(entities_json, str)
+                else list(entities_json or [])
+            )
+        except (TypeError, ValueError):
+            return html_lib.escape(text)
+        if not isinstance(entities, list) or not entities:
+            return html_lib.escape(text)
+        # Map UTF-16 code unit offsets to Python character indices
+        utf16_to_py = []
+        py_idx = 0
+        for ch in text:
+            units = 2 if ord(ch) > 0xFFFF else 1
+            for _ in range(units):
+                utf16_to_py.append(py_idx)
+            py_idx += 1
+        utf16_to_py.append(len(text))
+        total_u16 = len(utf16_to_py) - 1
+        valid = []
+        for idx, ent in enumerate(entities):
+            if not isinstance(ent, dict):
+                continue
+            off = ent.get("offset")
+            length = ent.get("length")
+            etype = ent.get("type")
+            if not isinstance(off, int) or not isinstance(length, int) or length <= 0:
+                continue
+            start_u16 = max(0, min(off, total_u16))
+            end_u16 = max(start_u16, min(off + length, total_u16))
+            if end_u16 <= start_u16:
+                continue
+            valid.append((utf16_to_py[start_u16], utf16_to_py[end_u16], idx, etype, ent))
+        if not valid:
+            return html_lib.escape(text)
+        boundaries = sorted({0, len(text)} | {s for s, _, _, _, _ in valid} | {e for _, e, _, _, _ in valid})
+        tag_map = {
+            "bold": ("<b>", "</b>"),
+            "italic": ("<i>", "</i>"),
+            "underline": ("<u>", "</u>"),
+            "strikethrough": ("<s>", "</s>"),
+            "code": ("<code>", "</code>"),
+            "pre": ("<pre>", "</pre>"),
+            "spoiler": ('<span class="tg-spoiler">', "</span>"),
+            "blockquote": ("<blockquote>", "</blockquote>"),
+        }
+        parts = []
+        for i in range(len(boundaries) - 1):
+            a, b = boundaries[i], boundaries[i + 1]
+            if a >= b:
+                continue
+            chunk = html_lib.escape(text[a:b])
+            covering = [
+                (s, e, idx, etype, ent)
+                for (s, e, idx, etype, ent) in valid
+                if s <= a and e >= b
+            ]
+            # Innermost wraps first: longer spans outside, shorter spans inside
+            covering.sort(key=lambda item: (item[1] - item[0], -item[2]))
+            for _s, _e, _idx, etype, ent in covering:
+                if etype in tag_map:
+                    o_tag, c_tag = tag_map[etype]
+                    chunk = f"{o_tag}{chunk}{c_tag}"
+                elif etype == "text_link" and ent.get("url"):
+                    safe_url = html_lib.escape(str(ent["url"]), quote=True)
+                    chunk = f'<a href="{safe_url}">{chunk}</a>'
+            parts.append(chunk)
+        return "".join(parts)
+
+    def _extra_send_payload(self, allow_parse_mode=True):
+        """Return optional gateway fields only when explicitly configured."""
+        self.ensure_one()
+        extra = {}
+        if self.disable_notification:
+            extra["disable_notification"] = True
+        if allow_parse_mode and self.parse_mode:
+            extra["parse_mode"] = self.parse_mode
+        if self.reply_markup_json:
+            try:
+                parsed = json.loads(self.reply_markup_json)
+                if isinstance(parsed, dict) and parsed:
+                    extra["reply_markup"] = parsed
+            except (TypeError, ValueError):
+                pass
+        return extra
 
     # ------------------------------------------------------------------
     # Conversation grouping
@@ -485,6 +616,8 @@ class UniomMessage(models.Model):
                 reply_payload["reply_to_message_id"] = int(reply_id)
             except (TypeError, ValueError):
                 reply_payload["reply_to_message_id"] = reply_id
+        extra_no_parse = self._extra_send_payload(allow_parse_mode=False)
+        extra_with_parse = self._extra_send_payload(allow_parse_mode=True)
         message_kind = self.message_kind or "text"
         if message_kind == "location":
             result = connection._call(
@@ -494,6 +627,7 @@ class UniomMessage(models.Model):
                     "latitude": self.latitude,
                     "longitude": self.longitude,
                     **reply_payload,
+                    **extra_no_parse,
                 },
             )
         elif message_kind == "contact":
@@ -504,6 +638,7 @@ class UniomMessage(models.Model):
                     "phone_number": self.contact_phone or "",
                     "first_name": self.contact_name or "",
                     **reply_payload,
+                    **extra_no_parse,
                 },
             )
         elif message_kind == "poll":
@@ -518,12 +653,16 @@ class UniomMessage(models.Model):
                     "question": self.poll_question or self.body or "",
                     "options": options,
                     **reply_payload,
+                    **extra_no_parse,
                 },
             )
         elif message_kind == "voice" and attachment:
+            voice_payload = {"chat_id": self.chat_id, **reply_payload, **extra_no_parse}
+            if self.body:
+                voice_payload["caption"] = self.body
             result = connection._call(
                 "sendVoice",
-                payload={"chat_id": self.chat_id, **reply_payload},
+                payload=voice_payload,
                 files={
                     "voice": (
                         attachment.name or "voice.webm",
@@ -535,7 +674,7 @@ class UniomMessage(models.Model):
         elif message_kind == "sticker" and attachment:
             result = connection._call(
                 "sendSticker",
-                payload={"chat_id": self.chat_id, **reply_payload},
+                payload={"chat_id": self.chat_id, **reply_payload, **extra_no_parse},
                 files={
                     "sticker": (
                         attachment.name or "sticker",
@@ -547,7 +686,6 @@ class UniomMessage(models.Model):
         elif attachment:
             mimetype = (attachment.mimetype or "").lower().split(";")[0].strip()
             method = "sendDocument"
-            message_kind = "document"
             file_field = "document"
             message_kind = "document"
             if mimetype.startswith("image/") and mimetype != "image/gif":
@@ -560,13 +698,21 @@ class UniomMessage(models.Model):
                 method, file_field, message_kind = "sendVoice", "voice", "voice"
             elif mimetype.startswith("audio/"):
                 method, file_field, message_kind = "sendAudio", "audio", "audio"
+            media_payload = {
+                "chat_id": self.chat_id,
+                "caption": (self.body or "")[:1024] or None,
+                **reply_payload,
+                **extra_no_parse,
+            }
+            if self.body and self.parse_mode:
+                media_payload["parse_mode"] = self.parse_mode
+                if self.parse_mode == "HTML" and self.entities_json:
+                    media_payload["caption"] = self._render_html_from_entities(
+                        (self.body or "")[:1024], self.entities_json
+                    )
             result = connection._call(
                 method,
-                payload={
-                    "chat_id": self.chat_id,
-                    "caption": (self.body or "")[:1024] or None,
-                    **reply_payload,
-                },
+                payload=media_payload,
                 files={
                     file_field: (
                         attachment.name or "file",
@@ -576,14 +722,34 @@ class UniomMessage(models.Model):
                 },
             )
         else:
-            result = connection._call(
-                "sendMessage",
-                payload={
-                    "chat_id": self.chat_id,
-                    "text": self.body or "",
-                    **reply_payload,
-                },
-            )
+            send_text = self.body or ""
+            text_payload = {
+                "chat_id": self.chat_id,
+                "text": send_text,
+                **reply_payload,
+                **extra_with_parse,
+            }
+            if self.parse_mode == "HTML" and self.entities_json:
+                text_payload["text"] = self._render_html_from_entities(
+                    send_text, self.entities_json
+                )
+            try:
+                result = connection._call("sendMessage", payload=text_payload)
+            except UniomAPIError as error:
+                if (
+                    self.parse_mode
+                    and getattr(error, "error_code", None) == 400
+                    and not getattr(error, "transient", True)
+                ):
+                    fallback_payload = {
+                        "chat_id": self.chat_id,
+                        "text": send_text,
+                        **reply_payload,
+                        **extra_no_parse,
+                    }
+                    result = connection._call("sendMessage", payload=fallback_payload)
+                else:
+                    raise
         gateway_message_id = (result or {}).get("message_id")
         self._backend_write(
             {
@@ -711,7 +877,9 @@ class UniomMessage(models.Model):
                 "Uniom: report %s is not the allowed report for %s, skipped",
                 self.report_ref, self.record_res_model,
             )
-            self.error_message = _("Report %s is not allowed for this document.", self.report_ref)
+            self._backend_write(
+                {"error_message": _("Report %s is not allowed for this document.", self.report_ref)}
+            )
             return self.env["ir.attachment"]
         model = self.env.get(self.record_res_model)
         if model is None:
@@ -726,7 +894,7 @@ class UniomMessage(models.Model):
                 "Uniom: user %s cannot read %s,%s, document not attached",
                 author.id, self.record_res_model, self.record_res_id,
             )
-            self.error_message = _("Document not attached: %s", error)
+            self._backend_write({"error_message": _("Document not attached: %s", error)})
             return self.env["ir.attachment"]
         try:
             pdf_content, _doc_type = self.env["ir.actions.report"].sudo()._render_qweb_pdf(
@@ -737,7 +905,7 @@ class UniomMessage(models.Model):
                 "Uniom: could not render report %s for %s,%s",
                 self.report_ref, self.record_res_model, self.record_res_id,
             )
-            self.error_message = _("Could not render the PDF report: %s", error)
+            self._backend_write({"error_message": _("Could not render the PDF report: %s", error)})
             return self.env["ir.attachment"]
         attachment = self.env["ir.attachment"].create(
             {
@@ -770,32 +938,59 @@ class UniomMessage(models.Model):
     # ------------------------------------------------------------------
     # Editing sent messages (channel price updates, ...)
     # ------------------------------------------------------------------
-    def _edit_message(self, new_body):
+    def _edit_message(self, new_body, parse_mode=None, entities=None):
         """Edit an already-sent message in place; fall back to a fresh send
         when the messenger refuses the edit (too old, deleted, ...)."""
         self.ensure_one()
+        entities_json = False
+        if entities:
+            entities_json = (
+                entities
+                if isinstance(entities, str)
+                else json.dumps(entities, ensure_ascii=False, default=str)[:16000]
+            )
         if self.state != "sent" or not self.uniom_message_id:
             return self._send_fresh_copy(new_body)
+        payload = {
+            "chat_id": self.chat_id,
+            "message_id": self.uniom_message_id,
+            "text": new_body,
+        }
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+            if parse_mode == "HTML" and entities_json:
+                payload["text"] = self._render_html_from_entities(new_body, entities_json)
         try:
-            self.connection_id.sudo()._call(
-                "editMessageText",
-                payload={
-                    "chat_id": self.chat_id,
-                    "message_id": self.uniom_message_id,
-                    "text": new_body,
-                },
-            )
+            self.connection_id.sudo()._call("editMessageText", payload=payload)
         except UniomAPIError as error:
             if error.transient:
                 raise
-            return self._send_fresh_copy(new_body)
-        self._backend_write(
-            {
-                "body": new_body,
-                "edit_count": self.edit_count + 1,
-                "date_edited": fields.Datetime.now(),
-            }
-        )
+            if parse_mode and getattr(error, "error_code", None) == 400:
+                try:
+                    self.connection_id.sudo()._call(
+                        "editMessageText",
+                        payload={
+                            "chat_id": self.chat_id,
+                            "message_id": self.uniom_message_id,
+                            "text": new_body,
+                        },
+                    )
+                except UniomAPIError as fallback_error:
+                    if fallback_error.transient:
+                        raise
+                    return self._send_fresh_copy(new_body)
+            else:
+                return self._send_fresh_copy(new_body)
+        write_vals = {
+            "body": new_body,
+            "edit_count": self.edit_count + 1,
+            "date_edited": fields.Datetime.now(),
+        }
+        if entities is not None:
+            write_vals["entities_json"] = entities_json
+        if parse_mode is not None:
+            write_vals["parse_mode"] = parse_mode or False
+        self._backend_write(write_vals)
         return True
 
     def _send_fresh_copy(self, new_body):
@@ -808,7 +1003,7 @@ class UniomMessage(models.Model):
         duplicate._send_message()
         return True
 
-    def action_edit_body(self, new_body):
+    def action_edit_body(self, new_body, parse_mode=None, entities=None):
         """Edit one outgoing text message from the dashboard (client RPC)."""
         self.ensure_one()
         new_body = (new_body or "").strip()
@@ -816,8 +1011,13 @@ class UniomMessage(models.Model):
             raise UserError(_("Write the edited text first."))
         if self.direction != "out" or self.message_kind != "text":
             raise UserError(_("Only outgoing text messages can be edited."))
-        self._edit_message(new_body)
-        return self.read(["state", "body", "edit_count"])[0]
+        is_manager = self.env.user.has_group("uniom_connector.group_uniom_manager")
+        if not is_manager and self.create_uid != self.env.user:
+            raise UserError(_("Only the author can edit this message."))
+        self._edit_message(new_body, parse_mode=parse_mode, entities=entities)
+        if self.chat_session_id:
+            self.chat_session_id.sudo()._recompute_last_message()
+        return self.read(["state", "body", "edit_count", "entities_json"])[0]
 
     def _remove_discuss_mirror(self):
         self.ensure_one()
@@ -834,10 +1034,13 @@ class UniomMessage(models.Model):
         it, regular users reach this only via action_delete_message's
         explicit ownership check below."""
         self.ensure_one()
+        chat = self.chat_session_id
         self._remove_discuss_mirror()
         # the caller already verified authorship (or manager rights);
         # regular users have no unlink ACL on uniom.message
         self.sudo().unlink()
+        if chat and chat.exists():
+            chat.sudo()._recompute_last_message()
 
     def action_delete_message(self):
         """Delete one message (client RPC).
@@ -858,6 +1061,7 @@ class UniomMessage(models.Model):
             self.action_delete_from_messenger()
             self._delete_locally()
             return True
+        chat = self.chat_session_id
         self._backend_write(
             {
                 "deleted_on_messenger": True,
@@ -866,9 +1070,11 @@ class UniomMessage(models.Model):
                 "message_kind": "text",
             }
         )
+        if chat and chat.exists():
+            chat.sudo()._recompute_last_message()
         return True
 
-    def action_forward(self, chat_ids):
+    def action_forward(self, chat_ids, comment=None):
         """Copy this message into one or more conversations (client RPC)."""
         self.ensure_one()
         if self.deleted_on_messenger:
@@ -878,18 +1084,31 @@ class UniomMessage(models.Model):
             raise UserError(_("Pick at least one conversation."))
         created = self.env["uniom.message"]
         gateway_forwarded = 0
+        source_attachment = self.attachment_id or self.attachment_ids[:1]
+        comment_text = (comment or "").strip()
+        forward_origin_label = (
+            self.forward_from_name
+            or self.sender_name
+            or (self.chat_session_id.display_name if self.direction == "in" else self.env.user.name)
+            or False
+        )
         for chat in targets:
             if not chat.connection_id or not chat.chat_id:
                 continue
             message = None
-            if self.uniom_message_id:
+            same_connection = chat.connection_id.id == self.connection_id.id
+            if same_connection and self.uniom_message_id:
                 try:
-                    result = self.connection_id.sudo()._call(
+                    msg_id_val = int(self.uniom_message_id)
+                except (TypeError, ValueError):
+                    msg_id_val = self.uniom_message_id
+                try:
+                    result = chat.connection_id.sudo()._call(
                         "forwardMessage",
                         {
                             "chat_id": chat.chat_id,
                             "from_chat_id": self.chat_id,
-                            "message_id": int(self.uniom_message_id),
+                            "message_id": msg_id_val,
                         },
                     ) or {}
                 except Exception:  # noqa: BLE001 - fall back to a plain copy
@@ -905,29 +1124,51 @@ class UniomMessage(models.Model):
                             "chat_id": chat.chat_id,
                             "partner_id": chat.partner_id.id,
                             "body": self.body or "",
+                            "entities_json": self.entities_json or False,
+                            "forward_from_name": forward_origin_label,
                             "message_kind": self.message_kind or "text",
                             "uniom_message_id": str(forwarded_id),
                             "date_sent": fields.Datetime.now(),
                             "company_id": (chat.company_id or self.company_id).id,
-                            "record_res_model": "res.partner",
-                            "record_res_id": chat.partner_id.id,
-                            "record_name": chat.partner_id.name,
+                            "record_res_model": "res.partner" if chat.partner_id else False,
+                            "record_res_id": chat.partner_id.id or False,
+                            "record_name": chat.partner_id.name or False,
                         }
                     )
+                    if source_attachment:
+                        copied = source_attachment.sudo().copy(
+                            {"res_model": "uniom.message", "res_id": message.id}
+                        )
+                        message._backend_write({"attachment_id": copied.id})
                     chat._touch_from(message)
                     gateway_forwarded += 1
             if not message:
-                message = chat._queue_outbound(
-                    self.body or "", attachment=self.attachment_id or None
+                copied_att = (
+                    source_attachment.sudo().copy(
+                        {"res_model": "uniom.chat", "res_id": chat.id}
+                    )
+                    if source_attachment
+                    else None
                 )
-                if self.attachment_id and self.message_kind in (
-                    "video",
-                    "audio",
-                    "voice",
-                    "sticker",
-                ):
-                    message._backend_write({"message_kind": self.message_kind})
+                fwd_kind = (
+                    self.message_kind
+                    if copied_att
+                    and self.message_kind in ("video", "audio", "voice", "sticker", "photo", "document")
+                    else None
+                )
+                message = chat._queue_outbound(
+                    self.body or "",
+                    attachment=copied_att,
+                    message_kind=fwd_kind,
+                    entities_json=self.entities_json or False,
+                )
+                if copied_att and (copied_att.res_model != "uniom.message" or copied_att.res_id != message.id):
+                    copied_att.sudo().write({"res_model": "uniom.message", "res_id": message.id})
+                if forward_origin_label:
+                    message._backend_write({"forward_from_name": forward_origin_label})
             created |= message
+            if comment_text:
+                chat._queue_outbound(comment_text)
         return {
             "forwarded": len(created),
             "gateway_forwarded": gateway_forwarded,
@@ -982,7 +1223,7 @@ class UniomMessage(models.Model):
         try:
             chat_id = int(chat_id)
         except (TypeError, ValueError):
-            return True
+            return {"changed": False}
         messages = self.search(
             [
                 ("chat_session_id", "=", chat_id),
@@ -993,8 +1234,8 @@ class UniomMessage(models.Model):
             limit=50,
             order="date_sent desc",
         )
-        messages.action_sync_states()
-        return True
+        changed = messages._sync_states_with_diff()
+        return {"changed": changed}
 
     # ------------------------------------------------------------------
     # Queue cron
@@ -1088,11 +1329,17 @@ class UniomMessage(models.Model):
 
     def action_sync_states(self):
         """Refresh seen/edited/deleted state from getMessageStates (≤100)."""
+        self._sync_states_with_diff()
+        return True
+
+    def _sync_states_with_diff(self):
+        """Refresh seen/edited/deleted state and report whether any row changed."""
         targets = self.filtered(
             lambda m: m.direction == "out" and m.uniom_message_id and m.state == "sent"
         )
         if not targets:
-            return True
+            return False
+        any_changed = False
         for connection in targets.mapped("connection_id"):
             batch = targets.filtered(lambda m: m.connection_id == connection)[:100]
             try:
@@ -1119,31 +1366,46 @@ class UniomMessage(models.Model):
                     if isinstance(item, dict) and "request_index" in item:
                         by_index[item["request_index"]] = item
             now = fields.Datetime.now()
+            changed_chats = self.env["uniom.chat"]
             for index, message in enumerate(batch):
                 item = by_index.get(index) or {}
                 values = {"state_updated_at": now}
+                row_changed = False
                 seen = (item.get("seen_state") or "").lower()
                 if seen in ("read", "seen", "delivered", "unknown"):
+                    if message.seen_state != seen:
+                        row_changed = True
                     values["seen_state"] = seen
                 elif item.get("status") == "ok":
+                    if message.seen_state != "delivered":
+                        row_changed = True
                     values["seen_state"] = "delivered"
                 for key, field in (("seen_count", "seen_count"), ("views", "views_count")):
                     if isinstance(item.get(key), int):
+                        if message[field] != item[key]:
+                            row_changed = True
                         values[field] = item[key]
                 if item.get("edited") and not message.date_edited:
                     values["date_edited"] = now
                     values["edit_count"] = message.edit_count + 1
+                    row_changed = True
                 if item.get("deleted") or item.get("status") == "deleted":
+                    if not message.deleted_on_messenger:
+                        row_changed = True
                     values["deleted_on_messenger"] = True
+                if row_changed:
+                    any_changed = True
+                    if message.chat_session_id:
+                        changed_chats |= message.chat_session_id
                 message._backend_write(values)
             # keep the sidebar preview tick in sync with the refreshed state
-            for chat in batch.mapped("chat_session_id"):
+            for chat in changed_chats:
                 latest = chat.message_ids.sorted(
                     lambda message: (message.date_sent or message.create_date or fields.Datetime.now(), message.id)
                 )[-1:]
                 if latest:
                     chat._touch_from(latest)
-        return True
+        return any_changed
 
     def action_delete_from_messenger(self):
         """Delete sent messages via deleteMessage (best effort each)."""

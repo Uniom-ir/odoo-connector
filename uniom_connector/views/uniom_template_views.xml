@@ -9,15 +9,15 @@
             <list string="Uniom Templates" default_order="sequence asc, write_date desc, id asc">
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
-                <field name="connection_id" optional="hidden"/>
+                <field name="connection_id" optional="hide"/>
                 <field name="model_id"/>
                 <field name="template_type" optional="show"/>
                 <field name="lang_id" optional="show"/>
-                <field name="header_type" optional="hidden"/>
-                <field name="company_id" groups="base.group_multi_company" optional="hidden"/>
-                <field name="create_uid" widget="many2one_avatar" optional="hidden"/>
-                <field name="create_date" optional="hidden"/>
-                <field name="quality" optional="hidden"/>
+                <field name="header_type" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="create_uid" widget="many2one_avatar" optional="hide"/>
+                <field name="create_date" optional="hide"/>
+                <field name="quality" optional="hide"/>
                 <field name="status"
                        widget="badge"
                        decoration-success="status == 'approved'"
@@ -33,6 +33,9 @@
         <field name="arch" type="xml">
             <form string="Uniom Template">
                 <header>
+                    <button name="action_approve" string="Approve"
+                            type="object" class="btn-primary"
+                            invisible="status == 'approved'"/>
                     <button name="action_reset_to_draft" string="Reset to draft"
                             type="object" invisible="status == 'draft'"/>
                     <button name="action_preview" string="Preview"
@@ -45,7 +48,7 @@
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button type="object" name="action_open_messages"
-                                class="oe_stat_button" icon="oi-message">
+                                class="oe_stat_button" icon="chat_bubble">
                             <field name="messages_count" string="Messages" widget="statinfo"/>
                         </button>
                     </div>
@@ -119,11 +122,11 @@
                     </group>
                     <notebook>
                         <page string="Content" name="content">
-                            <field name="body" widget="uniom_text_variables"
+                            <field name="body" widget="uniom_text_variables" class="o_uniom_bidi_body"
                                    placeholder="Hello {{1}}, here is your order with the reference {{2}} ..."
                                    required="1" invisible="variable_type != 'positional'"
                                    readonly="status != 'draft'"/>
-                            <field name="body" widget="uniom_text_variables"
+                            <field name="body" widget="uniom_text_variables" class="o_uniom_bidi_body"
                                    placeholder="Hello {{customer_name}}, here is your order with the reference {{reference_id}} ..."
                                    required="1" invisible="variable_type != 'named'"
                                    readonly="status != 'draft'"/>
@@ -195,7 +198,7 @@
                         <footer class="mt-1">
                             <div class="d-flex align-items-center">
                                 <field name="quality" widget="priority" readonly="1" class="me-2 lh-1"/>
-                                <i class="oi me-1" data-icon="message" title="Messages" aria-label="Messages"/>
+                                <i class="oi me-1" data-icon="chat_bubble" title="Messages" aria-label="Messages"/>
                                 <field name="messages_count"/>
                             </div>
                             <field name="allowed_user_ids" widget="many2many_avatar_user" class="ms-auto"/>

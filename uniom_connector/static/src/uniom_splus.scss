@@ -9,28 +9,28 @@
 
 @font-face {
     font-family: "Vazirmatn";
-    src: url("/uniom_connector/static/src/assets/fonts/Vazirmatn-FD-Regular.woff2") format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: "Vazirmatn";
-    src: url("/uniom_connector/static/src/assets/fonts/Vazirmatn-FD-Medium.woff2") format("woff2");
-    font-weight: 500 600;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: "Vazirmatn NL";
     src: url("/uniom_connector/static/src/assets/fonts/Vazirmatn-NL-Regular.woff2") format("woff2");
     font-weight: 400;
     font-style: normal;
     font-display: swap;
 }
 @font-face {
-    font-family: "Vazirmatn NL";
+    font-family: "Vazirmatn";
     src: url("/uniom_connector/static/src/assets/fonts/Vazirmatn-NL-Medium.woff2") format("woff2");
+    font-weight: 500 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Vazirmatn FD";
+    src: url("/uniom_connector/static/src/assets/fonts/Vazirmatn-FD-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Vazirmatn FD";
+    src: url("/uniom_connector/static/src/assets/fonts/Vazirmatn-FD-Medium.woff2") format("woff2");
     font-weight: 500 600;
     font-style: normal;
     font-display: swap;
@@ -59,6 +59,11 @@
     --sp-messages-width: 45.5rem;
     --sp-header-width: 45.5rem;
     --sp-composer-width: 45.5rem;
+    --sp-layer-transition: 300ms cubic-bezier(0.33, 1, 0.68, 1);
+    --sp-slide-transition: 300ms cubic-bezier(0.25, 1, 0.5, 1);
+    --sp-spring: 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    --sp-menu-curve: 150ms cubic-bezier(0.2, 0, 0.2, 1);
+    --sp-msg-font-size: 15px;
 
     position: relative;
     height: calc(100vh - 87px);
@@ -67,7 +72,8 @@
     overflow: hidden;
     border: 0;
     border-radius: 0;
-    background-color: #d3dce3;
+    background-color: var(--sp-canvas-bg, #d3dce3);
+    transition: background-color 250ms ease;
     font-family: "Vazirmatn", "Vazir", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
     &::before {
@@ -555,7 +561,7 @@
         display: flex;
         justify-content: space-between;
         padding: 0.4rem 0 0.9rem;
-        border-block-start: 1px solid #ebebee;
+        border-block-start: 1px solid var(--sp-border);
         background: var(--sp-bg);
     }
 
@@ -586,14 +592,14 @@
         }
 
         &.active {
-            color: #196ff0;
+            color: var(--sp-primary);
 
             .o_uniom_bottom_icon {
                 background: var(--sp-primary-tint);
             }
 
             .oi {
-                color: #196ff0;
+                color: var(--sp-primary);
             }
         }
 
@@ -1068,7 +1074,7 @@
         line-height: 1;
 
         &.o_read {
-            color: #3390ec;
+            color: var(--sp-primary);
         }
 
         .oi {
@@ -1402,7 +1408,6 @@
     }
 
     .o_uniom_composer_input {
-        order: 2;
         flex: 1 1 auto;
         align-self: center;
         min-block-size: 2.5rem;
@@ -1449,36 +1454,6 @@
 
         &:disabled {
             opacity: 0.5;
-        }
-    }
-
-    .o_uniom_composer_attach {
-        order: 1;
-    }
-
-    .o_uniom_composer_emoji {
-        order: 3;
-    }
-
-    .o_uniom_composer_send {
-        order: 4;
-    }
-
-    &[dir="rtl"] {
-        .o_uniom_composer_send {
-            order: 1;
-        }
-
-        .o_uniom_composer_attach {
-            order: 2;
-        }
-
-        .o_uniom_composer_input {
-            order: 3;
-        }
-
-        .o_uniom_composer_emoji {
-            order: 4;
         }
     }
 
@@ -2005,7 +1980,7 @@
         overflow: hidden;
         color: var(--sp-text);
         font-size: 0.9375rem;
-        text-align: end;
+        text-align: start;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
@@ -2021,7 +1996,7 @@
         color: #fff;
 
         .oi {
-            color: #fff;
+            color: currentColor;
             font-size: 1.25rem;
         }
 
@@ -2030,7 +2005,7 @@
         }
 
         &.o_username {
-            background: #3390ec;
+            background: var(--sp-primary);
         }
 
         &.o_email {
@@ -2585,7 +2560,7 @@
 }
 
 .o_uniom_preview_tick.o_read {
-    color: #3390ec;
+    color: var(--sp-primary, #3390ec);
 }
 
 .o_uniom_preview_author {
@@ -2636,9 +2611,2712 @@
     border-radius: 0;
 }
 
-// Service rows inside a channel stay centered system text.
-.o_uniom_chat .o_uniom_bubble_row.o_uniom_row_service .o_uniom_bubble {
-    background: transparent;
-    box-shadow: none;
-    padding: 0;
+// Service rows stay centered Splus translucent pills with crisp white text.
+.o_uniom_chat .o_uniom_bubble_row.o_uniom_row_service {
+    justify-content: center !important;
+    margin: 0.375rem 0;
+
+    .o_uniom_bubble {
+        background: rgba(0, 0, 0, 0.26) !important;
+        color: #ffffff !important;
+        box-shadow: none !important;
+        border-radius: 0.875rem !important;
+        padding: 0.2rem 0.75rem !important;
+        max-inline-size: 26rem;
+        inline-size: auto !important;
+        backdrop-filter: blur(4px);
+    }
+
+    .o_uniom_bubble_body,
+    .o_uniom_text {
+        color: #ffffff !important;
+        font-size: 0.8125rem !important;
+        font-weight: 500;
+        text-align: center !important;
+        padding: 0 !important;
+    }
+
+    .o_uniom_bubble_meta,
+    .o_uniom_bubble_hover_actions,
+    .o_uniom_bubble_tail {
+        display: none !important;
+    }
+}
+
+// ====================================================================
+// Splus Parity Upgrade: Motion System, Dark Mode, Settings, Portals & Fixes
+// ====================================================================
+
+@keyframes sp-skeleton-wave {
+    0% { transform: translateX(-100%); }
+    50%, 100% { transform: translateX(100%); }
+}
+
+@keyframes sp-menu-pop {
+    from { opacity: 0; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes sp-panel-slide-in {
+    from { opacity: 0; transform: translate3d(-1.5rem, 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes sp-panel-slide-in-ltr {
+    from { opacity: 0; transform: translate3d(1.5rem, 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes sp-modal-in {
+    from { opacity: 0; transform: translate3d(0, -1rem, 0) scale(0.97); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes sp-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes sp-msg-in {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes sp-row-highlight {
+    0% { background-color: rgba(51, 144, 236, 0.28); }
+    70% { background-color: rgba(51, 144, 236, 0.14); }
+    100% { background-color: transparent; }
+}
+
+@keyframes sp-badge-pop {
+    0% { transform: scale(0.4); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+// 1. Fix specificity collision that caused white circle blob on active chat rows
+.o_uniom_chat .o_uniom_chat_item .o_uniom_chat_more {
+    display: none !important;
+}
+
+// 2. Pattern toggle & Dark Mode tokens (exact Splus .component-theme-dark)
+.o_uniom_chat.o_uniom_no_pattern::before {
+    opacity: 0;
+}
+
+.o_uniom_chat.o_uniom_theme_dark,
+.o_uniom_portal_root.o_uniom_theme_dark {
+    --sp-primary: #8774e1;
+    --sp-primary-tint: rgba(135, 116, 225, 0.16);
+    --sp-primary-opacity: rgba(135, 116, 225, 0.3);
+    --sp-green: #00c73e;
+    --sp-text-green: #b6afff;
+    --sp-own: #766ac8;
+    --sp-bg: #212121;
+    --sp-bg-secondary: #181818;
+    --sp-text: #ffffff;
+    --sp-secondary: #aaaaaa;
+    --sp-meta: rgba(255, 255, 255, 0.6);
+    --sp-border: #303030;
+    --sp-hover: #2c2c2c;
+    --sp-selected: #766ac8;
+    --sp-error: #ff595a;
+    --sp-island-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    --sp-pane-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.o_uniom_chat.o_uniom_theme_dark {
+    background-color: #0f0f0f;
+
+    &::before {
+        filter: invert(1);
+        mix-blend-mode: unset;
+        opacity: 0.12;
+    }
+
+    .o_uniom_bubble.out {
+        background: var(--sp-own);
+        color: #ffffff;
+
+        .o_uniom_bubble_meta,
+        .o_uniom_time,
+        .o_uniom_edited,
+        .o_uniom_ticks {
+            color: rgba(255, 255, 255, 0.72);
+        }
+
+        .o_uniom_link,
+        .o_uniom_entity_action {
+            color: #ffffff;
+            text-decoration: underline;
+        }
+
+        .o_uniom_quote {
+            background: rgba(255, 255, 255, 0.16);
+            border-inline-start-color: rgba(255, 255, 255, 0.85);
+        }
+
+        .o_uniom_quote_author {
+            color: #ffffff;
+        }
+
+        .o_uniom_quote_text,
+        .o_uniom_file_size,
+        .o_uniom_doc_size,
+        .o_uniom_voice_time,
+        .o_uniom_music_sub {
+            color: rgba(255, 255, 255, 0.84);
+        }
+
+        .o_uniom_file_dl_btn,
+        .o_uniom_file_dl_btn .oi {
+            color: rgba(255, 255, 255, 0.88);
+        }
+
+        .o_uniom_waveform i {
+            background: rgba(255, 255, 255, 0.35);
+
+            &.o_played {
+                background: #ffffff;
+            }
+        }
+    }
+
+    .o_uniom_bubble.in {
+        background: #212121;
+        color: #ffffff;
+    }
+
+    .o_uniom_msg_menu {
+        background: rgba(33, 33, 33, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .o_uniom_day_label {
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+    }
+
+    .o_uniom_thread_head,
+    .o_uniom_composer_wrap,
+    .o_uniom_pinned_bar,
+    .o_uniom_message_search,
+    .o_uniom_pinned_panel,
+    .o_uniom_emoji_panel,
+    .o_uniom_attach_menu {
+        background: #212121;
+        color: #ffffff;
+        border-color: #303030;
+    }
+
+    .o_uniom_composer_input,
+    .o_uniom_search_input {
+        color: #ffffff;
+    }
+}
+
+// 3. Smooth Splus Motion & Tactile Hover / Active Transitions
+.o_uniom_chat {
+    .o_uniom_icon_btn,
+    .o_uniom_tab,
+    .o_uniom_bottom_tab,
+    .o_uniom_chat_item,
+    .o_uniom_msg_menu_item,
+    .o_uniom_profile_tab,
+    .o_uniom_profile_row,
+    .o_uniom_member,
+    .o_uniom_send_btn,
+    .o_uniom_composer_btn,
+    .o_uniom_pinned_item,
+    .o_uniom_message_search_result {
+        transition: background-color 150ms ease, color 150ms ease, transform 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
+    }
+
+    .o_uniom_icon_btn:active,
+    .o_uniom_msg_menu_item:active,
+    .o_uniom_chat_item:active,
+    .o_uniom_send_btn:active {
+        transform: scale(0.97);
+    }
+
+    // Active send button turns Splus primary blue when ready to send
+    .o_uniom_send_btn.o_ready {
+        background: var(--sp-primary) !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px var(--sp-primary-opacity);
+    }
+
+    // Fix skeleton shimmer regression (restore animated wave)
+    .o_uniom_skeleton_line,
+    .o_uniom_skeleton_avatar {
+        position: relative;
+        overflow: hidden;
+        background: rgba(128, 128, 128, 0.16) !important;
+
+        &::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
+            animation: sp-skeleton-wave 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    }
+
+    // Context menu: Splus blur + scale pop
+    .o_uniom_msg_menu {
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-radius: 0.75rem;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16);
+        animation: sp-menu-pop 150ms var(--sp-menu-curve);
+    }
+
+    .o_uniom_attach_menu,
+    .o_uniom_emoji_panel,
+    .o_uniom_pinned_panel,
+    .o_uniom_message_search {
+        animation: sp-menu-pop 150ms var(--sp-menu-curve);
+    }
+
+    // Unread badge spring pop + muted gray badge
+    .o_uniom_chat_count {
+        animation: sp-badge-pop 280ms var(--sp-spring);
+
+        &.o_muted {
+            background: #c4c9cc;
+            color: #ffffff;
+        }
+    }
+
+    // Chat list enhancements: type icon, muted icon, pin icon, draft prefix, archived row
+    .o_uniom_chat_name_wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-inline-size: 0;
+        flex: 1 1 auto;
+    }
+
+    .o_uniom_chat_type_icon {
+        flex: 0 0 auto;
+        font-size: 0.95rem;
+        color: var(--sp-secondary);
+        opacity: 0.85;
+    }
+
+    .o_uniom_muted_icon {
+        flex: 0 0 auto;
+        font-size: 0.875rem;
+        color: #c6c8ca;
+    }
+
+    .o_uniom_chat_pin_icon {
+        flex: 0 0 auto;
+        font-size: 0.9rem;
+        color: var(--sp-secondary);
+        opacity: 0.7;
+        transform: rotate(35deg);
+    }
+
+    .o_uniom_chat_item.o_active {
+        .o_uniom_chat_type_icon,
+        .o_uniom_muted_icon,
+        .o_uniom_chat_pin_icon {
+            color: rgba(255, 255, 255, 0.85);
+        }
+    }
+
+    .o_uniom_draft_label {
+        color: var(--sp-error);
+        font-weight: 600;
+        flex: 0 0 auto;
+    }
+
+    .o_uniom_chat_item.o_active .o_uniom_draft_label {
+        color: #ffdede;
+    }
+
+    .o_uniom_avatar_archive {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, #a7b4c2 0%, #7d8b99 100%);
+        color: #ffffff;
+        font-size: 1.35rem;
+    }
+
+    .o_uniom_archive_header {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        padding: 0.625rem 0.875rem;
+        font-weight: 600;
+        color: var(--sp-primary);
+        cursor: pointer;
+        border-block-end: 1px solid var(--sp-border);
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+    }
+
+    // Message typography size driven by user Settings slider
+    .o_uniom_text,
+    .o_uniom_text_rich {
+        font-size: var(--sp-msg-font-size, 15px);
+        line-height: 1.4;
+    }
+
+    // Message appear & Splus full-row highlight on jump-to-reply
+    .o_uniom_bubble {
+        animation: sp-msg-in 180ms ease-out;
+        overflow: visible;
+    }
+
+    .o_uniom_bubble_flash {
+        box-shadow: 0 0 0 2px var(--sp-primary) !important;
+        animation: sp-row-highlight 1.2s ease !important;
+    }
+
+    // Forwarded-from header inside bubble
+    .o_uniom_forward_header {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--sp-primary);
+        margin-block-end: 0.25rem;
+
+        .oi {
+            font-size: 0.875rem;
+        }
+    }
+
+    .o_uniom_bubble.out .o_uniom_forward_header {
+        color: var(--sp-text-green);
+    }
+
+    // Splus SVG bubble tail on last-in-group bubbles
+    .o_uniom_bubble_tail {
+        position: absolute;
+        bottom: 0;
+        width: 9px;
+        height: 20px;
+        pointer-events: none;
+    }
+
+    .o_uniom_bubble_row.out .o_uniom_bubble.o_group_end {
+        border-bottom-right-radius: 0 !important;
+        .o_uniom_bubble_tail {
+            right: -8px;
+            color: var(--sp-own);
+            transform: scaleX(-1);
+        }
+    }
+
+    .o_uniom_bubble_row.in .o_uniom_bubble.o_group_end {
+        border-bottom-left-radius: 0 !important;
+        .o_uniom_bubble_tail {
+            left: -8px;
+            color: var(--sp-bg);
+        }
+    }
+
+    // Hover quick-reply + menu actions floating OUTSIDE the bubble
+    .o_uniom_bubble_hover_actions {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 140ms ease, transform 140ms ease;
+        z-index: 4;
+    }
+
+    .o_uniom_bubble_row.in .o_uniom_bubble_hover_actions {
+        right: -4.25rem;
+    }
+
+    .o_uniom_bubble_row.out .o_uniom_bubble_hover_actions {
+        left: -4.25rem;
+    }
+
+    .o_uniom_bubble_row:hover .o_uniom_bubble_hover_actions,
+    .o_uniom_bubble:focus-within .o_uniom_bubble_hover_actions {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .o_uniom_bubble_action_btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        inline-size: 1.75rem;
+        block-size: 1.75rem;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.22);
+        color: #ffffff;
+        cursor: pointer;
+        position: static !important;
+        opacity: 1 !important;
+
+        &:hover {
+            background: var(--sp-primary);
+            transform: scale(1.08);
+        }
+
+        .oi {
+            font-size: 0.95rem;
+        }
+    }
+
+    // Channel card padding fix for non-text blocks (quotes, files, voice, polls)
+    .o_uniom_bubble_row.o_uniom_channel_post .o_uniom_bubble_body {
+        > .o_uniom_quote,
+        > .o_uniom_file,
+        > .o_uniom_voice,
+        > .o_uniom_poll,
+        > .o_uniom_location,
+        > .o_uniom_contact,
+        > .o_uniom_forward_header {
+            margin: 0.5rem 0.75rem 0.25rem;
+        }
+    }
+
+    // Clickable entity styling (links, @mentions, #hashtags, /commands, spoilers)
+    .o_uniom_link,
+    .o_uniom_entity_action {
+        color: var(--sp-primary);
+        background: transparent;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        cursor: pointer;
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    .o_uniom_entity_spoiler {
+        display: inline-block;
+        padding: 0 0.25rem;
+        border-radius: 0.25rem;
+        background: rgba(112, 117, 121, 0.55);
+        color: transparent;
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 200ms ease, color 200ms ease;
+
+        &.o_revealed {
+            background: transparent;
+            color: inherit;
+            user-select: text;
+        }
+    }
+
+    // Sticky floating date pill
+    .o_uniom_day {
+        position: sticky;
+        top: 0.5rem;
+        z-index: 6;
+        pointer-events: none;
+        transition: opacity 260ms ease;
+    }
+
+    .o_uniom_day_label {
+        background: rgba(0, 0, 0, 0.24);
+        color: #ffffff;
+        backdrop-filter: blur(4px);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    // Scroll-to-bottom FAB anchored to .o_uniom_main with Splus spring reveal
+    .o_uniom_main {
+        position: relative;
+    }
+
+    .o_uniom_scroll_down {
+        position: absolute !important;
+        bottom: 5.5rem !important;
+        inset-inline-end: 1.5rem !important;
+        inset-inline-start: auto !important;
+        margin: 0 !important;
+        z-index: 15;
+        inline-size: 3rem;
+        block-size: 3rem;
+        border: 0;
+        border-radius: 50%;
+        background: var(--sp-bg);
+        color: var(--sp-secondary);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(4rem) scale(0.8);
+        transition: transform 250ms var(--sp-spring), opacity 200ms ease, background-color 150ms ease, color 150ms ease;
+
+        &.o_revealed {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0) scale(1);
+        }
+
+        &:hover {
+            background: var(--sp-primary);
+            color: #ffffff;
+        }
+    }
+
+    .o_uniom_scroll_down_badge {
+        position: absolute;
+        top: -0.375rem;
+        inset-inline-end: -0.25rem;
+        min-inline-size: 1.375rem;
+        block-size: 1.375rem;
+        padding: 0 0.35rem;
+        border-radius: 0.75rem;
+        background: var(--sp-green);
+        color: #ffffff;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    // Drag-and-drop overlay fixed to .o_uniom_main viewport (works when scrolled!)
+    .o_uniom_drop_overlay {
+        position: absolute;
+        inset: 1rem;
+        z-index: 40;
+        border: 2px dashed var(--sp-primary);
+        border-radius: var(--sp-island-radius);
+        background: rgba(51, 144, 236, 0.12);
+        backdrop-filter: blur(6px);
+        color: var(--sp-primary);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        font-weight: 600;
+        pointer-events: none;
+        animation: sp-backdrop-in 150ms ease;
+    }
+
+    // Right Profile Panel slide-in animation & improved rows
+    .o_uniom_profile {
+        animation: sp-panel-slide-in var(--sp-layer-transition);
+    }
+
+    &[dir="ltr"] .o_uniom_profile {
+        animation: sp-panel-slide-in-ltr var(--sp-layer-transition);
+    }
+
+    .o_uniom_profile_row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 0.625rem 0.75rem;
+        border: 0;
+        border-radius: 0.75rem;
+        background: transparent;
+        color: var(--sp-text);
+        text-align: start;
+
+        &.o_clickable {
+            cursor: pointer;
+
+            &:hover {
+                background: var(--sp-hover);
+            }
+        }
+    }
+
+    .o_uniom_profile_row_stack {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-inline-size: 0;
+    }
+
+    .o_uniom_profile_row_sub {
+        font-size: 0.75rem;
+        color: var(--sp-secondary);
+    }
+
+    .o_uniom_profile_notify_row {
+        cursor: pointer;
+        user-select: none;
+        margin: 0;
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+
+        input[type="checkbox"] {
+            display: none;
+        }
+    }
+
+    .o_uniom_member {
+        cursor: pointer;
+        border-radius: 0.625rem;
+        padding: 0.45rem 0.5rem;
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+    }
+
+    .o_uniom_member_status {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--sp-primary);
+        background: var(--sp-primary-tint);
+        padding: 0.125rem 0.5rem;
+        border-radius: 0.75rem;
+    }
+
+    // Compact density mode
+    &.o_uniom_compact {
+        .o_uniom_chat_item {
+            min-block-size: 3.5rem;
+            padding: 0.375rem 0.5rem;
+        }
+
+        .o_uniom_avatar {
+            inline-size: 2.625rem;
+            block-size: 2.625rem;
+            font-size: 1rem;
+        }
+
+        .o_uniom_bubble {
+            padding: 0.25rem 0.5rem;
+        }
+    }
+
+    // In-Chat Splus Settings Drawer
+    .o_uniom_settings_panel {
+        padding: 0.75rem 1rem 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        animation: sp-backdrop-in 180ms ease;
+    }
+
+    .o_uniom_settings_head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-block-end: 0.5rem;
+        border-block-end: 1px solid var(--sp-border);
+    }
+
+    .o_uniom_settings_title {
+        font-size: 1.0625rem;
+        font-weight: 600;
+        color: var(--sp-text);
+    }
+
+    .o_uniom_settings_group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .o_uniom_settings_label_row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .o_uniom_settings_label {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--sp-secondary);
+    }
+
+    .o_uniom_settings_val {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--sp-primary);
+    }
+
+    .o_uniom_settings_segmented {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.25rem;
+        padding: 0.25rem;
+        border-radius: 0.75rem;
+        background: var(--sp-bg-secondary);
+    }
+
+    .o_uniom_settings_segmented:has(> :nth-child(2):last-child) {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .o_uniom_seg_btn {
+        border: 0;
+        border-radius: 0.5rem;
+        padding: 0.4rem 0.5rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        background: transparent;
+        color: var(--sp-secondary);
+        cursor: pointer;
+        transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+
+        &.active {
+            background: var(--sp-bg);
+            color: var(--sp-primary);
+            font-weight: 600;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+    }
+
+    .o_uniom_wallpaper_grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 0.4rem;
+    }
+
+    .o_uniom_wallpaper_swatch {
+        aspect-ratio: 1;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        transition: transform 150ms var(--sp-spring), border-color 150ms ease;
+
+        &:hover {
+            transform: scale(1.1);
+        }
+
+        &.active {
+            border-color: var(--sp-primary);
+            box-shadow: 0 0 0 2px var(--sp-bg) inset;
+        }
+
+        .oi {
+            font-size: 0.875rem;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+        }
+    }
+
+    .o_uniom_settings_range {
+        width: 100%;
+        accent-color: var(--sp-primary);
+        cursor: pointer;
+    }
+
+    .o_uniom_settings_radios {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .o_uniom_settings_radio {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.85rem;
+        color: var(--sp-text);
+        cursor: pointer;
+        margin: 0;
+
+        input {
+            accent-color: var(--sp-primary);
+        }
+    }
+
+    .o_uniom_settings_toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        color: var(--sp-text);
+        cursor: pointer;
+        margin: 0;
+        padding: 0.25rem 0;
+
+        input[type="checkbox"] {
+            display: none;
+        }
+    }
+
+    .o_uniom_switch {
+        position: relative;
+        flex: 0 0 auto;
+        inline-size: 2.375rem;
+        block-size: 1.375rem;
+        border-radius: 1rem;
+        background: #c4c9cc;
+        transition: background-color 180ms ease;
+
+        &::after {
+            content: "";
+            position: absolute;
+            top: 2px;
+            inset-inline-start: 2px;
+            inline-size: 1.125rem;
+            block-size: 1.125rem;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+            transition: transform 200ms var(--sp-spring);
+        }
+    }
+
+    input:checked + .o_uniom_switch {
+        background: var(--sp-primary);
+
+        &::after {
+            transform: translateX(1rem);
+        }
+    }
+
+    &[dir="rtl"] input:checked + .o_uniom_switch::after {
+        transform: translateX(-1rem);
+    }
+
+    .o_uniom_settings_footer {
+        padding-block-start: 0.5rem;
+        border-block-start: 1px solid var(--sp-border);
+    }
+
+    .o_uniom_settings_manage_btn {
+        width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid var(--sp-border);
+        border-radius: 0.75rem;
+        background: var(--sp-bg-secondary);
+        color: var(--sp-text);
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--sp-hover);
+            border-color: var(--sp-primary);
+            color: var(--sp-primary);
+        }
+    }
+
+    // Reduced motion preference (user toggle OR OS media query)
+    &.o_uniom_reduced_motion,
+    &.o_uniom_reduced_motion * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_uniom_chat,
+    .o_uniom_chat *,
+    .o_uniom_portal_root,
+    .o_uniom_portal_root * {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+
+// 4. Portaled Modals & Lightbox (mounted on body outside .o_uniom_chat!)
+.o_uniom_portal_root {
+    --sp-primary: #3390ec;
+    --sp-primary-tint: rgba(51, 144, 236, 0.12);
+    --sp-bg: #ffffff;
+    --sp-bg-secondary: #f4f4f5;
+    --sp-text: #000000;
+    --sp-secondary: #707579;
+    --sp-border: #dadce0;
+    --sp-hover: #f4f4f5;
+    --sp-error: #e53935;
+    font-family: "Vazirmatn", "Vazir", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    animation: sp-backdrop-in 160ms ease;
+
+    .o_uniom_modal {
+        background: var(--sp-bg);
+        color: var(--sp-text);
+        border-radius: 1rem;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+        animation: sp-modal-in 200ms cubic-bezier(0.33, 1, 0.68, 1);
+        overflow: hidden;
+    }
+
+    .o_uniom_modal_head {
+        border-color: var(--sp-border);
+        color: var(--sp-text);
+    }
+
+    .btn-primary {
+        background-color: var(--sp-primary) !important;
+        border-color: var(--sp-primary) !important;
+        color: #ffffff !important;
+        border-radius: 0.625rem;
+    }
+
+    .btn-secondary {
+        background-color: var(--sp-bg-secondary) !important;
+        border-color: transparent !important;
+        color: var(--sp-text) !important;
+        border-radius: 0.625rem;
+    }
+
+    .btn-danger {
+        background-color: var(--sp-error) !important;
+        border-color: var(--sp-error) !important;
+        border-radius: 0.625rem;
+    }
+
+    // Fix Forward Modal avatars (centered white initials inside 40px circle!)
+    .o_uniom_forward_chat {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border: 0;
+        border-radius: 0.75rem;
+        background: transparent;
+        color: var(--sp-text);
+        text-align: start;
+        transition: background-color 140ms ease;
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+
+        &.o_selected {
+            background: var(--sp-primary-tint);
+        }
+
+        .o_uniom_avatar {
+            flex: 0 0 2.5rem;
+            inline-size: 2.5rem;
+            block-size: 2.5rem;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .o_uniom_avatar_initials {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            line-height: 1;
+        }
+    }
+
+    .o_uniom_forward_check {
+        flex: 0 0 1.25rem;
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+        border-radius: 50%;
+        border: 2px solid var(--sp-border);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .o_uniom_forward_chat.o_selected .o_uniom_forward_check {
+        background: var(--sp-primary);
+        border-color: var(--sp-primary);
+    }
+
+    .o_uniom_forward_message,
+    .o_uniom_forward_search {
+        background: var(--sp-bg-secondary);
+        color: var(--sp-text);
+    }
+
+    .o_uniom_forward_search input,
+    .o_uniom_field input,
+    .o_uniom_poll_option input {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--sp-border);
+        border-radius: 0.625rem;
+        background: var(--sp-bg);
+        color: var(--sp-text);
+        outline: none;
+
+        &:focus {
+            border-color: var(--sp-primary);
+        }
+    }
+
+    .o_uniom_poll_option {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        margin-block-end: 0.5rem;
+    }
+
+    // Lightbox upgraded Splus header toolbar & smooth zoom
+    &.o_uniom_lightbox {
+        .o_uniom_lightbox_head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 0.75rem 1.25rem;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, transparent 100%);
+        }
+
+        .o_uniom_lightbox_actions {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+
+        .o_uniom_lightbox_act {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            inline-size: 2.375rem;
+            block-size: 2.375rem;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background-color 150ms ease, transform 150ms ease;
+
+            &:hover {
+                background: rgba(255, 255, 255, 0.26);
+                transform: scale(1.06);
+            }
+        }
+
+        .o_uniom_lightbox_media.o_zoomable {
+            cursor: zoom-in;
+            transition: transform 220ms cubic-bezier(0.33, 1, 0.68, 1);
+        }
+
+        .o_uniom_lightbox_caption {
+            max-inline-size: 42rem;
+            padding: 0.625rem 1rem;
+            border-radius: 0.75rem;
+            background: rgba(0, 0, 0, 0.58);
+            backdrop-filter: blur(6px);
+            color: #ffffff;
+            text-align: center;
+            white-space: pre-wrap;
+        }
+    }
+}
+
+// =========================================================================
+// PASS 2: Full Bidirectional Splus web-latest Parity, Players, Search & Dark
+// =========================================================================
+
+// Hide browser native search cancel X so we never show duplicate clear icons
+.o_uniom_chat input[type="search"]::-webkit-search-cancel-button,
+.o_uniom_portal_root input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+
+.o_uniom_chat {
+    // 1. Dark Mode hardening (eliminate hardcoded light color leaks)
+    &.o_uniom_theme_dark {
+        .o_uniom_bottom_tab.active,
+        .o_uniom_bottom_tab.active .oi {
+            color: var(--sp-primary) !important;
+        }
+
+        .o_uniom_sidebar_head,
+        .o_uniom_sidebar_filters,
+        .o_uniom_bottom_tabs,
+        .o_uniom_thread_head,
+        .o_uniom_pinned_bar,
+        .o_uniom_audio_miniplayer {
+            border-color: var(--sp-border) !important;
+        }
+
+        .o_uniom_card {
+            background: rgba(255, 255, 255, 0.06) !important;
+            border-color: var(--sp-border) !important;
+            color: var(--sp-text) !important;
+        }
+
+        .o_uniom_entity_code,
+        .o_uniom_entity_pre {
+            background: rgba(255, 255, 255, 0.1) !important;
+            color: #e6edf3 !important;
+        }
+
+        .o_uniom_entity_quote {
+            background: rgba(135, 116, 225, 0.14) !important;
+            border-inline-start-color: var(--sp-primary) !important;
+            color: var(--sp-text) !important;
+        }
+
+        .o_uniom_msg_menu,
+        .o_uniom_chat_menu,
+        .o_uniom_attach_menu {
+            background: rgba(33, 33, 33, 0.92) !important;
+            border-color: rgba(255, 255, 255, 0.08) !important;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.52) !important;
+        }
+
+        .o_uniom_composer_wrap {
+            background: transparent !important;
+            border-color: transparent !important;
+        }
+
+        .o_uniom_composer_bubble {
+            background: var(--sp-bg) !important;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+        }
+
+        .o_uniom_composer_fab {
+            background: var(--sp-bg) !important;
+            color: var(--sp-secondary) !important;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+
+            &.o_send_ready,
+            &.o_recording_fab {
+                background: var(--sp-primary) !important;
+                color: #ffffff !important;
+            }
+        }
+    }
+
+    // 2. Context Menus (Splus .Menu .bubble + .MenuItem exact proportions)
+    .o_uniom_msg_menu,
+    .o_uniom_chat_menu,
+    .o_uniom_attach_menu {
+        min-inline-size: 13.5rem !important;
+        max-inline-size: 15.5rem !important;
+        inline-size: auto !important;
+        padding: 0.375rem 0 !important;
+        border-radius: 0.75rem !important;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16);
+    }
+
+    .o_uniom_msg_menu_item,
+    .o_uniom_attach_item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: calc(100% - 0.75rem);
+        margin: 0.125rem 0.375rem;
+        padding: 0.45rem 0.75rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--sp-text);
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-align: start;
+        cursor: pointer;
+        transition: background-color 120ms ease;
+
+        .oi {
+            flex: 0 0 1.25rem;
+            inline-size: 1.25rem;
+            font-size: 1.2rem;
+            text-align: center;
+            color: var(--sp-secondary);
+        }
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+
+        &.o_danger {
+            color: var(--sp-error);
+
+            .oi {
+                color: var(--sp-error);
+            }
+        }
+    }
+
+    .o_uniom_menu_divider {
+        block-size: 1px;
+        margin: 0.375rem 0;
+        background: var(--sp-border);
+        opacity: 0.7;
+    }
+
+    // 3. Global Sidebar Search (Splus LeftSearch)
+    .o_uniom_search {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        block-size: 2.5rem;
+        padding-inline: 0.5rem 0.375rem;
+        border-radius: 1.25rem;
+        background: var(--sp-bg-secondary);
+        transition: background-color 140ms ease, box-shadow 140ms ease;
+
+        .o_uniom_search_icon {
+            position: static !important;
+            left: auto !important;
+            right: auto !important;
+            flex: 0 0 auto;
+            margin-inline: 0.25rem 0.125rem;
+        }
+
+        .o_uniom_search_input {
+            flex: 1 1 auto;
+            min-inline-size: 0;
+            block-size: 2.25rem;
+            padding: 0 0.25rem !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+        }
+
+        &.o_focused {
+            background: var(--sp-bg);
+            box-shadow: inset 0 0 0 1.5px var(--sp-primary);
+        }
+    }
+
+    .o_uniom_search_back,
+    .o_uniom_search_clear {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        inline-size: 1.875rem;
+        block-size: 1.875rem;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--sp-secondary);
+        cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease, transform 160ms ease;
+
+        .oi {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        &:hover {
+            background: var(--sp-hover);
+            color: var(--sp-primary);
+        }
+    }
+
+    &[dir="rtl"] .o_uniom_search_back .oi {
+        transform: scaleX(-1);
+    }
+
+    .o_uniom_gsearch_media_grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.25rem;
+        padding: 0.5rem;
+    }
+
+    .o_uniom_gsearch_media_tile {
+        aspect-ratio: 1;
+        padding: 0;
+        border: 0;
+        border-radius: 0.5rem;
+        overflow: hidden;
+        background: var(--sp-bg-secondary);
+        cursor: pointer;
+
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+    }
+
+    .o_uniom_gsearch_media_video {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        color: var(--sp-primary);
+        font-size: 1.75rem;
+    }
+
+    mark {
+        background: rgba(51, 144, 236, 0.22);
+        color: inherit;
+        border-radius: 0.2rem;
+        padding: 0 0.1rem;
+    }
+
+    // 4. Empty state onboarding buttons & settings footer stack
+    .o_uniom_empty_actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-block-start: 0.75rem;
+    }
+
+    .o_uniom_settings_footer {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    // 5. Sticky Audio Mini-Player Bar
+    .o_uniom_audio_miniplayer {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        padding: 0.375rem 1rem;
+        background: var(--sp-bg);
+        border-block-end: 1px solid var(--sp-border);
+        z-index: 8;
+        animation: sp-backdrop-in 150ms ease;
+    }
+
+    .o_uniom_mini_play {
+        flex: 0 0 2rem;
+        inline-size: 2rem;
+        block-size: 2rem;
+        border: 0;
+        border-radius: 50%;
+        background: var(--sp-primary);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .o_uniom_mini_meta {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        border: 0;
+        background: transparent;
+        text-align: start;
+        display: flex;
+        flex-direction: column;
+        cursor: pointer;
+        padding: 0;
+    }
+
+    .o_uniom_mini_title {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--sp-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_uniom_mini_sub {
+        font-size: 0.75rem;
+        color: var(--sp-secondary);
+    }
+
+    // 6. Splus 2-Line Pinned Bar with Segmented Vertical Blue Rail
+    .o_uniom_pinned_bar {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.375rem 0.875rem !important;
+        block-size: auto !important;
+        min-block-size: 3.125rem;
+        border-block-end: 1px solid var(--sp-border);
+    }
+
+    .o_uniom_pinned_summary {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        border: 0;
+        background: transparent;
+        padding: 0;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .o_uniom_pinned_rail {
+        flex: 0 0 3px;
+        inline-size: 3px;
+        block-size: 2.125rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .o_uniom_pinned_rail_seg {
+        flex: 1 1 auto;
+        border-radius: 2px;
+        background: var(--sp-primary-tint);
+        transition: background-color 160ms ease;
+
+        &.o_active {
+            background: var(--sp-primary);
+        }
+    }
+
+    .o_uniom_pinned_lines {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        display: flex;
+        flex-direction: column;
+        line-height: 1.25;
+    }
+
+    .o_uniom_pinned_title {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--sp-primary);
+    }
+
+    .o_uniom_pinned_summary_text {
+        font-size: 0.8125rem;
+        color: var(--sp-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    // 7. In-Chat Search Bar Counter & Active Result
+    .o_uniom_search_counter {
+        flex: 0 0 auto;
+        font-size: 0.78rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--sp-secondary);
+        padding-inline: 0.375rem;
+        white-space: nowrap;
+    }
+
+    .o_uniom_message_search_result.o_active {
+        background: var(--sp-primary-tint);
+    }
+
+    // 8. Thread Day Groups (Sticky Dates NEVER Stack!) & Service Pill Centering
+    .o_uniom_day_group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.1875rem;
+        width: 100%;
+    }
+
+    .o_uniom_bubble_row.o_uniom_row_service {
+        justify-content: center !important;
+        margin-inline: auto !important;
+        width: 100%;
+
+        .o_uniom_bubble {
+            max-inline-size: #{"min(86%, 28rem)"};
+            padding: 0.25rem 0.75rem !important;
+            border-radius: 1rem !important;
+            background: rgba(0, 0, 0, 0.24) !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+            text-align: center;
+        }
+    }
+
+    // 9. BiDi Isolation for @mentions, #hashtags, /commands
+    .o_uniom_entity_mention,
+    .o_uniom_entity_hashtag {
+        direction: ltr;
+        unicode-bidi: isolate;
+        display: inline-block;
+    }
+
+    .o_uniom_entity_bold { font-weight: 700; }
+    .o_uniom_entity_italic { font-style: italic; }
+    .o_uniom_entity_underline { text-decoration: underline; }
+    .o_uniom_entity_strike { text-decoration: line-through; }
+
+    // 10. Exact Splus RTL/LTR Bubble Corners & SVG Appendix Tails
+    .o_uniom_bubble.o_group_end {
+        .o_uniom_bubble_tail {
+            position: absolute;
+            bottom: 0;
+            width: 9px;
+            height: 20px;
+            pointer-events: none;
+        }
+    }
+
+    .o_uniom_bubble.out.o_group_end .o_uniom_bubble_tail {
+        color: var(--sp-own) !important;
+    }
+
+    .o_uniom_bubble.in.o_group_end .o_uniom_bubble_tail {
+        color: var(--sp-bg) !important;
+    }
+
+    // Physical RIGHT side bubble (outgoing in default LTR & RTL when outgoingSide=right)
+    .o_uniom_bubble_row.out .o_uniom_bubble.o_group_end {
+        border-bottom-right-radius: 0 !important;
+        border-bottom-left-radius: 0.9375rem !important;
+
+        .o_uniom_bubble_tail {
+            right: -8px;
+            left: auto;
+            transform: scaleX(-1);
+        }
+    }
+
+    // Physical LEFT side bubble
+    .o_uniom_bubble_row.in .o_uniom_bubble.o_group_end {
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0.9375rem !important;
+
+        .o_uniom_bubble_tail {
+            left: -8px;
+            right: auto;
+            transform: none;
+        }
+    }
+
+    // 11. Channel View Parity: No Hover Clipping + Floating Quick-Forward + Spacing
+    .o_uniom_bubble_row.o_uniom_channel_post {
+        align-items: flex-end;
+        gap: 0.5rem;
+
+        .o_uniom_bubble {
+            overflow: visible !important;
+        }
+
+        .o_uniom_bubble_body {
+            > .o_uniom_attachments {
+                overflow: hidden;
+                border-radius: 0.9375rem 0.9375rem 0 0;
+            }
+
+            > .o_uniom_quote,
+            > .o_uniom_card,
+            > .o_uniom_forward_header {
+                margin: 0.5rem 0.75rem 0.25rem;
+            }
+        }
+    }
+
+    .o_uniom_channel_quick_fwd {
+        flex: 0 0 2.25rem;
+        inline-size: 2.25rem;
+        block-size: 2.25rem;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.22);
+        color: #ffffff;
+        backdrop-filter: blur(4px);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        opacity: 0.85;
+        transition: background-color 140ms ease, transform 140ms ease, opacity 140ms ease;
+
+        &:hover {
+            opacity: 1;
+            background: var(--sp-primary);
+            transform: scale(1.08);
+        }
+
+        .oi {
+            font-size: 1.05rem;
+        }
+    }
+
+    // 12. Voice, Music/Audio, Video & Document Players
+    .o_uniom_voice {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        min-inline-size: 14.5rem;
+        padding: 0.25rem 0.125rem;
+    }
+
+    .o_uniom_voice_body {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .o_uniom_waveform.o_scrubbable {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        block-size: 1.75rem;
+        cursor: pointer;
+
+        i {
+            flex: 1 1 auto;
+            min-inline-size: 2px;
+            border-radius: 2px;
+            background: rgba(112, 117, 121, 0.35);
+            transition: background-color 120ms ease;
+
+            &.o_played {
+                background: var(--sp-primary);
+            }
+        }
+    }
+
+    .o_uniom_bubble.out .o_uniom_waveform.o_scrubbable i.o_played {
+        background: var(--sp-text-green, #4fae4e);
+    }
+
+    .o_uniom_voice_sub {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .o_uniom_speed_pill {
+        border: 0;
+        border-radius: 999px;
+        padding: 0.0625rem 0.45rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: var(--sp-primary-tint);
+        color: var(--sp-primary);
+        cursor: pointer;
+        line-height: 1.4;
+
+        &:hover {
+            background: var(--sp-primary);
+            color: #ffffff;
+        }
+    }
+
+    .o_uniom_music_card {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        min-inline-size: 15.5rem;
+        padding: 0.375rem 0.25rem;
+    }
+
+    .o_uniom_music_meta {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .o_uniom_music_title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--sp-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_uniom_music_bar {
+        position: relative;
+        block-size: 4px;
+        border-radius: 2px;
+        background: rgba(112, 117, 121, 0.25);
+        cursor: pointer;
+        overflow: hidden;
+    }
+
+    .o_uniom_music_bar_fill {
+        block-size: 100%;
+        border-radius: 2px;
+        background: var(--sp-primary);
+        transition: width 120ms linear;
+    }
+
+    .o_uniom_music_sub {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.75rem;
+        color: var(--sp-secondary);
+    }
+
+    // Crisp Video Card with Centered Play Button & Duration Pill
+    .o_uniom_video_wrap {
+        position: relative;
+        display: block;
+        border-radius: 0.9375rem;
+        overflow: hidden;
+        background: #000000;
+        cursor: pointer;
+
+        .o_uniom_video {
+            display: block;
+            width: 100%;
+            max-block-size: 22rem;
+            object-fit: cover;
+            pointer-events: none;
+        }
+    }
+
+    .o_uniom_video_play_center {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        inline-size: 3.375rem;
+        block-size: 3.375rem;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.52);
+        backdrop-filter: blur(6px);
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 160ms var(--sp-spring), background-color 140ms ease;
+
+        .oi {
+            font-size: 2rem;
+        }
+    }
+
+    .o_uniom_video_wrap:hover .o_uniom_video_play_center {
+        transform: scale(1.1);
+        background: rgba(51, 144, 236, 0.85);
+    }
+
+    .o_uniom_video_duration {
+        position: absolute;
+        top: 0.5rem;
+        inset-inline-start: 0.5rem;
+        padding: 0.125rem 0.5rem;
+        border-radius: 0.625rem;
+        background: rgba(0, 0, 0, 0.54);
+        color: #ffffff;
+        font-size: 0.75rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+    }
+
+    // Document Card with Extension Color-Coded Badge & Download Icon
+    .o_uniom_file {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.375rem 0.25rem;
+        cursor: pointer;
+        border-radius: 0.625rem;
+        text-decoration: none;
+        color: var(--sp-text);
+        transition: background-color 140ms ease;
+
+        &:hover {
+            background: rgba(0, 0, 0, 0.04);
+        }
+    }
+
+    .o_uniom_ext_badge {
+        flex: 0 0 2.75rem;
+        inline-size: 2.75rem;
+        block-size: 2.75rem;
+        border-radius: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff !important;
+        font-weight: 700;
+        font-size: 0.72rem;
+        letter-spacing: 0.03em;
+
+        &.o_ext_red { background: #e53935 !important; }
+        &.o_ext_blue { background: #1e88e5 !important; }
+        &.o_ext_green { background: #2e7d32 !important; }
+        &.o_ext_amber { background: #ef6c00 !important; }
+        &.o_ext_teal { background: #00897b !important; }
+        &.o_ext_slate { background: #546e7a !important; }
+
+        &.o_sm {
+            flex: 0 0 2rem;
+            inline-size: 2rem;
+            block-size: 2rem;
+            border-radius: 0.5rem;
+            font-size: 0.65rem;
+        }
+
+        &.o_lg {
+            flex: 0 0 4.25rem;
+            inline-size: 4.25rem;
+            block-size: 4.25rem;
+            border-radius: 1rem;
+            font-size: 1rem;
+        }
+    }
+
+    .o_uniom_file_dl_btn {
+        flex: 0 0 2rem;
+        inline-size: 2rem;
+        block-size: 2rem;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--sp-secondary);
+        text-decoration: none;
+        transition: background-color 140ms ease, color 140ms ease;
+
+        &:hover {
+            background: var(--sp-hover);
+            color: var(--sp-primary);
+        }
+    }
+
+    // 13. Two-Piece Splus Composer + In-Place Voice Recorder + Formatting Toolbar + Autocomplete
+    .o_uniom_composer_wrap {
+        position: relative;
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        padding: 0.375rem 1rem 0.75rem !important;
+        max-inline-size: 45rem;
+        inline-size: 100%;
+        margin-inline: auto;
+    }
+
+    .o_uniom_composer_row {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.5rem;
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+    }
+
+    .o_uniom_composer_bubble {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.25rem;
+        min-block-size: 3.375rem;
+        padding: 0.375rem 0.5rem;
+        border-radius: 1.5rem;
+        background: var(--sp-bg);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+        transition: box-shadow 160ms ease;
+
+        &:focus-within {
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+        }
+
+        &.o_recording {
+            align-items: center;
+            padding-inline: 0.875rem 0.5rem;
+            gap: 0.625rem;
+        }
+    }
+
+    .o_uniom_composer_emoji,
+    .o_uniom_composer_attach,
+    .o_uniom_composer_silent {
+        flex: 0 0 2.5rem;
+        inline-size: 2.5rem;
+        block-size: 2.5rem;
+        padding: 0;
+        border: 0 !important;
+        border-radius: 50% !important;
+        background: transparent !important;
+        color: var(--sp-secondary) !important;
+        box-shadow: none !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease;
+
+        &:hover {
+            background: var(--sp-hover) !important;
+            color: var(--sp-primary) !important;
+        }
+
+        &.o_active {
+            color: var(--sp-primary) !important;
+        }
+
+        .oi {
+            font-size: 1.35rem;
+        }
+    }
+
+    .o_uniom_composer_input {
+        background: transparent !important;
+        border: 0 !important;
+        color: var(--sp-text) !important;
+        padding: 0.5rem 0.375rem !important;
+        min-block-size: 2.5rem;
+        line-height: 1.45;
+        resize: none;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    .o_uniom_composer_fab {
+        flex: 0 0 3.375rem;
+        inline-size: 3.375rem !important;
+        block-size: 3.375rem !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 50% !important;
+        background: var(--sp-bg);
+        color: var(--sp-secondary);
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.16);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 180ms ease, color 180ms ease, transform 180ms var(--sp-spring), box-shadow 180ms ease;
+
+        &:hover {
+            background: var(--sp-primary);
+            color: #ffffff;
+            transform: scale(1.04);
+        }
+
+        &.o_send_ready,
+        &.o_recording_fab {
+            background: var(--sp-primary) !important;
+            color: #ffffff !important;
+        }
+
+        &.o_recording_fab {
+            box-shadow: 0 0 0 calc(4px + var(--sp-amp, 0) * 14px) rgba(51, 144, 236, 0.28);
+        }
+
+        .oi {
+            font-size: 1.45rem;
+            transition: transform 160ms var(--sp-spring);
+        }
+    }
+
+    &[dir="rtl"] .o_uniom_composer_fab .oi[data-icon="send"] {
+        transform: scaleX(-1);
+    }
+
+    .o_uniom_recording_dot {
+        flex: 0 0 0.625rem;
+        inline-size: 0.625rem;
+        block-size: 0.625rem;
+        border-radius: 50%;
+        background: var(--sp-error);
+        animation: sp-rec-pulse 1s ease-in-out infinite;
+    }
+
+    .o_uniom_recording_time {
+        font-size: 0.9rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--sp-text);
+        min-inline-size: 3.25rem;
+    }
+
+    .o_uniom_recording_waves {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        block-size: 1.75rem;
+
+        i {
+            flex: 1 1 auto;
+            border-radius: 2px;
+            background: var(--sp-primary);
+            opacity: 0.78;
+            transition: height 80ms linear;
+        }
+    }
+
+    .o_uniom_recording_cancel {
+        flex: 0 0 2.5rem;
+        inline-size: 2.5rem;
+        block-size: 2.5rem;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(229, 57, 53, 0.12);
+        color: var(--sp-error);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--sp-error);
+            color: #ffffff;
+        }
+    }
+
+    // Read-Only Channel Floating Mute / Unmute Bar
+    .o_uniom_channel_readonly_bar {
+        display: flex;
+        justify-content: center;
+    }
+
+    .o_uniom_channel_mute_btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-inline-size: 16rem;
+        block-size: 3.125rem;
+        padding: 0 2rem;
+        border: 0;
+        border-radius: 1.5rem;
+        background: var(--sp-bg);
+        color: var(--sp-primary);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+        cursor: pointer;
+        transition: background-color 150ms ease, transform 150ms ease;
+
+        &:hover {
+            background: var(--sp-hover);
+            transform: translateY(-1px);
+        }
+    }
+
+    // Floating Rich-Text Selection Formatting Toolbar (TextFormatter)
+    .o_uniom_format_toolbar {
+        position: absolute;
+        bottom: calc(100% + 0.25rem);
+        inset-inline-start: 1.5rem;
+        z-index: 30;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.125rem;
+        padding: 0.25rem 0.375rem;
+        border-radius: 0.75rem;
+        background: var(--sp-bg);
+        border: 1px solid var(--sp-border);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+        animation: sp-modal-in 140ms ease;
+    }
+
+    .o_uniom_fmt_btn {
+        inline-size: 2rem;
+        block-size: 2rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--sp-text);
+        font-size: 0.875rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+
+        &.o_active {
+            background: var(--sp-primary-tint);
+            color: var(--sp-primary);
+        }
+    }
+
+    // @mention / /command Autocomplete Popup
+    .o_uniom_autocomplete {
+        position: absolute;
+        bottom: calc(100% + 0.25rem);
+        inset-inline: 1rem;
+        z-index: 28;
+        max-block-size: 14rem;
+        overflow-y: auto;
+        padding: 0.375rem;
+        border-radius: 1rem;
+        background: var(--sp-bg);
+        border: 1px solid var(--sp-border);
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+    }
+
+    .o_uniom_autocomplete_item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border: 0;
+        border-radius: 0.625rem;
+        background: transparent;
+        color: var(--sp-text);
+        text-align: start;
+        cursor: pointer;
+
+        &:hover,
+        &.o_active {
+            background: var(--sp-primary-tint);
+        }
+    }
+
+    .o_uniom_ac_primary {
+        font-weight: 600;
+        color: var(--sp-primary);
+    }
+
+    .o_uniom_ac_sub {
+        font-size: 0.8125rem;
+        color: var(--sp-secondary);
+    }
+
+    // 14. Emoji Picker Pane (24rem x 24rem Splus geometry + active underline + hover scale)
+    .o_uniom_emoji_panel {
+        inline-size: 24rem !important;
+        max-inline-size: calc(100vw - 2rem);
+        block-size: 24rem !important;
+        border-radius: 1.25rem !important;
+        background: var(--sp-bg);
+        border: 1px solid var(--sp-border);
+        box-shadow: 0 10px 32px rgba(0, 0, 0, 0.2);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .o_uniom_emoji_tabs {
+        display: grid !important;
+        grid-template-columns: repeat(9, 1fr);
+        border-block-end: 1px solid var(--sp-border);
+        padding: 0 0.25rem;
+    }
+
+    .o_uniom_emoji_tab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        block-size: 2.5rem;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: var(--sp-secondary);
+        cursor: pointer;
+
+        &.o_active {
+            color: var(--sp-primary);
+            border-bottom-color: var(--sp-primary);
+        }
+    }
+
+    .o_uniom_emoji {
+        transition: transform 120ms var(--sp-spring);
+
+        &:hover {
+            transform: scale(1.18);
+            background: var(--sp-hover);
+        }
+    }
+
+    // 15. Right Profile Panel Push Layout on Desktop (>= 1276px), Overlay on <= 1275px
+    @media (min-width: 1276px) {
+        .o_uniom_profile {
+            position: relative !important;
+            inset: auto !important;
+            flex: 0 0 24rem;
+            inline-size: 24rem !important;
+            box-shadow: none !important;
+            border-inline-start: 1px solid var(--sp-border);
+            z-index: 4;
+        }
+    }
+
+    .o_uniom_profile_row_icon {
+        flex: 0 0 2.25rem;
+        inline-size: 2.25rem;
+        block-size: 2.25rem;
+        border-radius: 0.625rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--sp-bg-secondary);
+        color: var(--sp-primary);
+
+        &.o_notif { background: rgba(51, 144, 236, 0.14); color: var(--sp-primary); }
+        &.o_phone { background: rgba(16, 167, 96, 0.14); color: #10a760; }
+        &.o_username { background: rgba(152, 122, 200, 0.16); color: #987ac8; }
+        &.o_email { background: rgba(255, 188, 57, 0.18); color: #d99100; }
+        &.o_bio { background: rgba(51, 144, 236, 0.12); color: var(--sp-primary); }
+        &.o_chatid { background: rgba(112, 117, 121, 0.14); color: var(--sp-secondary); }
+        &.o_platform { background: rgba(51, 144, 236, 0.12); color: var(--sp-primary); }
+    }
+
+    .o_uniom_profile_file {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        padding: 0.5rem 0.625rem;
+        border-radius: 0.625rem;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+    }
+
+    .o_uniom_profile_music_card {
+        min-inline-size: 0;
+        padding: 0.45rem 0.5rem;
+        border-radius: 0.625rem;
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+    }
+}
+
+@keyframes sp-rec-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.85); }
+}
+
+// 16. Portaled Modals Dark Mode, Forward Chips & Comment, Lightbox Zoom %, Document Previewer
+.o_uniom_portal_root {
+    &.o_uniom_theme_dark {
+        --sp-primary: #8774e1;
+        --sp-primary-tint: rgba(135, 116, 225, 0.18);
+        --sp-bg: #212121;
+        --sp-bg-secondary: #2c2c2c;
+        --sp-text: #f5f5f5;
+        --sp-secondary: #aaaaaa;
+        --sp-border: #383838;
+        --sp-hover: #2f2f2f;
+        --sp-error: #ff595a;
+    }
+
+    .o_uniom_forward_chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        max-block-size: 5.5rem;
+        overflow-y: auto;
+        padding: 0.5rem 1rem 0.25rem;
+    }
+
+    .o_uniom_forward_chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.1875rem 0.375rem 0.1875rem 0.25rem;
+        border-radius: 999px;
+        background: var(--sp-primary-tint);
+        color: var(--sp-text);
+        font-size: 0.8125rem;
+        font-weight: 500;
+    }
+
+    .o_uniom_forward_chip_av {
+        inline-size: 1.375rem;
+        block-size: 1.375rem;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        font-size: 0.68rem;
+        font-weight: 700;
+    }
+
+    .o_uniom_forward_chip_name {
+        max-inline-size: 9rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .o_uniom_forward_chip_x {
+        border: 0;
+        background: transparent;
+        color: var(--sp-secondary);
+        padding: 0;
+        inline-size: 1.125rem;
+        block-size: 1.125rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        cursor: pointer;
+
+        &:hover {
+            background: rgba(0, 0, 0, 0.12);
+            color: var(--sp-text);
+        }
+    }
+
+    .o_uniom_avatar_saved {
+        background: var(--sp-primary) !important;
+        color: #ffffff !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .o_uniom_forward_chat .o_uniom_avatar_wrap {
+        position: relative;
+        flex: 0 0 2.5rem;
+        inline-size: 2.5rem;
+        block-size: 2.5rem;
+        display: inline-flex;
+
+        .o_uniom_avatar_badge {
+            position: absolute;
+            inset-inline-start: -0.1rem;
+            inset-block-end: -0.1rem;
+            inline-size: 1.125rem;
+            block-size: 1.125rem;
+            border-radius: 50%;
+            border: 2px solid var(--sp-bg);
+            background: var(--sp-bg);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+
+            img {
+                inline-size: 0.75rem;
+                block-size: 0.75rem;
+                object-fit: contain;
+            }
+        }
+    }
+
+    .o_uniom_forward_comment_wrap {
+        padding: 0.5rem 1rem;
+        border-block-start: 1px solid var(--sp-border);
+    }
+
+    .o_uniom_forward_comment {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--sp-border);
+        border-radius: 0.625rem;
+        background: var(--sp-bg-secondary);
+        color: var(--sp-text);
+        outline: none;
+
+        &:focus {
+            border-color: var(--sp-primary);
+            background: var(--sp-bg);
+        }
+    }
+
+    .o_uniom_lightbox_zoom_pct {
+        inline-size: auto !important;
+        padding: 0 0.625rem !important;
+        border-radius: 999px !important;
+        font-size: 0.78rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    // In-App Document Previewer Modal
+    .o_uniom_doc_modal {
+        inline-size: #{"min(92vw, 56rem)"} !important;
+        max-inline-size: 56rem !important;
+        block-size: #{"min(86vh, 48rem)"};
+        display: flex;
+        flex-direction: column;
+    }
+
+    .o_uniom_doc_head_meta {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        min-inline-size: 0;
+        flex: 1 1 auto;
+
+        h6 {
+            margin: 0;
+            font-weight: 600;
+        }
+    }
+
+    .o_uniom_doc_size {
+        font-size: 0.78rem;
+        color: var(--sp-secondary);
+        flex-shrink: 0;
+    }
+
+    .o_uniom_doc_head_actions {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        flex-shrink: 0;
+    }
+
+    .o_uniom_doc_stage {
+        flex: 1 1 auto;
+        min-block-size: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--sp-bg-secondary);
+        overflow: hidden;
+    }
+
+    .o_uniom_doc_iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #ffffff;
+    }
+
+    .o_uniom_doc_img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        padding: 1rem;
+    }
+
+    .o_uniom_doc_text_wrap {
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        padding: 1rem 1.25rem;
+    }
+
+    .o_uniom_doc_pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.85rem;
+        color: var(--sp-text);
+    }
+
+    .o_uniom_doc_fallback {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: 2rem;
+        text-align: center;
+    }
+
+    .o_uniom_doc_fallback_name {
+        font-size: 1rem;
+        font-weight: 600;
+        margin: 0;
+        color: var(--sp-text);
+    }
+
+    .o_uniom_ext_badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.5rem;
+        color: #ffffff;
+        font-weight: 700;
+
+        &.o_ext_red { background: #e53935; }
+        &.o_ext_blue { background: #1e88e5; }
+        &.o_ext_green { background: #2e7d32; }
+        &.o_ext_amber { background: #ef6c00; }
+        &.o_ext_teal { background: #00897b; }
+        &.o_ext_slate { background: #546e7a; }
+        &.o_sm { inline-size: 2rem; block-size: 2rem; font-size: 0.65rem; }
+        &.o_lg { inline-size: 4.25rem; block-size: 4.25rem; border-radius: 1rem; font-size: 1rem; }
+    }
+}
+
+.o_uniom_chat {
+    .o_uniom_gsearch_msg_item .o_uniom_chat_preview {
+        display: block !important;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        mark {
+            display: inline;
+            padding: 0 0.15rem;
+            border-radius: 0.25rem;
+        }
+    }
+
+    .o_uniom_preview_author {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        max-inline-size: 7.5rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    // Solid green presence indicator dot (replaces hollow ring glyph)
+    .o_uniom_presence_dot {
+        display: inline-block;
+        inline-size: 0.45rem;
+        block-size: 0.45rem;
+        border-radius: 50%;
+        background: var(--sp-green);
+        margin-inline-end: 0.3rem;
+        vertical-align: middle;
+        flex: 0 0 auto;
+    }
+
+    // Inline link input inside floating format toolbar + active formatting pill bar
+    .o_uniom_format_link_input {
+        inline-size: 13.5rem;
+        block-size: 1.875rem;
+        padding: 0 0.5rem;
+        border: 1px solid var(--sp-border);
+        border-radius: 0.5rem;
+        background: var(--sp-bg-secondary);
+        color: var(--sp-text);
+        font-size: 0.8125rem;
+        outline: none;
+
+        &:focus {
+            border-color: var(--sp-primary);
+        }
+    }
+
+    .o_uniom_format_badge_bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-block-end: 0.375rem;
+        padding: 0.25rem 0.625rem;
+        border-radius: 0.625rem;
+        background: var(--sp-bg);
+        box-shadow: var(--sp-island-shadow);
+        font-size: 0.78rem;
+    }
+
+    .o_uniom_format_badge_pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        color: var(--sp-primary);
+        font-weight: 500;
+
+        .oi {
+            font-size: 0.95rem;
+        }
+    }
+
+    .o_uniom_format_clear_btn {
+        border: 0;
+        background: transparent;
+        color: var(--sp-error);
+        font-size: 0.78rem;
+        font-weight: 500;
+        cursor: pointer;
+        padding: 0.125rem 0.375rem;
+        border-radius: 0.375rem;
+
+        &:hover {
+            background: var(--sp-hover);
+        }
+    }
+
+    .o_uniom_waveform.o_scrubbable,
+    .o_uniom_music_bar {
+        touch-action: none;
+        user-select: none;
+    }
+}
+
+// Portaled composer formatting context menu (Light + Dark Mode)
+.o_uniom_portal_root {
+    .o_uniom_composer_menu {
+        min-inline-size: 13.5rem;
+        max-inline-size: 15.5rem;
+        padding: 0.375rem 0;
+        border-radius: 0.75rem;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16);
+
+        .o_uniom_msg_menu_item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            width: calc(100% - 0.75rem);
+            margin: 0.125rem 0.375rem;
+            padding: 0.45rem 0.75rem;
+            border: 0;
+            border-radius: 0.5rem;
+            background: transparent;
+            color: var(--sp-text, #1c1e21);
+            font-size: 0.875rem;
+            font-weight: 500;
+            text-align: start;
+            cursor: pointer;
+
+            .oi {
+                flex: 0 0 1.25rem;
+                inline-size: 1.25rem;
+                font-size: 1.15rem;
+                text-align: center;
+                color: var(--sp-secondary, #707579);
+            }
+
+            &:hover {
+                background: var(--sp-hover, #f4f4f5);
+            }
+
+            &.o_danger {
+                color: var(--sp-error, #df3f40);
+
+                .oi {
+                    color: var(--sp-error, #df3f40);
+                }
+            }
+        }
+
+        .o_uniom_menu_divider {
+            block-size: 1px;
+            margin: 0.375rem 0;
+            background: var(--sp-border, #e5e5ea);
+        }
+    }
+
+    &.o_uniom_theme_dark .o_uniom_composer_menu {
+        background: rgba(33, 33, 33, 0.94);
+        border-color: rgba(255, 255, 255, 0.08);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.52);
+    }
 }

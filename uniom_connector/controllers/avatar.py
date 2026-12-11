@@ -49,22 +49,22 @@ def _fetch_photo(url):
             )
         except Exception:  # noqa: BLE001 - best-effort avatar fetch
             return None, None
-        if response.is_redirect:
-            target = response.headers.get("Location", "")
-            parsed = urlparse(target)
-            if parsed.scheme not in ("http", "https") or not parsed.hostname:
-                return None, None
-            continue
-        if response.status_code != 200:
-            return None, None
-        content_type = (response.headers.get("Content-Type") or "").split(";")[0].strip()
-        # raster only: SVG in a browser <img> can execute script on our origin
-        # and Odoo 20 refuses to store SVG binaries for non-system users.
-        if content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
-            return None, None
-        chunks = []
-        total = 0
         try:
+            if response.is_redirect:
+                target = response.headers.get("Location", "")
+                parsed = urlparse(target)
+                if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                    return None, None
+                continue
+            if response.status_code != 200:
+                return None, None
+            content_type = (response.headers.get("Content-Type") or "").split(";")[0].strip()
+            # raster only: SVG in a browser <img> can execute script on our origin
+            # and Odoo 20 refuses to store SVG binaries for non-system users.
+            if content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+                return None, None
+            chunks = []
+            total = 0
             for chunk in response.iter_content(64 * 1024):
                 if not chunk:
                     continue
@@ -114,8 +114,8 @@ class UniomAvatarController(http.Controller):
                 }
             )
         except UserError:
-            # e.g. an SVG that slipped past the content-type gate: stream it
-            # without caching rather than turning the image into a 500
-            return self._stream(chat, data, content_type)
+            # e.g. an SVG disguised as raster that Odoo refused to store:
+            # never stream untrusted bytes back from our origin
+            return request.not_found()
         return self._stream(chat, data, content_type)
 

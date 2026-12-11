@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 import requests
 from psycopg2 import IntegrityError
 
-from odoo import _, api, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import html_escape
 
@@ -34,7 +34,7 @@ install_secret_redaction(_logger)
 API_KEY_RE_PREFIX = "uniom_"
 # connection timeout, read timeout — the gateway streams long sends, so the
 # read budget is generous but finite.
-REQUEST_TIMEOUT = (10, 30)
+REQUEST_TIMEOUT = (10, 50)
 
 # getUpdates: the cron asks for a bounded page and returns immediately.
 POLL_LIMIT = 50
@@ -306,6 +306,8 @@ class UniomConnection(models.Model):
     def _build_endpoint(self, method):
         self.ensure_one()
         base = (self.base_url or DEFAULT_BASE_URL).strip().rstrip("/")
+        if base.endswith("/bot"):
+            base = base[:-4].rstrip("/")
         return "%s/bot%s/%s" % (base, self.api_key, method)
 
     def _safe_error(self, error):
@@ -318,7 +320,7 @@ class UniomConnection(models.Model):
             text = text.replace("bot" + self.api_key, "bot***")
         return text
 
-    def _call(self, method, payload=None, files=None):
+    def _call(self, method, payload=None, files=None, timeout=None):
         """POST one Bot API method and return its ``result``.
 
         The full target URL is validated right before the request (scheme,
@@ -332,6 +334,7 @@ class UniomConnection(models.Model):
         if not self.api_key:
             raise UserError(_("The connection '%s' has no API key.", self.name))
         url = self._build_endpoint(method)
+        req_timeout = timeout or REQUEST_TIMEOUT
         try:
             validate_public_http_url(url)
         except ValidationError as error:
@@ -353,13 +356,29 @@ class UniomConnection(models.Model):
                 }
                 response = _request(
                     "POST",
-                    url, data=form, files=files, timeout=REQUEST_TIMEOUT, allow_redirects=False
+                    url, data=form, files=files, timeout=req_timeout, allow_redirects=False
                 )
             else:
                 response = _request(
                     "POST",
-                    url, json=payload or {}, timeout=REQUEST_TIMEOUT, allow_redirects=False
+                    url, json=payload or {}, timeout=req_timeout, allow_redirects=False
                 )
+        except requests.ReadTimeout as error:
+            _logger.warning(
+                "Uniom read timeout on %s: %s",
+                method, self._safe_error(error),
+            )
+            # For mutating send* methods, a client-side read timeout means the
+            # gateway may already have delivered the message — treat identically
+            # to HTTP 504 (outcome unknown, never retry).
+            is_send = isinstance(method, str) and method.startswith("send")
+            raise UniomAPIError(
+                _("Gateway read timed out on %s (outcome unknown): %s", method, self._safe_error(error))
+                if is_send
+                else _("Network error while contacting Uniom: %s", self._safe_error(error)),
+                error_code=504 if is_send else None,
+                transient=not is_send,
+            ) from error
         except requests.RequestException as error:
             _logger.warning(
                 "Uniom network error on %s (%s): %s",
@@ -556,7 +575,7 @@ class UniomConnection(models.Model):
         self.write(
             {
                 "account_display": display,
-                "account_details": json.dumps(result, indent=2, sort_keys=True),
+                "account_details": json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False),
             }
         )
         return self._notify_success(
@@ -745,7 +764,11 @@ class UniomConnection(models.Model):
         chat = chat_model.search(
             [("connection_id", "=", self.id), ("chat_id", "=", chat_id)], limit=1
         )
-        if not chat or not chat.partner_id:
+        if (not chat or not chat.partner_id) and chat_type not in (
+            "group",
+            "supergroup",
+            "channel",
+        ):
             # dialogs carry no phone: match explicit chat ids and @usernames
             # only, never create — creation stays with real inbound traffic
             partner = self._match_partner_for_dialog(chat_id, item.get("username"))
@@ -909,6 +932,11 @@ class UniomConnection(models.Model):
         preview or a bus ping must never lose the message itself.
         """
         self.ensure_one()
+        if not self.env.uid or not self.env.company:
+            company = self.company_id or self.env["res.company"].sudo().search([], limit=1)
+            self = self.with_user(SUPERUSER_ID)
+            if company:
+                self = self.with_company(company)
         if not isinstance(update, dict):
             return False
         self.write({"last_webhook_at": fields.Datetime.now()})
@@ -954,7 +982,7 @@ class UniomConnection(models.Model):
                     }
                 )
                 if row.chat_session_id:
-                    row.chat_session_id._touch_from(row)
+                    row.chat_session_id._recompute_last_message()
             return bool(rows)
 
         edited, message = self._extract_update_message(update)
@@ -1046,7 +1074,10 @@ class UniomConnection(models.Model):
             "record_name": partner.display_name,
         }
         if isinstance(message, dict):
-            entities = message.get("entities")
+            fwd_name = self._extract_forward_from_name(message)
+            if fwd_name:
+                values["forward_from_name"] = fwd_name
+            entities = message.get("entities") or message.get("caption_entities")
             if entities:
                 values["entities_json"] = json.dumps(
                     entities, ensure_ascii=False, default=str
@@ -1117,6 +1148,34 @@ class UniomConnection(models.Model):
             if isinstance(message, dict):
                 return key.startswith("edited_"), message
         return False, None
+
+    def _extract_forward_from_name(self, message):
+        """Return display name of forwarded origin if present on a Message dict."""
+        if not isinstance(message, dict):
+            return ""
+        origin = message.get("forward_origin")
+        if isinstance(origin, dict):
+            sender_user = origin.get("sender_user")
+            if isinstance(sender_user, dict):
+                return " ".join(
+                    p for p in (sender_user.get("first_name"), sender_user.get("last_name")) if p
+                ).strip() or sender_user.get("username") or ""
+            sender_chat = origin.get("sender_chat") or origin.get("chat")
+            if isinstance(sender_chat, dict):
+                return sender_chat.get("title") or sender_chat.get("username") or ""
+            if origin.get("sender_user_name"):
+                return str(origin["sender_user_name"]).strip()
+        if message.get("forward_sender_name"):
+            return str(message["forward_sender_name"]).strip()
+        fwd_user = message.get("forward_from")
+        if isinstance(fwd_user, dict):
+            return " ".join(
+                p for p in (fwd_user.get("first_name"), fwd_user.get("last_name")) if p
+            ).strip() or fwd_user.get("username") or ""
+        fwd_chat = message.get("forward_from_chat")
+        if isinstance(fwd_chat, dict):
+            return fwd_chat.get("title") or fwd_chat.get("username") or ""
+        return ""
 
     def _detect_message_kind(self, message):
         """Map a Telegram-shaped Message payload to our message_kind."""
@@ -1400,7 +1459,7 @@ class UniomConnection(models.Model):
             # some platform adapters answer with a bare extension ("png")
             header_type = mimetypes.guess_type("file." + header_type.lower())[0] or ""
         mimetype = header_type or descriptor.get("mimetype") or "application/octet-stream"
-        self.env["ir.attachment"].sudo().create(
+        attachment = self.env["ir.attachment"].sudo().create(
             {
                 "name": descriptor.get("name") or "file",
                 "raw": content,
@@ -1409,6 +1468,14 @@ class UniomConnection(models.Model):
                 "res_id": message_record.id,
             }
         )
+        if not message_record.attachment_id:
+            message_record._backend_write({"attachment_id": attachment.id})
+        chat = message_record.chat_session_id
+        if chat and (
+            not chat.last_message_date
+            or (message_record.date_sent and message_record.date_sent >= chat.last_message_date)
+        ):
+            chat.sudo().write({"last_message_attachment_id": attachment.id})
         return True
 
     def _too_large_message(self):
@@ -1569,7 +1636,6 @@ class UniomConnection(models.Model):
         return len(updates)
 
     @api.model
-    @api.model
     def _cron_cleanup_diagnostics(self):
         """Expire raw inbound payloads kept for support replay.
 
@@ -1585,6 +1651,7 @@ class UniomConnection(models.Model):
             stale.write({"poll_dead_update": False})
         return True
 
+    @api.model
     def _cron_poll_updates(self):
         connections = self.search([("active", "=", True), ("inbound_mode", "=", "polling")])
         for connection in connections:

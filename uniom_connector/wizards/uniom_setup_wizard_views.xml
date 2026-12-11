@@ -7,22 +7,25 @@
         <field name="model">uniom.setup.wizard</field>
         <field name="arch" type="xml">
             <form string="Connect Uniom Account">
-                <div class="mb-3">
+                <div class="mb-3 o_uniom_bidi_body">
                     <h3>Connect your Uniom account</h3>
-                    <p class="text-muted">
+                    <p class="text-muted" dir="auto">
                         Create an API key in your Uniom dashboard (Account → API Keys)
                         and paste it below — one key per messenger account
                         (Bale, Rubika, Eitaa, Soroush+, Telegram).
                     </p>
                 </div>
                 <group>
-                    <field name="api_key" password="True"/>
+                    <field name="api_key" password="True" class="o_uniom_ltr_input"/>
                     <field name="name"/>
-                    <field name="base_url" groups="uniom_connector.group_uniom_manager"/>
-                    <field name="platform" widget="selection"/>
+                    <field name="base_url" groups="uniom_connector.group_uniom_manager" class="o_uniom_ltr_input"/>
                     <field name="inbound_mode" widget="radio"/>
                     <field name="base_url_is_public" invisible="1"/>
                 </group>
+                <div class="mb-3">
+                    <label for="platform" class="form-label fw-semibold"/>
+                    <field name="platform" widget="uniom_platform_picker" nolabel="1"/>
+                </div>
                 <div class="alert alert-warning" role="alert" invisible="base_url_is_public or inbound_mode != 'webhook'">
                     Your Odoo URL is not publicly reachable, so the gateway cannot push messages to it. Polling is recommended here.
                 </div>

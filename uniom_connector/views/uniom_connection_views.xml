@@ -7,6 +7,10 @@
         <field name="model">uniom.connection</field>
         <field name="arch" type="xml">
             <list>
+                <header>
+                    <button name="%(uniom_connector.action_uniom_link_wizard)d" type="action" string="Link Messenger Account" class="btn-primary" display="always"/>
+                    <button name="%(uniom_connector.action_uniom_setup_wizard)d" type="action" string="Connect with API Key" class="btn-secondary" display="always"/>
+                </header>
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
                 <field name="platform" optional="show"/>
@@ -35,7 +39,7 @@
                         <button name="action_delete_webhook" type="object" string="Remove Webhook" icon="cancel" class="oe_stat_button" invisible="not webhook_registered"/>
                         <button name="action_start_polling" type="object" string="Start Polling" icon="refresh" class="oe_stat_button" invisible="inbound_mode == 'polling'"/>
                         <button name="action_stop_polling" type="object" string="Stop Polling" icon="pause" class="oe_stat_button" invisible="inbound_mode != 'polling'"/>
-                        <button name="action_regenerate_webhook_secret" type="object" string="New Secret" icon="key" class="oe_stat_button"/>
+                        <button name="action_regenerate_webhook_secret" type="object" string="New Secret" icon="key" class="oe_stat_button" invisible="inbound_mode != 'webhook'"/>
                     </div>
                     <div class="oe_title">
                         <label for="name"/>

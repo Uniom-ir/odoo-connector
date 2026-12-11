@@ -138,7 +138,7 @@ class TestMessageActions(UniomTestCase):
 
     def test_forward_attachment_keeps_media_kind(self):
         attachment = self.env["ir.attachment"].create(
-            {"name": "clip.mp4", "raw": b"\x00\x01"}
+            {"name": "clip.mp4", "raw": b"\x00\x01", "mimetype": "video/mp4"}
         )
         source = self._message(
             self.source,
@@ -152,5 +152,64 @@ class TestMessageActions(UniomTestCase):
             [("chat_session_id", "=", self.target.id)]
         )
         self.assertEqual(copy.message_kind, "video")
-        self.assertEqual(copy.attachment_id, attachment)
+        self.assertTrue(copy.attachment_id)
+        self.assertNotEqual(copy.attachment_id, attachment)
+        self.assertEqual(bytes(copy.attachment_id.raw), bytes(attachment.raw))
+        self.assertEqual(copy.attachment_id.name, attachment.name)
+        self.assertEqual(copy.attachment_id.mimetype, attachment.mimetype)
+        self.assertEqual(copy.attachment_id.res_model, "uniom.message")
+        self.assertEqual(copy.attachment_id.res_id, copy.id)
+
+    def test_delete_recomputes_last_message_preview(self):
+        first = self._message(self.source, state="sent", body="older msg", uniom_message_id="101")
+        second = self._message(self.source, state="sent", body="newest msg", uniom_message_id="102")
+        self.assertEqual(self.source.last_message_preview, "newest msg")
+        with patched_transport([FakeResponse(ok_response(True))]):
+            second.action_delete_message()
+        self.source.invalidate_recordset()
+        self.assertEqual(self.source.last_message_preview, "older msg")
+        self.assertTrue(first.exists())
+
+    def test_edit_older_message_does_not_overwrite_latest_preview(self):
+        first = self._message(self.source, state="sent", body="first msg", uniom_message_id="201")
+        second = self._message(self.source, state="sent", body="latest msg", uniom_message_id="202")
+        self.assertEqual(self.source.last_message_preview, "latest msg")
+        with patched_transport([FakeResponse(ok_response(True))]):
+            first.action_edit_body("first edited")
+        self.source.invalidate_recordset()
+        self.assertEqual(self.source.last_message_preview, "latest msg")
+        with patched_transport([FakeResponse(ok_response(True))]):
+            second.action_edit_body("latest edited")
+        self.source.invalidate_recordset()
+        self.assertEqual(self.source.last_message_preview, "latest edited")
+
+    def test_channel_identity_not_overwritten_by_partner(self):
+        partner = self.env["res.partner"].create({"name": "My Company"})
+        chan = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "-1000999888",
+                "chat_type": "channel",
+                "messenger_title": "testbot",
+                "partner_id": partner.id,
+            }
+        )
+        self.assertEqual(chan.display_name, "testbot")
+        self.assertEqual(chan.avatar_url, "")
+
+    def test_sidebar_snapshot_thread_page_and_global_search(self):
+        m1 = self._message(self.source, state="sent", body="alpha pinned", is_pinned=True)
+        m2 = self._message(self.source, state="sent", body="beta searchable https://uniom.ir")
+        snap = self.env["uniom.chat"].get_sidebar_snapshot()
+        self.assertIn("chats", snap)
+        self.assertIn("counts", snap)
+        self.assertIn("unread_counts", snap)
+        self.assertGreaterEqual(snap["counts"]["all"], 2)
+        page = self.source.get_thread_page(limit=60, around_message_id=m1.id)
+        self.assertEqual([p["id"] for p in page["pinned_messages"]], [m1.id])
+        self.assertIn(m2.id, [m["id"] for m in page["messages"]])
+        res_msg = self.env["uniom.chat"].search_global(query="searchable", tab="messages")
+        self.assertIn(m2.id, [item["id"] for item in res_msg["items"]])
+        res_links = self.env["uniom.chat"].search_global(query="uniom.ir", tab="links")
+        self.assertIn(m2.id, [item["id"] for item in res_links["items"]])
 

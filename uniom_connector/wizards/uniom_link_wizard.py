@@ -27,8 +27,11 @@ from urllib.parse import quote, urlparse
 
 import requests
 
+from markupsafe import Markup
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import html_escape
 
 from ..models.uniom_tools import DEFAULT_BASE_URL
 
@@ -163,6 +166,83 @@ class UniomLinkWizard(models.TransientModel):
     link_credential_id = fields.Integer(readonly=True, copy=False)
     link_phone_display = fields.Char(readonly=True, copy=False)
     link_message = fields.Char(readonly=True, copy=False)
+    existing_credentials = fields.Text(
+        readonly=True,
+        copy=False,
+        help="JSON list of already-linked messenger credentials fetched from GET /platforms/credentials.",
+    )
+    has_existing_credentials = fields.Boolean(compute="_compute_has_existing_credentials")
+    selected_credential_id = fields.Integer(string="Existing Account", copy=False)
+    wizard_step_index = fields.Integer(compute="_compute_wizard_step_index")
+    wizard_stepper_html = fields.Html(compute="_compute_wizard_stepper_html", sanitize=False)
+    link_qr_html = fields.Html(compute="_compute_link_qr_html", sanitize=False)
+
+    @api.depends("existing_credentials")
+    def _compute_has_existing_credentials(self):
+        for wizard in self:
+            try:
+                items = json.loads(wizard.existing_credentials or "[]")
+                wizard.has_existing_credentials = bool(isinstance(items, list) and items)
+            except (TypeError, ValueError):
+                wizard.has_existing_credentials = False
+
+    @api.depends("step", "mgmt_signed_in", "link_session_id")
+    def _compute_wizard_step_index(self):
+        for wizard in self:
+            if wizard.step == "done":
+                wizard.wizard_step_index = 5
+            elif wizard.step in ("password", "bot_token") or (
+                wizard.step == "otp" and wizard.link_session_id
+            ):
+                wizard.wizard_step_index = 4
+            elif wizard.step == "draft" and wizard.mgmt_signed_in:
+                wizard.wizard_step_index = 3
+            elif wizard.step == "otp" and not wizard.link_session_id:
+                wizard.wizard_step_index = 2
+            else:
+                wizard.wizard_step_index = 1
+
+    @api.depends("wizard_step_index")
+    def _compute_wizard_stepper_html(self):
+        steps = [
+            (1, _("Sign In")),
+            (2, _("Uniom Code")),
+            (3, _("Messenger")),
+            (4, _("Verify")),
+            (5, _("Connect")),
+        ]
+        for wizard in self:
+            idx = wizard.wizard_step_index or 1
+            pills = []
+            for num, label in steps:
+                state_cls = "is-active" if num == idx else ("is-done" if num < idx else "")
+                mark = "✓" if num < idx else str(num)
+                pills.append(
+                    Markup(
+                        '<span class="o_uniom_step_pill %s">'
+                        '<span class="o_uniom_step_num">%s</span>'
+                        "<span>%s</span>"
+                        "</span>"
+                    )
+                    % (state_cls, mark, label)
+                )
+            wizard.wizard_stepper_html = Markup(
+                '<div class="o_uniom_wizard_stepper" role="navigation">%s</div>'
+            ) % Markup("").join(pills)
+
+    @api.depends("link_qr_link")
+    def _compute_link_qr_html(self):
+        for wizard in self:
+            if wizard.link_qr_link:
+                encoded = quote(wizard.link_qr_link, safe="")
+                src = "/report/barcode/QR/%s?width=220&height=220&quiet=1" % encoded
+                wizard.link_qr_html = Markup(
+                    '<div class="o_uniom_qr_box">'
+                    '<img src="%s" alt="QR" width="220" height="220" class="rounded"/>'
+                    "</div>"
+                ) % html_escape(src)
+            else:
+                wizard.link_qr_html = False
 
     # Final step: API key + Odoo connection.
     api_key_name = fields.Char(string="API Key Name", default="Odoo", required=True)
@@ -182,6 +262,7 @@ class UniomLinkWizard(models.TransientModel):
     def _management_session(self):
         """Rebuild the cookie session saved on this wizard."""
         session = requests.Session()
+        session.trust_env = False
         try:
             stored = json.loads(self.mgmt_cookies or "[]")
         except (TypeError, ValueError):
@@ -384,6 +465,7 @@ class UniomLinkWizard(models.TransientModel):
                         "help_text": at.get("help_text") or "",
                         "button_text": at.get("button_text") or "",
                         "api_endpoint": at.get("api_endpoint") or "",
+                        "api_body_field": at.get("api_body_field") or "",
                         "platform_name": at.get("platform_name") or name,
                     }
                     for at in (entry.get("auth_types") or [])
@@ -394,6 +476,7 @@ class UniomLinkWizard(models.TransientModel):
             for name, entry in platforms.items()
         ]
         auth_options, default_auth = self._auth_options_for(link_platform, stored)
+        existing_creds = self._fetch_existing_credentials(session, csrf_token)
         self.write(
             {
                 "uniom_phone": phone,
@@ -405,6 +488,8 @@ class UniomLinkWizard(models.TransientModel):
                 "step": "draft",
                 "link_platform": link_platform,
                 "available_platforms": json.dumps(stored),
+                "existing_credentials": json.dumps(existing_creds, ensure_ascii=False),
+                "selected_credential_id": existing_creds[0]["id"] if existing_creds else 0,
                 "link_auth_type": default_auth,
                 "link_auth_options": json.dumps(auth_options),
                 "link_session_id": False,
@@ -461,6 +546,107 @@ class UniomLinkWizard(models.TransientModel):
             if name in _PLATFORM_LABELS and entry.get("enabled", True):
                 available[name] = entry
         return available
+
+    def _fetch_existing_credentials(self, session, csrf_token):
+        """Fetch already-linked credentials from GET /platforms/credentials (best effort)."""
+        try:
+            response = self._mgmt_get(
+                "/platforms/credentials", session=session, csrf_token=csrf_token
+            ) or {}
+        except Exception:  # noqa: BLE001 - optional enhancement, must never break login
+            return []
+        if isinstance(response, dict):
+            raw = response.get("credentials") or response.get("items") or response.get("data") or []
+        elif isinstance(response, list):
+            raw = response
+        else:
+            raw = []
+        cleaned = []
+        for entry in raw:
+            if not isinstance(entry, dict):
+                continue
+            cred_id = entry.get("id") or entry.get("credential_id")
+            if not cred_id:
+                continue
+            try:
+                cred_id = int(cred_id)
+            except (TypeError, ValueError):
+                continue
+            platform = (entry.get("platform") or entry.get("platform_name") or "").strip().lower()
+            if platform and platform not in _PLATFORM_LABELS:
+                continue
+            status = (entry.get("status") or "active").strip().lower()
+            if status in ("revoked", "deleted", "disabled"):
+                continue
+            phone = entry.get("phone") or entry.get("phone_number") or ""
+            label = (
+                entry.get("display_name")
+                or entry.get("account_name")
+                or entry.get("username")
+                or phone
+                or ("%s #%s" % (_PLATFORM_LABELS.get(platform, platform or "Uniom"), cred_id))
+            )
+            cleaned.append(
+                {
+                    "id": cred_id,
+                    "platform": platform or "bale",
+                    "label": str(label),
+                    "phone": str(phone),
+                    "status": status,
+                }
+            )
+        return cleaned
+
+    def action_use_existing_credential(self):
+        """Skip messenger OTP by reusing an already-linked credential in Uniom."""
+        self.ensure_one()
+        if not self.mgmt_signed_in:
+            raise UserError(_("Sign in to Uniom first."))
+        try:
+            creds = json.loads(self.existing_credentials or "[]")
+        except (TypeError, ValueError):
+            creds = []
+        chosen = next(
+            (c for c in creds if isinstance(c, dict) and int(c.get("id", 0)) == int(self.selected_credential_id or 0)),
+            None,
+        )
+        if not chosen:
+            raise UserError(_("Pick one of your linked messenger accounts first."))
+        self.write(
+            {
+                "link_platform": chosen.get("platform") if chosen.get("platform") in _PLATFORM_LABELS else self.link_platform,
+                "link_credential_id": int(chosen["id"]),
+                "link_phone_display": chosen.get("phone") or chosen.get("label") or False,
+                "step": "done",
+                "link_message": _("Existing account selected. Name your API key to finish."),
+            }
+        )
+        return self._reopen_wizard()
+
+    def action_resend_link_otp(self):
+        """Resend the messenger OTP for an active linking session."""
+        self.ensure_one()
+        if not self.mgmt_signed_in or not self.link_session_id or not self.link_platform:
+            raise UserError(_("Start linking the messenger account first."))
+        session = self._management_session()
+        response = (
+            self._mgmt_post(
+                "/platforms/%s/link/otp/resend" % quote(self.link_platform, safe=""),
+                {"session_id": self.link_session_id},
+                session=session,
+                csrf_token=self.mgmt_csrf,
+            )
+            or {}
+        )
+        self._save_cookies(session)
+        self.write(
+            {
+                "link_otp": False,
+                "link_message": response.get("message")
+                or _("A new verification code was sent."),
+            }
+        )
+        return self._reopen_wizard()
 
     # ------------------------------------------------------------------
     # Step 3: link the messenger credential
@@ -707,7 +893,10 @@ class UniomLinkWizard(models.TransientModel):
         endpoint = info.get("api_endpoint") or (
             "/platforms/%s/link/bot" % quote(self.link_platform or "", safe="")
         )
-        body_field = "bot_token" if info.get("requires_bot_token") else "token"
+        body_field = (
+            info.get("api_body_field")
+            or ("bot_token" if info.get("requires_bot_token") else "token")
+        )
         response = (
             self._mgmt_post(
                 endpoint, {body_field: token},
@@ -945,6 +1134,8 @@ class UniomLinkWizard(models.TransientModel):
     SECRET_FIELDS = (
         "mgmt_cookies",
         "mgmt_csrf",
+        "uniom_otp",
+        "otp_client_id",
         "link_password",
         "link_otp",
         "link_bot_token",

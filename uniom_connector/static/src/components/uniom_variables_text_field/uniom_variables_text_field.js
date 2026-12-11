@@ -20,6 +20,14 @@ export class UniomVariablesTextField extends TextField {
         this.popover = usePopover(Tooltip, { animation: false, position: "left" });
     }
 
+    get addVariableLabel() {
+        return _t("variable");
+    }
+
+    get addVariableTitle() {
+        return _t("Insert variable");
+    }
+
     _onClickAddVariables() {
         const originalContent = this.textareaRef().value;
         const start = this.textareaRef().selectionStart;

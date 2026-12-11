@@ -8,11 +8,14 @@ Templates are rendered with Odoo's inline-template engine for the standard
 Variables tab.
 """
 
+import json
 import re
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.urls import urljoin as url_join
+
+from .uniom_tools import REPORT_BY_MODEL
 
 TEMPLATE_VARIABLE_RE = re.compile(r"\{\{([^{}]+)\}\}")
 NAMED_VARIABLE_VALUE_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$")
@@ -175,7 +178,7 @@ class UniomTemplate(models.Model):
     )
     lang_id = fields.Many2one(
         "res.lang",
-        string="Language",
+        string="Template Language",
         help="Optional: this template is picked when the customer speaks this "
         "language. Leave empty for the fallback template.",
     )
@@ -261,8 +264,7 @@ class UniomTemplate(models.Model):
     header_attachment_id = fields.Binary(
         string="Template Static Header",
         attachment=True,
-        help="Static image, video or document header. Stored for parity with "
-        "the WhatsApp template; the Uniom API currently sends text only.",
+        help="Static image, video or document attached automatically when sending with this template.",
     )
     report_id = fields.Many2one(
         "ir.actions.report",
@@ -735,43 +737,68 @@ class UniomTemplate(models.Model):
             )
         if not records:
             return {}
-        has_rows = bool(self._find_variables(self._full_body())) or bool(
-            self.variable_ids.filtered(
-                lambda line: not line.button_id
-                and line.line_type in ("header", "body", "footer")
-            )
-        )
-        if not has_rows:
-            text = self._full_body()
+        header_raw = self.header_text if self.header_type == "text" else ""
+        headers = self._render_section_for(header_raw, "header", records, use_demo=use_demo)
+        bodies = self._render_section_for(self.body or "", "body", records, use_demo=use_demo)
+        footers = self._render_section_for(self.footer_text or "", "footer", records, use_demo=use_demo)
+        rendered = {}
+        for record in records:
+            parts = [headers.get(record.id, ""), bodies.get(record.id, ""), footers.get(record.id, "")]
+            rendered[record.id] = "\n\n".join(part for part in parts if part)
+        return rendered
+
+    def _render_section_for(self, text, line_type, records, use_demo=False):
+        """Render one section safely without SSTI.
+
+        Custom placeholders (``{{1}}``, ``{{partner_id.name}}``) are shielded
+        with unique sentinel tokens before Odoo's ``inline_template`` engine
+        runs on any ``{{ object... }}`` expressions. Untrusted record values
+        substituted into those placeholders are therefore never re-evaluated
+        by the template engine.
+        """
+        if not text:
+            return {record.id: "" for record in records}
+        variables = self.variable_ids.filtered(
+            lambda line: not line.button_id and line.line_type == line_type
+        ).sorted("sequence")
+        var_by_name = {}
+        for variable in variables:
+            name = _placeholder_name(variable.placeholder)
+            if name and name not in var_by_name:
+                var_by_name[name] = variable
+        names = list(dict.fromkeys(list(var_by_name.keys()) + list(self._find_variables(text))))
+        if not names:
             return self._render_template(
                 text, self.model, records.ids, engine="inline_template"
             )
-        rendered = {}
+        # Shield custom placeholders before inline_template evaluation
+        token_prefix = "__UNIOM_VAR_%s_" % id(self)
+        shielded = text
+        tokens = []
+        for idx, name in enumerate(names):
+            token = "%s%s__" % (token_prefix, idx)
+            pattern = r"{{\s*%s\s*}}" % re.escape(name)
+            if re.search(pattern, shielded):
+                shielded = re.sub(pattern, token, shielded)
+                tokens.append((token, var_by_name.get(name)))
+        base_rendered = self._render_template(
+            shielded, self.model, records.ids, engine="inline_template"
+        )
+        result = {}
         for record in records:
-            text = self._expand_section(
-                self.header_text if self.header_type == "text" else "",
-                "header",
-                record,
-                use_demo=use_demo,
-            )
-            body = self._expand_section(
-                self.body, "body", record, use_demo=use_demo
-            )
-            footer = self._expand_section(
-                self.footer_text, "footer", record, use_demo=use_demo
-            )
-            text = "\n\n".join(part for part in (text, body, footer) if part)
-            rendered.update(
-                self._render_template(
-                    text, self.model, [record.id], engine="inline_template"
+            value_text = base_rendered.get(record.id, "")
+            for token, variable in tokens:
+                replacement = (
+                    variable._get_value(record, use_demo=use_demo)
+                    if variable
+                    else ""
                 )
-            )
-        return rendered
+                value_text = value_text.replace(token, replacement)
+            result[record.id] = value_text
+        return result
 
     def _expand_section(self, text, line_type, record, use_demo=False):
-        """Replace this section's mapped placeholders with the record values
-        and drop any that remain unmapped, so the inline engine only ever
-        sees Odoo expressions."""
+        """Replace this section's mapped placeholders with the record values."""
         if not text:
             return ""
         variables = self.variable_ids.filtered(
@@ -791,11 +818,101 @@ class UniomTemplate(models.Model):
             text = re.sub(r"{{\s*%s\s*}}" % re.escape(name), "", text)
         return text
 
+    def _render_demo_section(self, text, line_type):
+        """Render one section using variable sample values when no DB record exists."""
+        self.ensure_one()
+        if not text:
+            return ""
+        rendered = text
+        variables = self.variable_ids.filtered(
+            lambda line: not line.button_id and line.line_type == line_type
+        ).sorted("sequence")
+        for variable in variables:
+            name = _placeholder_name(variable.placeholder)
+            if not name:
+                continue
+            demo = variable.demo_value or name
+            rendered = re.sub(
+                r"{{\s*%s\s*}}" % re.escape(name),
+                lambda _m, val=demo: val,
+                rendered,
+            )
+        # Replace remaining {{ object.field }} expressions with clean sample markers
+        rendered = re.sub(
+            r"{{\s*object\.([a-zA-Z0-9_.]+)\s*}}",
+            lambda m: "[%s]" % m.group(1),
+            rendered,
+        )
+        return rendered
+
+    def _build_reply_markup(self, record=None):
+        """Convert template buttons into a Telegram-style inline_keyboard JSON."""
+        self.ensure_one()
+        if not self.button_ids:
+            return False
+        rows = []
+        for button in self.button_ids.sorted("sequence"):
+            label = (button.name or "").strip()
+            if not label:
+                continue
+            if button.button_type == "url" and button.website_url:
+                url = button.website_url.strip()
+                if button.url_type == "dynamic" and record:
+                    var = button.variable_ids[:1]
+                    if var:
+                        suffix = var._get_value(record, use_demo=False)
+                        if suffix:
+                            url = "%s%s" % (url.rstrip("/"), "/" + suffix.lstrip("/"))
+                rows.append([{"text": label, "url": url}])
+            elif button.button_type == "phone_number" and button.call_number:
+                rows.append(
+                    [{"text": "%s (%s)" % (label, button.call_number), "callback_data": button.call_number[:64]}]
+                )
+            else:
+                rows.append([{"text": label, "callback_data": label[:64]}])
+        if not rows:
+            return False
+        return json.dumps({"inline_keyboard": rows}, ensure_ascii=False)
+
+    def _get_report_ref(self):
+        """Return the allowlisted QWeb report reference for a document-header template."""
+        self.ensure_one()
+        if self.header_type == "document" and self.report_id and self.model:
+            return REPORT_BY_MODEL.get(self.model) or False
+        return False
+
+    def _create_header_attachment(self, message):
+        """Copy static header media onto a message record as a bound ir.attachment."""
+        self.ensure_one()
+        if self.header_type not in HEADER_MEDIA_TYPES or not self.header_attachment_id:
+            return False
+        source = self.env["ir.attachment"].sudo().search(
+            [
+                ("res_model", "=", self._name),
+                ("res_id", "=", self.id),
+                ("res_field", "=", "header_attachment_id"),
+            ],
+            limit=1,
+        )
+        if source and source.raw:
+            return self.env["ir.attachment"].create(
+                {
+                    "name": source.name or ("header_%s" % self.header_type),
+                    "raw": source.raw,
+                    "mimetype": source.mimetype
+                    or (
+                        "image/png"
+                        if self.header_type == "image"
+                        else ("video/mp4" if self.header_type == "video" else "application/pdf")
+                    ),
+                    "res_model": message._name,
+                    "res_id": message.id,
+                }
+            )
+        return False
+
     def action_preview(self):
         self.ensure_one()
-        records = self.env[self.model].search([], limit=1)
-        if not records:
-            raise UserError(_("Create at least one record of %s first.", self.model_id.name))
         return {
             "type": "ir.actions.act_window",
             "name": _("Template Preview"),
@@ -805,6 +922,9 @@ class UniomTemplate(models.Model):
             "target": "new",
             "context": {"default_template_id": self.id},
         }
+
+    def action_approve(self):
+        self.write({"status": "approved"})
 
     def action_reset_to_draft(self):
         self.write({"status": "draft"})

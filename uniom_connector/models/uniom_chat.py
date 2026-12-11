@@ -11,7 +11,7 @@ from markupsafe import Markup, escape
 
 from psycopg2 import IntegrityError
 
-from odoo import _, api, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.binary import BinaryBytes
 
@@ -83,6 +83,15 @@ class UniomChat(models.Model):
     last_message_seen_state = fields.Char(readonly=True)
     last_message_author = fields.Char(readonly=True)
     can_delete = fields.Boolean(compute="_compute_can_delete")
+    is_pinned = fields.Boolean(default=False, index=True, help="Pin this conversation to the top of the list.")
+    is_muted = fields.Boolean(default=False, help="Mute desktop/sound notifications for this conversation.")
+    is_archived = fields.Boolean(default=False, index=True, help="Move this conversation to Archived chats.")
+    can_post = fields.Boolean(
+        default=True,
+        help="Whether the connected account can send messages or posts in this conversation.",
+    )
+    messenger_bio = fields.Text(help="Profile bio or channel/group description reported by the gateway.")
+    member_count = fields.Integer(help="Member or subscriber count reported by the gateway.")
     last_seen_label = fields.Char(help="Verbatim last-activity label from the gateway.")
     last_seen_at = fields.Datetime()
     last_seen_is_exact = fields.Boolean(default=False)
@@ -94,8 +103,8 @@ class UniomChat(models.Model):
     last_message_attachment_id = fields.Many2one(
         "ir.attachment",
         string="Last Message Attachment",
-        compute="_compute_last_message_attachment",
-        compute_sudo=True,
+        ondelete="set null",
+        readonly=True,
     )
     discuss_channel_id = fields.Many2one(
         "discuss.channel",
@@ -116,10 +125,13 @@ class UniomChat(models.Model):
     # ------------------------------------------------------------------
     # Computes
     # ------------------------------------------------------------------
-    @api.depends("partner_id.name", "messenger_title", "chat_id")
+    @api.depends("partner_id.name", "messenger_title", "chat_id", "chat_type")
     def _compute_display_name(self):
         for chat in self:
-            chat.display_name = chat.partner_id.name or chat.messenger_title or chat.chat_id
+            if chat.chat_type in ("group", "supergroup", "channel"):
+                chat.display_name = chat.messenger_title or chat.chat_id
+            else:
+                chat.display_name = chat.partner_id.name or chat.messenger_title or chat.chat_id
 
     # searching display_name uses the inherited _search_display_name, which
     # ORs the fields below for positive operators and ANDs them for negative
@@ -130,9 +142,10 @@ class UniomChat(models.Model):
         for chat in self:
             chat.can_delete = is_manager
 
-    @api.depends("messenger_photo", "messenger_photo_url", "partner_id", "partner_id.image_1920")
+    @api.depends("messenger_photo", "messenger_photo_url", "partner_id", "partner_id.image_1920", "chat_type")
     def _compute_avatar_url(self):
         for chat in self:
+            is_group_or_channel = chat.chat_type in ("group", "supergroup", "channel")
             if chat.messenger_photo:
                 chat.avatar_url = "/web/image/uniom.chat/%s/messenger_photo" % chat.id
             elif chat.messenger_photo_url:
@@ -140,7 +153,7 @@ class UniomChat(models.Model):
                 # The avatar controller fetches, validates and caches it
                 # server-side, then streams the bytes from our own origin.
                 chat.avatar_url = "/uniom/avatar/%s" % chat.id
-            elif chat.partner_id and chat.partner_id.image_1920:
+            elif not is_group_or_channel and chat.partner_id and chat.partner_id.image_1920:
                 chat.avatar_url = "/web/image/res.partner/%s/image_128" % chat.partner_id.id
             else:
                 # no photo anywhere: client renders the initial-letter
@@ -164,26 +177,6 @@ class UniomChat(models.Model):
                 counts[chat.id] = count
         for chat in self:
             chat.unread_count = counts.get(chat.id, 0)
-
-    def _compute_last_message_attachment(self):
-        if not self:
-            return
-        latest = {}
-        messages = (
-            self.env["uniom.message"]
-            .sudo()
-            .search(
-                [
-                    ("chat_session_id", "in", self.ids),
-                    ("attachment_id", "!=", False),
-                ],
-                order="date_sent desc, id desc",
-            )
-        )
-        for message in messages:
-            latest.setdefault(message.chat_session_id.id, message.attachment_id)
-        for chat in self:
-            chat.last_message_attachment_id = latest.get(chat.id)
 
     @api.depends("message_ids")
     def _compute_message_count(self):
@@ -223,7 +216,11 @@ class UniomChat(models.Model):
                     ],
                     limit=1,
                 )
-        if message.partner_id and not chat.partner_id:
+        if (
+            message.partner_id
+            and not chat.partner_id
+            and chat.chat_type not in ("group", "supergroup", "channel")
+        ):
             chat.partner_id = message.partner_id
         return chat
 
@@ -245,15 +242,68 @@ class UniomChat(models.Model):
                 "last_message_author": (
                     message.sender_name
                     if message.direction == "in"
-                    else self.env.user.name
+                    else (self.env.user.name if self.env.uid else "")
                 ) or "",
+                "last_message_attachment_id": message.attachment_id.id or False,
             }
         )
+
+    def _recompute_last_message(self):
+        """Recompute sidebar preview fields after deleting or hiding a message."""
+        for chat in self:
+            latest = self.env["uniom.message"].sudo().search(
+                [
+                    ("chat_session_id", "=", chat.id),
+                    ("deleted_on_messenger", "=", False),
+                ],
+                order="date_sent desc, id desc",
+                limit=1,
+            )
+            if latest:
+                chat.write(
+                    {
+                        "last_message_date": latest.date_sent or latest.create_date,
+                        "last_message_preview": (latest.body or "")[:64],
+                        "last_message_kind": latest.message_kind or "text",
+                        "last_message_direction": latest.direction or "out",
+                        "last_message_state": latest.state or "sent",
+                        "last_message_seen_state": latest.seen_state or "unknown",
+                        "last_message_author": (
+                            latest.sender_name
+                            if latest.direction == "in"
+                            else (latest.create_uid.name if latest.create_uid else "")
+                        ) or "",
+                        "last_message_attachment_id": latest.attachment_id.id or False,
+                    }
+                )
+            else:
+                chat.write(
+                    {
+                        "last_message_date": False,
+                        "last_message_preview": "",
+                        "last_message_kind": False,
+                        "last_message_direction": False,
+                        "last_message_state": False,
+                        "last_message_seen_state": False,
+                        "last_message_author": "",
+                        "last_message_attachment_id": False,
+                    }
+                )
+        return True
 
     # ------------------------------------------------------------------
     # Reply from the thread view / chat dashboard
     # ------------------------------------------------------------------
-    def _queue_outbound(self, body, attachment=None, reply_to=None, message_kind=None):
+    def _queue_outbound(
+        self,
+        body,
+        attachment=None,
+        reply_to=None,
+        message_kind=None,
+        parse_mode=None,
+        entities_json=None,
+        disable_notification=False,
+    ):
         """Queue one outbound message through this conversation and attempt
         immediate delivery. Returns the uniom.message record."""
         self.ensure_one()
@@ -262,18 +312,30 @@ class UniomChat(models.Model):
             raise UserError(
                 _("This conversation has an invalid destination: %s", self.chat_id)
             )
+        is_group_or_channel = self.chat_type in ("group", "supergroup", "channel")
+        partner = False if is_group_or_channel else self.partner_id
         values = {
             "connection_id": self.connection_id.id,
             "chat_session_id": self.id,
             "direction": "out",
             "state": "outgoing",
             "chat_id": chat_id,
-            "partner_id": self.partner_id.id,
+            "partner_id": partner.id if partner else False,
             "body": body,
-            "record_res_model": "res.partner",
-            "record_res_id": self.partner_id.id,
-            "record_name": self.partner_id.name,
+            "record_res_model": "res.partner" if partner else False,
+            "record_res_id": partner.id if partner else False,
+            "record_name": partner.name if partner else False,
         }
+        if parse_mode in ("HTML", "Markdown", "MarkdownV2"):
+            values["parse_mode"] = parse_mode
+        if entities_json:
+            values["entities_json"] = (
+                entities_json
+                if isinstance(entities_json, str)
+                else json.dumps(entities_json, ensure_ascii=False, default=str)[:16000]
+            )
+        if disable_notification:
+            values["disable_notification"] = True
         if reply_to:
             replied = self.env["uniom.message"].browse(int(reply_to)).exists()
             if replied and replied.chat_session_id == self:
@@ -284,8 +346,12 @@ class UniomChat(models.Model):
                     {
                         "reply_to_preview": (replied.body or "")[:140],
                         "reply_to_author": (
-                            replied.partner_id.name if replied.direction == "in"
-                            else self.env.user.name
+                            replied.sender_name
+                            or (
+                                replied.partner_id.name
+                                if replied.direction == "in"
+                                else self.env.user.name
+                            )
                         ),
                         "reply_to_direction": replied.direction,
                     }
@@ -304,8 +370,6 @@ class UniomChat(models.Model):
         if attachment:
             # re-link the picked file to the message row, so permissions and
             # cleanup follow the message log instead of the source record.
-            # No sudo: the caller validated ownership, and the user owns the
-            # message row just created.
             attachment.write({"res_model": "uniom.message", "res_id": message.id})
         message._send_message()
         return message
@@ -325,17 +389,37 @@ class UniomChat(models.Model):
         )
         return "left" if side == "left" else "right"
 
-    def action_send_dashboard_reply(self, body, reply_to_message_id=None):
+    def action_send_dashboard_reply(
+        self,
+        body,
+        reply_to_message_id=None,
+        parse_mode=None,
+        entities=None,
+        disable_notification=False,
+    ):
         """Send one reply from the OWL chat dashboard (client action)."""
         self.ensure_one()
         body = (body or "").strip()
         if not body:
             raise UserError(_("Write a reply first."))
-        message = self._queue_outbound(body, reply_to=reply_to_message_id)
-        return message.read(["state", "error_message"])[0]
+        message = self._queue_outbound(
+            body,
+            reply_to=reply_to_message_id,
+            parse_mode=parse_mode,
+            entities_json=entities,
+            disable_notification=bool(disable_notification),
+        )
+        return message.read(["state", "error_message", "entities_json"])[0]
 
     def action_send_dashboard_attachment(
-        self, attachment_id, caption="", reply_to_message_id=None, message_kind=None
+        self,
+        attachment_id,
+        caption="",
+        reply_to_message_id=None,
+        message_kind=None,
+        disable_notification=False,
+        parse_mode=None,
+        entities=None,
     ):
         """Send a file from the OWL chat dashboard (client action)."""
         self.ensure_one()
@@ -362,6 +446,9 @@ class UniomChat(models.Model):
             attachment=attachment,
             reply_to=reply_to_message_id,
             message_kind=message_kind if message_kind in ("voice", "audio") else None,
+            parse_mode=parse_mode,
+            entities_json=entities,
+            disable_notification=bool(disable_notification),
         )
         return message.read(["state", "error_message"])[0]
 
@@ -553,7 +640,7 @@ class UniomChat(models.Model):
                 raise UserError(_("Write a reply first."))
             if not canonicalize_chat_id(chat.chat_id):
                 raise UserError(
-                    _("This conversation has an invalid destination: %s"), chat.chat_id
+                    _("This conversation has an invalid destination: %s", chat.chat_id)
                 )
         sent = failed = 0
         for chat in self:
@@ -659,7 +746,19 @@ class UniomChat(models.Model):
         access, so company scoping mirrors the uniom.* record rules.
         """
         self.ensure_one()
-        channel = self.discuss_channel_id.exists()
+        if not self.env.uid:
+            company = self.company_id or self.env["res.company"].sudo().search([], limit=1)
+            self = self.with_user(SUPERUSER_ID)
+            if company:
+                self = self.with_company(company)
+        else:
+            self.check_access("read")
+        self_sudo = self.sudo()
+        if not self_sudo.env.company:
+            company = self_sudo.company_id or self_sudo.env["res.company"].sudo().search([], limit=1)
+            if company:
+                self_sudo = self_sudo.with_company(company)
+        channel = self_sudo.discuss_channel_id.exists()
         if channel:
             if not channel.is_uniom_mirror:
                 # a pre-existing/foreign channel must never be hijacked into
@@ -667,38 +766,38 @@ class UniomChat(models.Model):
                 raise UserError(
                     _("The linked Discuss channel is not a Uniom mirror.")
                 )
-            self._sync_discuss_channel(channel)
+            self_sudo._sync_discuss_channel(channel)
             return channel
         # has_group (not a groups_id domain): resolves implied groups and
         # survives the 19.0 groups_id field rename
-        users = self.env["res.users"].search([]).filtered(
+        users = self_sudo.env["res.users"].search([]).filtered(
             lambda u: u.has_group("uniom_connector.group_uniom_user")
         )
-        if self.company_id:
+        if self_sudo.company_id:
             users = users.filtered(
-                lambda u: not u.company_ids or self.company_id in u.company_ids
+                lambda u: not u.company_ids or self_sudo.company_id in u.company_ids
             )
         members = users.mapped("partner_id")
-        if self.partner_id:
-            members |= self.partner_id
-        channel = self.env["discuss.channel"].create(
+        if self_sudo.partner_id:
+            members |= self_sudo.partner_id
+        channel = self_sudo.env["discuss.channel"].create(
             {
-                "name": self._discuss_channel_name(),
+                "name": self_sudo._discuss_channel_name(),
                 "channel_type": "group",
-                "image_128": self._discuss_channel_avatar(),
+                "image_128": self_sudo._discuss_channel_avatar(),
                 "channel_member_ids": [(0, 0, {"partner_id": p.id}) for p in members],
                 "is_uniom_mirror": True,
                 "description": "%s chat %s — replies here are sent via %s"
                 % (
-                    self._platform_label(),
-                    "@%s" % self.messenger_username
-                    if self.messenger_username
-                    else self.chat_id,
-                    self.connection_id.name,
+                    self_sudo._platform_label(),
+                    "@%s" % self_sudo.messenger_username
+                    if self_sudo.messenger_username
+                    else self_sudo.chat_id,
+                    self_sudo.connection_id.name,
                 ),
             }
         )
-        self.write({"discuss_channel_id": channel.id})
+        self_sudo.write({"discuss_channel_id": channel.id})
         return channel
 
     def _platform_label(self):
@@ -721,6 +820,10 @@ class UniomChat(models.Model):
     def _discuss_channel_avatar(self):
         """Channel avatar: contact photo, else the platform brand icon."""
         self.ensure_one()
+        if self.chat_type in ("group", "supergroup", "channel"):
+            if self.messenger_photo:
+                return self.messenger_photo
+            return self._platform_icon_bytes()
         if self.partner_id and self.partner_id.image_1920:
             return self.partner_id.image_1920
         return self._platform_icon_bytes()
@@ -785,7 +888,7 @@ class UniomChat(models.Model):
     def _expected_discuss_members(self):
         """Partner ids allowed to read this mirror right now."""
         self.ensure_one()
-        users = self.env["res.users"].search([("active", "=", True)]).filtered(
+        users = self.env["res.users"].sudo().search([("active", "=", True)]).filtered(
             lambda u: u.has_group("uniom_connector.group_uniom_user")
         )
         if self.company_id:
@@ -868,13 +971,22 @@ class UniomChat(models.Model):
         """
         self.ensure_one()
         try:
-            channel = self._ensure_discuss_channel()
+            chat_env = self
+            if not chat_env.env.uid:
+                company = chat_env.company_id or chat_env.env["res.company"].sudo().search([], limit=1)
+                chat_env = chat_env.with_user(SUPERUSER_ID)
+                if company:
+                    chat_env = chat_env.with_company(company)
+            channel = chat_env._ensure_discuss_channel()
             if message.direction == "in" and message.partner_id:
                 author = message.partner_id.id
             elif message.create_uid and not message.create_uid._is_public():
                 author = message.create_uid.partner_id.id
+            elif chat_env.env.user and chat_env.env.user.partner_id:
+                author = chat_env.env.user.partner_id.id
             else:
-                author = self.env.user.partner_id.id
+                root = chat_env.env.ref("base.partner_root", raise_if_not_found=False)
+                author = root.id if root else False
             # media must survive the mirror: post the messenger file as a
             # real Discuss attachment instead of only its text label
             attachments = []
@@ -928,19 +1040,24 @@ class UniomChat(models.Model):
             if root and author.id == root.id:
                 # OdooBot is internal but must never talk to contacts
                 return False
-            user = self.env["res.users"].search(
+            user = self.env["res.users"].sudo().search(
                 [("partner_id", "=", author.id)], limit=1
             )
             if not user or not user._is_internal():
                 return False
+            if not user.has_group("uniom_connector.group_uniom_user"):
+                return False
+            if self.company_id and user.company_ids and self.company_id not in user.company_ids:
+                return False
             from .discuss_channel import _html_to_text
 
             body = _html_to_text(discuss_message.body)
-            files = self.env["ir.attachment"]
+            user_chat = self.sudo(False).with_user(user).with_context(uniom_mirror_origin=True)
+            files = user_chat.env["ir.attachment"]
             for source in discuss_message.attachment_ids:
                 if not source.raw:
                     continue
-                files |= self.env["ir.attachment"].create(
+                files |= user_chat.env["ir.attachment"].create(
                     {
                         "name": source.name or "file",
                         "raw": source.raw,
@@ -951,14 +1068,13 @@ class UniomChat(models.Model):
                 )
             if not body and not files:
                 return False
-            chat = self.with_context(uniom_mirror_origin=True)
             if not files:
-                chat._queue_outbound(body)
+                user_chat._queue_outbound(body)
                 return True
             # one messenger message per file; the typed text becomes the
             # caption of the first one, exactly like the dashboard composer
             for index, attachment in enumerate(files):
-                chat._queue_outbound(
+                user_chat._queue_outbound(
                     body if index == 0 else "", attachment=attachment
                 )
         except Exception:  # noqa: BLE001 - never break the Discuss composer
@@ -1017,19 +1133,45 @@ class UniomChat(models.Model):
             except (TypeError, ValueError):
                 payload["message_id"] = latest.uniom_message_id
         try:
-            self.connection_id.sudo()._call("markChatRead", payload)
-        except Exception:  # noqa: BLE001 - read receipts are best effort
+            self.connection_id.sudo()._call("markChatRead", payload, timeout=(3, 5))
+        except UniomAPIError as error:
+            if error.transient:
+                _logger.debug("Uniom: markChatRead transient error for chat %s", self.id)
+                return True
             # some platforms refuse an explicit high-water mark but accept
             # the whole-chat receipt: retry without message_id once
-            try:
-                self.connection_id.sudo()._call(
-                    "markChatRead", {"chat_id": self.chat_id}
-                )
-            except Exception:  # noqa: BLE001 - badge is already cleared locally
-                _logger.debug(
-                    "Uniom: markChatRead failed for chat %s", self.id, exc_info=True
-                )
+            if "message_id" in payload:
+                try:
+                    self.connection_id.sudo()._call(
+                        "markChatRead", {"chat_id": self.chat_id}, timeout=(3, 5)
+                    )
+                except Exception:  # noqa: BLE001 - badge is already cleared locally
+                    _logger.debug(
+                        "Uniom: markChatRead failed for chat %s", self.id, exc_info=True
+                    )
+        except Exception:  # noqa: BLE001 - read receipts are best effort
+            _logger.debug(
+                "Uniom: markChatRead failed for chat %s", self.id, exc_info=True
+            )
         return True
+
+    def action_toggle_pin_chat(self):
+        """Toggle pinned state for this conversation (client RPC)."""
+        self.ensure_one()
+        self.write({"is_pinned": not self.is_pinned})
+        return {"is_pinned": self.is_pinned}
+
+    def action_toggle_mute_chat(self):
+        """Toggle mute state for this conversation (client RPC)."""
+        self.ensure_one()
+        self.write({"is_muted": not self.is_muted})
+        return {"is_muted": self.is_muted}
+
+    def action_toggle_archive_chat(self):
+        """Toggle archive state for this conversation (client RPC)."""
+        self.ensure_one()
+        self.write({"is_archived": not self.is_archived})
+        return {"is_archived": self.is_archived}
 
     def action_sync_presence(self):
         """Refresh last-seen/last-activity from the gateway (best effort)."""
@@ -1147,35 +1289,509 @@ class UniomChat(models.Model):
         return True
 
     def action_sync_pinned(self):
-        """Mirror the messenger's pinned message (getChat.pinned_message)."""
+        """Mirror the messenger's pinned message, posting permission, and chat metadata (getChat)."""
         self.ensure_one()
         try:
             chat = (
                 self.connection_id.sudo()._call(
-                    "getChat", {"chat_id": self.chat_id}
+                    "getChat", {"chat_id": self.chat_id}, timeout=(3, 6)
                 )
                 or {}
             )
         except Exception:  # noqa: BLE001 - pins are cosmetic
             _logger.info("Uniom: pinned sync failed for chat %s", self.id, exc_info=True)
-            return True
+            return {"changed": False, "can_post": self.can_post}
+        changed = False
+        if isinstance(chat, dict):
+            meta_updates = {}
+            bio = chat.get("description") or chat.get("bio") or ""
+            if bio and bio != (self.messenger_bio or ""):
+                meta_updates["messenger_bio"] = bio
+            count = (
+                chat.get("member_count")
+                or chat.get("members_count")
+                or chat.get("subscribers_count")
+                or chat.get("participants_count")
+            )
+            if isinstance(count, int) and count >= 0 and count != self.member_count:
+                meta_updates["member_count"] = count
+            # Determine posting capability for channels & restricted groups
+            new_can_post = self.can_post
+            perms = chat.get("permissions") if isinstance(chat.get("permissions"), dict) else {}
+            if "can_post" in chat:
+                new_can_post = bool(chat.get("can_post"))
+            elif "can_send_messages" in perms:
+                new_can_post = bool(perms.get("can_send_messages"))
+            elif self.chat_type == "channel" and chat.get("type") == "channel":
+                if chat.get("invite_link"):
+                    new_can_post = True
+                else:
+                    # Check membership status when own user id is known
+                    own_id = self.connection_id.sudo()._own_user_id()
+                    if own_id:
+                        try:
+                            member = self.connection_id.sudo()._call(
+                                "getChatMember",
+                                {"chat_id": self.chat_id, "user_id": own_id},
+                                timeout=(3, 5),
+                            ) or {}
+                            status = (member.get("status") or "").lower()
+                            if status == "creator":
+                                new_can_post = True
+                            elif status == "administrator":
+                                new_can_post = member.get("can_post_messages", True) is not False
+                            else:
+                                new_can_post = False
+                        except Exception:  # noqa: BLE001 - INVALID_AUTH on Rubika/Bale means non-admin
+                            new_can_post = False
+                    else:
+                        has_out = bool(
+                            self.env["uniom.message"].sudo().search_count(
+                                [("chat_session_id", "=", self.id), ("direction", "=", "out")],
+                                limit=1,
+                            )
+                        )
+                        new_can_post = has_out
+            if new_can_post != self.can_post:
+                meta_updates["can_post"] = new_can_post
+            if meta_updates:
+                self.write(meta_updates)
+                changed = True
         pinned = chat.get("pinned_message") if isinstance(chat, dict) else None
         pinned_id = pinned.get("message_id") if isinstance(pinned, dict) else None
         pinned_id = str(pinned_id) if pinned_id is not None else False
-        messages = self.message_ids.filtered(lambda message: message.is_pinned)
+        currently_pinned = self.message_ids.filtered(lambda message: message.is_pinned)
         if not pinned_id:
             # platforms that do not report pinned_message keep the local
             # pin set by action_toggle_pin instead of clearing it silently
-            return False
-        target = messages.filtered(
+            return {"changed": changed, "can_post": self.can_post}
+        target = self.message_ids.filtered(
             lambda message: message.uniom_message_id == pinned_id
         )[:1]
-        (messages - target)._backend_write({"is_pinned": False, "pinned_at": False})
+        to_unpin = currently_pinned - target
+        if to_unpin:
+            to_unpin._backend_write({"is_pinned": False, "pinned_at": False})
+            changed = True
         if target and not target.is_pinned:
             target._backend_write(
                 {"is_pinned": True, "pinned_at": fields.Datetime.now()}
             )
-        return True
+            changed = True
+        return {
+            "changed": changed,
+            "can_post": self.can_post,
+            "pinned_message_id": target.id if target else False,
+        }
+
+    # ------------------------------------------------------------------
+    # Single-RPC dashboard snapshots & global search
+    # ------------------------------------------------------------------
+    _SIDEBAR_FIELDS = [
+        "display_name",
+        "chat_id",
+        "chat_type",
+        "platform",
+        "partner_id",
+        "connection_id",
+        "messenger_title",
+        "messenger_username",
+        "messenger_photo_url",
+        "avatar_url",
+        "last_message_preview",
+        "last_message_author",
+        "last_message_seen_state",
+        "last_message_direction",
+        "last_message_state",
+        "can_delete",
+        "last_message_date",
+        "last_message_kind",
+        "last_message_attachment_id",
+        "unread_count",
+        "last_seen_label",
+        "last_seen_at",
+        "last_seen_is_exact",
+        "presence_updated_at",
+        "is_pinned",
+        "is_muted",
+        "is_archived",
+        "messenger_bio",
+        "member_count",
+        "can_post",
+    ]
+
+    _THREAD_FIELDS = [
+        "direction",
+        "body",
+        "message_kind",
+        "state",
+        "error_message",
+        "date_sent",
+        "date_edited",
+        "edit_count",
+        "seen_state",
+        "seen_count",
+        "views_count",
+        "deleted_on_messenger",
+        "create_date",
+        "uniom_message_id",
+        "uniom_update_id",
+        "is_read",
+        "attachment_id",
+        "attachment_ids",
+        "chat_session_id",
+        "reply_to_uniom_id",
+        "reply_to_preview",
+        "reply_to_author",
+        "reply_to_direction",
+        "sender_name",
+        "sender_username",
+        "forward_from_name",
+        "is_pinned",
+        "pinned_at",
+        "entities_json",
+        "poll_question",
+        "poll_options_json",
+        "latitude",
+        "longitude",
+        "contact_name",
+        "contact_phone",
+        "disable_notification",
+    ]
+
+    @api.model
+    def get_sidebar_snapshot(
+        self, connection_id=False, filter_key="all", search="", limit=150
+    ):
+        """Return sidebar chats, archived chats, folder counts & failed ids in one RPC."""
+        try:
+            limit = max(1, min(int(limit or 150), 300))
+        except (TypeError, ValueError):
+            limit = 150
+        base_domain = []
+        if connection_id:
+            try:
+                base_domain.append(("connection_id", "=", int(connection_id)))
+            except (TypeError, ValueError):
+                pass
+        # Unfiltered folder counts (single lightweight _read_group!)
+        counts = {"all": 0, "private": 0, "group": 0, "channel": 0, "unread": 0, "archived": 0}
+        unread_counts = {"all": 0, "private": 0, "group": 0, "channel": 0}
+        groups = self._read_group(
+            base_domain,
+            groupby=["chat_type", "is_archived"],
+            aggregates=["__count", "unread_count:sum"],
+        )
+        for chat_type, is_archived, row_count, unread_sum in groups:
+            unread_sum = int(unread_sum or 0)
+            if is_archived:
+                counts["archived"] += row_count
+                continue
+            counts["all"] += row_count
+            unread_counts["all"] += unread_sum
+            if chat_type in ("private", "unknown", False):
+                counts["private"] += row_count
+                unread_counts["private"] += unread_sum
+            elif chat_type in ("group", "supergroup"):
+                counts["group"] += row_count
+                unread_counts["group"] += unread_sum
+            elif chat_type == "channel":
+                counts["channel"] += row_count
+                unread_counts["channel"] += unread_sum
+        counts["unread"] = self.search_count(
+            base_domain + [("is_archived", "=", False), ("unread_count", ">", 0)]
+        )
+
+        # Build filtered domain
+        query = (search or "").strip()
+        search_domain = []
+        if query:
+            search_domain = [
+                "|", "|", "|",
+                ("partner_id.name", "ilike", query),
+                ("messenger_title", "ilike", query),
+                ("chat_id", "ilike", query),
+                ("last_message_preview", "ilike", query),
+            ]
+        active_domain = list(base_domain) + [("is_archived", "=", False)] + search_domain
+        if filter_key == "unread":
+            active_domain.append(("unread_count", ">", 0))
+        elif filter_key == "private":
+            active_domain.append(("chat_type", "in", ["private", "unknown"]))
+        elif filter_key == "group":
+            active_domain.append(("chat_type", "in", ["group", "supergroup"]))
+        elif filter_key == "channel":
+            active_domain.append(("chat_type", "=", "channel"))
+
+        order = "is_pinned desc, last_message_date desc nulls last, id desc"
+        chats = self.search_read(
+            active_domain, self._SIDEBAR_FIELDS, limit=limit, order=order
+        )
+        archived_domain = list(base_domain) + [("is_archived", "=", True)] + search_domain
+        archived_chats = self.search_read(
+            archived_domain, self._SIDEBAR_FIELDS, limit=limit, order=order
+        )
+        failed_chat_ids = self.env["uniom.message"].get_failed_chat_ids(limit=200)
+        return {
+            "chats": chats,
+            "archived_chats": archived_chats,
+            "counts": counts,
+            "unread_counts": unread_counts,
+            "total_unread": unread_counts["all"],
+            "failed_chat_ids": failed_chat_ids,
+        }
+
+    def get_thread_page(
+        self, limit=60, before_id=False, before_date=False, around_message_id=False
+    ):
+        """Return one thread page with inline attachment metadata + all chat pins in one RPC."""
+        self.ensure_one()
+        try:
+            limit = max(1, min(int(limit or 60), 200))
+        except (TypeError, ValueError):
+            limit = 60
+        Message = self.env["uniom.message"]
+        base_domain = [("chat_session_id", "=", self.id)]
+        has_more_older = False
+        has_more_newer = False
+        if around_message_id:
+            try:
+                target_id = int(around_message_id)
+            except (TypeError, ValueError):
+                target_id = 0
+            target = Message.search(
+                base_domain + [("id", "=", target_id)], limit=1
+            ) if target_id else Message
+            if target:
+                half = max(10, limit // 2)
+                if target.date_sent:
+                    anchor_date = target.date_sent
+                    older_domain = base_domain + [
+                        "|",
+                        ("date_sent", "<", anchor_date),
+                        "&", ("date_sent", "=", anchor_date), ("id", "<=", target.id),
+                    ]
+                    newer_domain = base_domain + [
+                        "|", "|",
+                        ("date_sent", "=", False),
+                        ("date_sent", ">", anchor_date),
+                        "&", ("date_sent", "=", anchor_date), ("id", ">", target.id),
+                    ]
+                else:
+                    older_domain = base_domain + [
+                        "|",
+                        ("date_sent", "!=", False),
+                        "&", ("date_sent", "=", False), ("id", "<=", target.id),
+                    ]
+                    newer_domain = base_domain + [
+                        ("date_sent", "=", False),
+                        ("id", ">", target.id),
+                    ]
+                older_rows = Message.search_read(
+                    older_domain,
+                    self._THREAD_FIELDS,
+                    limit=half + 1,
+                    order="date_sent desc, id desc",
+                )
+                has_more_older = len(older_rows) > half
+                older_rows = older_rows[:half]
+                newer_rows = Message.search_read(
+                    newer_domain,
+                    self._THREAD_FIELDS,
+                    limit=half + 1,
+                    order="date_sent asc, id asc",
+                )
+                has_more_newer = len(newer_rows) > half
+                newer_rows = newer_rows[:half]
+                rows = list(reversed(older_rows)) + newer_rows
+            else:
+                rows = []
+        else:
+            domain = list(base_domain)
+            if before_date and before_id:
+                try:
+                    bid = int(before_id)
+                except (TypeError, ValueError):
+                    bid = 0
+                domain += [
+                    "|",
+                    ("date_sent", "<", before_date),
+                    "&", ("date_sent", "=", before_date), ("id", "<", bid),
+                ]
+            elif before_id:
+                try:
+                    domain.append(("id", "<", int(before_id)))
+                except (TypeError, ValueError):
+                    pass
+            fetched = Message.search_read(
+                domain,
+                self._THREAD_FIELDS,
+                limit=limit + 1,
+                order="date_sent desc, id desc",
+            )
+            has_more_older = len(fetched) > limit
+            rows = list(reversed(fetched[:limit]))
+
+        # Fetch all pinned messages for this chat (not limited to current page!)
+        pinned_rows = Message.search_read(
+            base_domain + [("is_pinned", "=", True), ("deleted_on_messenger", "=", False)],
+            [
+                "id",
+                "uniom_message_id",
+                "body",
+                "message_kind",
+                "date_sent",
+                "create_date",
+                "sender_name",
+                "direction",
+                "attachment_id",
+                "attachment_ids",
+                "pinned_at",
+            ],
+            limit=50,
+            order="pinned_at desc nulls last, date_sent desc, id desc",
+        )
+
+        # Collect all referenced attachment IDs and read them inline in ONE query
+        att_ids = set()
+        for row in rows + pinned_rows:
+            att = row.get("attachment_id")
+            if isinstance(att, (list, tuple)) and att:
+                att_ids.add(att[0])
+            elif isinstance(att, int) and att:
+                att_ids.add(att)
+            for aid in row.get("attachment_ids") or []:
+                if isinstance(aid, int):
+                    att_ids.add(aid)
+        attachments = {}
+        if att_ids:
+            for att in self.env["ir.attachment"].sudo().search_read(
+                [("id", "in", list(att_ids))], ["name", "mimetype", "file_size"]
+            ):
+                attachments[att["id"]] = att
+
+        chat_info = self.read(self._SIDEBAR_FIELDS)[0]
+        return {
+            "messages": rows,
+            "attachments": attachments,
+            "pinned_messages": pinned_rows,
+            "has_more_older": has_more_older,
+            "has_more_newer": has_more_newer,
+            "chat": chat_info,
+        }
+
+    @api.model
+    def search_global(self, query="", tab="messages", connection_id=False, limit=40):
+        """Splus LeftSearch global query across chats, messages, media, files, and links."""
+        try:
+            limit = max(1, min(int(limit or 40), 100))
+        except (TypeError, ValueError):
+            limit = 40
+        q = (query or "").strip()
+        chat_domain = []
+        if connection_id:
+            try:
+                chat_domain.append(("connection_id", "=", int(connection_id)))
+            except (TypeError, ValueError):
+                pass
+        if tab == "chats":
+            if q:
+                chat_domain += [
+                    "|", "|", "|",
+                    ("partner_id.name", "ilike", q),
+                    ("messenger_title", "ilike", q),
+                    ("messenger_username", "ilike", q),
+                    ("chat_id", "ilike", q),
+                ]
+            chats = self.search_read(
+                chat_domain,
+                self._SIDEBAR_FIELDS,
+                limit=limit,
+                order="last_message_date desc nulls last, id desc",
+            )
+            return {"tab": "chats", "items": chats}
+
+        Message = self.env["uniom.message"]
+        msg_domain = [("deleted_on_messenger", "=", False), ("chat_session_id", "!=", False)]
+        if connection_id:
+            try:
+                msg_domain.append(("connection_id", "=", int(connection_id)))
+            except (TypeError, ValueError):
+                pass
+        if tab == "media":
+            msg_domain.append(("message_kind", "in", ["photo", "video"]))
+            if q:
+                msg_domain.append(("body", "ilike", q))
+        elif tab == "files":
+            msg_domain.append(("message_kind", "in", ["document", "audio", "voice"]))
+            if q:
+                msg_domain += [
+                    "|",
+                    ("body", "ilike", q),
+                    ("attachment_id.name", "ilike", q),
+                ]
+        elif tab == "links":
+            msg_domain += ["|", ("body", "ilike", "http://"), ("body", "ilike", "https://")]
+            if q:
+                msg_domain.append(("body", "ilike", q))
+        else:
+            # messages tab
+            if not q:
+                return {"tab": "messages", "items": []}
+            msg_domain.append(("body", "ilike", q))
+
+        rows = Message.search_read(
+            msg_domain,
+            [
+                "id",
+                "chat_session_id",
+                "body",
+                "message_kind",
+                "direction",
+                "sender_name",
+                "date_sent",
+                "create_date",
+                "attachment_id",
+                "attachment_ids",
+            ],
+            limit=limit,
+            order="date_sent desc, id desc",
+        )
+        chat_ids = list({r["chat_session_id"][0] for r in rows if r.get("chat_session_id")})
+        chat_map = {}
+        if chat_ids:
+            for c in self.browse(chat_ids).read(
+                ["display_name", "avatar_url", "chat_type", "platform", "messenger_title", "chat_id"]
+            ):
+                chat_map[c["id"]] = c
+        att_ids = set()
+        for r in rows:
+            att = r.get("attachment_id")
+            if isinstance(att, (list, tuple)) and att:
+                att_ids.add(att[0])
+            for aid in r.get("attachment_ids") or []:
+                att_ids.add(aid)
+        att_map = {}
+        if att_ids:
+            for a in self.env["ir.attachment"].sudo().search_read(
+                [("id", "in", list(att_ids))], ["name", "mimetype", "file_size"]
+            ):
+                att_map[a["id"]] = a
+        items = []
+        for r in rows:
+            cid = r["chat_session_id"][0] if r.get("chat_session_id") else False
+            aid = (
+                r["attachment_id"][0]
+                if isinstance(r.get("attachment_id"), (list, tuple)) and r["attachment_id"]
+                else (r["attachment_ids"][0] if r.get("attachment_ids") else False)
+            )
+            items.append(
+                {
+                    **r,
+                    "chat": chat_map.get(cid) or {},
+                    "attachment": att_map.get(aid) or None,
+                }
+            )
+        return {"tab": tab, "items": items}
 
     def action_get_members(self, limit=100, cursor=None, search=None):
         """Read the group/channel roster through the gateway extension."""
@@ -1288,15 +1904,27 @@ class UniomChat(models.Model):
             direction = connection._direction_for_sender(item)
             kind = connection._detect_message_kind(item)
             if message_key in existing:
-                # reconcile rows stored before direction detection existed:
-                # the raw sender is not kept, so the fresh history payload
-                # is the only source of truth. is_read untouched — old
-                # history must not re-badge the inbox.
+                # reconcile rows stored before direction/entity/forward/views detection existed
                 row = by_gateway_id.get(message_key)
+                repair_vals = {}
                 if own_known and row and row.direction != direction:
-                    row.direction = direction
+                    repair_vals["direction"] = direction
+                if row and not row.entities_json:
+                    item_entities = item.get("entities") or item.get("caption_entities")
+                    if item_entities:
+                        repair_vals["entities_json"] = json.dumps(
+                            item_entities, ensure_ascii=False, default=str
+                        )[:16000]
+                if row and not row.forward_from_name:
+                    fwd_name = connection._extract_forward_from_name(item)
+                    if fwd_name:
+                        repair_vals["forward_from_name"] = fwd_name
+                if row and not row.views_count and isinstance(item.get("views"), int):
+                    repair_vals["views_count"] = item["views"]
+                if repair_vals:
+                    row._backend_write(repair_vals)
                     fixed += 1
-                if row and not row.attachment_id:
+                if row and not row.attachment_id and not row.attachment_ids:
                     descriptor = connection._get_media_descriptor(item, kind)
                     if descriptor:
                         try:
@@ -1314,13 +1942,15 @@ class UniomChat(models.Model):
             sender_name = " ".join(
                 part for part in (sender.get("first_name"), sender.get("last_name")) if part
             ).strip() or (sender_chat.get("title") or "")
+            is_group_or_channel = self.chat_type in ("group", "supergroup", "channel")
+            partner = False if is_group_or_channel else self.partner_id
             values = {
                 "connection_id": connection.id,
                 "chat_session_id": self.id,
                 "direction": direction,
                 "state": "sent",
                 "chat_id": self.chat_id,
-                "partner_id": self.partner_id.id,
+                "partner_id": partner.id if partner else False,
                 "sender_name": sender_name,
                 "sender_username": sender.get("username") or "",
                 "body": body,
@@ -1330,15 +1960,20 @@ class UniomChat(models.Model):
                 "date_sent": _datetime_from_timestamp(item.get("date"))
                 or fields.Datetime.now(),
                 "company_id": company.id,
-                "record_res_model": "res.partner" if self.partner_id else False,
-                "record_res_id": self.partner_id.id or False,
-                "record_name": self.partner_id.name or False,
+                "record_res_model": "res.partner" if partner else False,
+                "record_res_id": partner.id if partner else False,
+                "record_name": partner.name if partner else False,
             }
-            entities = item.get("entities")
+            entities = item.get("entities") or item.get("caption_entities")
             if entities:
                 values["entities_json"] = json.dumps(
                     entities, ensure_ascii=False, default=str
                 )[:16000]
+            fwd_name = connection._extract_forward_from_name(item)
+            if fwd_name:
+                values["forward_from_name"] = fwd_name
+            if isinstance(item.get("views"), int):
+                values["views_count"] = item["views"]
             reply = item.get("reply_to_message")
             reply_id = item.get("reply_to_message_id")
             if reply_id is None and isinstance(reply, dict):

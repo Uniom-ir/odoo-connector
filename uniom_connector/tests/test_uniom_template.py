@@ -352,6 +352,25 @@ class TestUniomTemplate(UniomTestCase):
         template = self._partner_template(body="x", status="approved")
         template.action_reset_to_draft()
         self.assertEqual(template.status, "draft")
+        template.action_approve()
+        self.assertEqual(template.status, "approved")
+
+    def test_preview_works_with_zero_records(self):
+        # Use a model that has 0 records in fresh DB (uniom.rule or sale.order)
+        self.env["sale.order"].search([]).unlink()
+        sale_model = self.env["ir.model"]._get("sale.order")
+        template = self.env["uniom.template"].create(
+            {
+                "name": "Zero Record Preview",
+                "model_id": sale_model.id,
+                "body": "Order {{1}} confirmed",
+            }
+        )
+        template.variable_ids[0].write({"demo_value": "SO001"})
+        action = template.action_preview()
+        self.assertEqual(action["res_model"], "uniom.template.preview")
+        preview = self.env["uniom.template.preview"].create({"template_id": template.id})
+        self.assertIn("SO001", str(preview.preview_html or ""))
 
     def test_language_template_picker(self):
         lang = self.env["res.lang"].search([("code", "=", "fa_IR")], limit=1)

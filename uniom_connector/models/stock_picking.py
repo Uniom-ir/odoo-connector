@@ -1,6 +1,6 @@
 # Part of Uniom Messaging Gateway for Odoo. See LICENSE file for full
 # copyright and licensing details.
-from odoo import models
+from odoo import _, models
 
 
 class StockPicking(models.Model):
@@ -17,7 +17,7 @@ class StockPicking(models.Model):
         self.ensure_one()
         return {
             "type": "ir.actions.act_window",
-            "name": "Send via Uniom",
+            "name": _("Send via Uniom"),
             "res_model": "uniom.send.wizard",
             "view_mode": "form",
             "target": "new",
