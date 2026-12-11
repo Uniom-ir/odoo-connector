@@ -580,6 +580,50 @@ class TestMessageActions(UniomTestCase):
         self.assertTrue(res["meta_changed"])
         self.assertEqual(res["chat_type"], "group")
 
+    def test_repair_own_message_directions_on_thread_load(self):
+        self.connection.write(
+            {
+                "account_details": '{"id": 667667612, "first_name": "Mahdi", "last_name": "Hasoomi", "username": "Hasoomi"}'
+            }
+        )
+        peer_chat = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "88205877",
+                "chat_type": "private",
+                "messenger_title": "Support Peer",
+            }
+        )
+        own_msg = self.env["uniom.message"].with_context(uniom_backfill=True).create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": peer_chat.chat_id,
+                "chat_session_id": peer_chat.id,
+                "direction": "in",
+                "state": "sent",
+                "sender_name": "Mahdi Hasoomi",
+                "sender_username": "Hasoomi",
+                "body": "My own earlier message",
+            }
+        )
+        peer_msg = self.env["uniom.message"].with_context(uniom_backfill=True).create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": peer_chat.chat_id,
+                "chat_session_id": peer_chat.id,
+                "direction": "in",
+                "state": "sent",
+                "sender_name": "Support Peer",
+                "sender_username": "peer_user",
+                "body": "Peer reply",
+            }
+        )
+        page = peer_chat.get_thread_page(limit=20)
+        by_id = {row["id"]: row for row in page["messages"]}
+        self.assertEqual(by_id[own_msg.id]["direction"], "out")
+        self.assertEqual(by_id[peer_msg.id]["direction"], "in")
+
+
 
 
 

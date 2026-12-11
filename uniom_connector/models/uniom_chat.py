@@ -1847,6 +1847,8 @@ class UniomChat(models.Model):
     ):
         """Return one thread page with inline attachment metadata + all chat pins in one RPC."""
         self.ensure_one()
+        if self.connection_id and self.chat_type != "channel":
+            self.connection_id.sudo()._repair_own_message_directions(chat_ids=[self.id])
         try:
             limit = max(1, min(int(limit or 60), 200))
         except (TypeError, ValueError):

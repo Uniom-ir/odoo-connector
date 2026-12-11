@@ -589,6 +589,7 @@ class UniomConnection(models.Model):
                 "account_details": json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False),
             }
         )
+        self._repair_own_message_directions()
         return self._notify_success(
             _("Connected as %(account)s via %(url)s", account=display, url=self.base_url)
         )
@@ -1916,11 +1917,82 @@ class UniomConnection(models.Model):
                         ),
                     }
                 )
+            self._repair_own_message_directions()
         except Exception:  # noqa: BLE001 - read-only context must not break callers
             _logger.debug(
                 "Uniom: could not persist getMe for connection %s", self.id, exc_info=True
             )
         return str(result["id"])
+
+    def _own_identity(self):
+        """Return (own_id, own_username, own_full_name) from cached getMe JSON."""
+        self.ensure_one()
+        try:
+            details = json.loads(self.account_details or "{}")
+        except (TypeError, ValueError):
+            return (False, "", "")
+        if not isinstance(details, dict):
+            return (False, "", "")
+        own_id = details.get("id")
+        own_id_str = str(own_id) if own_id is not None else False
+        own_username = (details.get("username") or "").lstrip("@").strip()
+        own_full_name = " ".join(
+            p for p in (details.get("first_name"), details.get("last_name")) if p
+        ).strip()
+        return (own_id_str, own_username, own_full_name)
+
+    def _repair_own_message_directions(self, chat_ids=None):
+        """Flip legacy direction='in' messages authored by our own account to 'out'.
+
+        Historical messages imported before ``account_details`` was cached had no
+        ``own_user_id`` to compare against and were saved as ``direction='in'``.
+        """
+        self.ensure_one()
+        own_id, own_username, own_full_name = self._own_identity()
+        if not own_id and not own_username:
+            return 0
+        Message = self.env["uniom.message"].sudo()
+        base = [("connection_id", "=", self.id), ("direction", "=", "in")]
+        if chat_ids:
+            base.append(("chat_session_id", "in", list(chat_ids)))
+        or_parts = []
+        if own_username:
+            or_parts.append([("sender_username", "=ilike", own_username)])
+        if own_id:
+            or_parts.append(
+                [
+                    ("chat_session_id.chat_id", "=", own_id),
+                    ("chat_session_id.chat_type", "=", "private"),
+                ]
+            )
+        if own_full_name and " " in own_full_name:
+            or_parts.append(
+                [
+                    ("sender_name", "=", own_full_name),
+                    ("sender_username", "in", [False, ""]),
+                    ("chat_session_id.chat_type", "!=", "channel"),
+                    ("chat_session_id.messenger_title", "!=", own_full_name),
+                ]
+            )
+        if not or_parts:
+            return 0
+        if len(or_parts) == 1:
+            domain = base + or_parts[0]
+        else:
+            domain = list(base) + ["|"] * (len(or_parts) - 1)
+            for part in or_parts:
+                if len(part) > 1:
+                    domain += ["&"] * (len(part) - 1) + part
+                else:
+                    domain += part
+        wrong_rows = Message.search(domain)
+        if not wrong_rows:
+            return 0
+        chats = wrong_rows.mapped("chat_session_id")
+        wrong_rows._backend_write({"direction": "out", "is_read": True})
+        for chat in chats:
+            chat.sudo()._recompute_last_message()
+        return len(wrong_rows)
 
     def _direction_for_sender(self, message):
         """in/out for one Telegram-shaped message by its actual author.

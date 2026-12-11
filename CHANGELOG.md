@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.25 (2026-12-11)
+
+* Self-Message Direction Auto-Repair: added `uniom.connection._repair_own_message_directions()` triggered automatically when `getMe` hydrates `account_details` (`_ensure_own_user_id` / `action_test_connection`) and on-the-fly in `uniom.chat.get_thread_page()`, automatically flipping any legacy historical self-sent messages that were previously imported as `direction='in'` to `direction='out'` and recomputing sidebar preview directions.
+
 ## 20.0.1.2.24 (2026-12-11)
 
 * Public Documentation & Persian Localization Polish: rewrote Persian and English READMEs, App Store description (`index.html`), manifest description, and changelog for end users; replaced unnatural Persian terms across `fa_IR.po` and docs (`دروازه` → `درگاه`, `جادوگر` → `دستیار`, `نظرسنجی` for polling → `دریافت دوره‌ای`) with natural Persian copy.
