@@ -396,7 +396,7 @@ class UniomConnection(models.Model):
                 method, type(error).__name__, self._safe_error(error),
             )
             raise UniomAPIError(
-                _("Network error while contacting Uniom: %s", self._safe_error(error)),
+                _("Could not reach the Uniom gateway right now. Please try again."),
                 transient=True,
             ) from error
         if 300 <= response.status_code < 400:

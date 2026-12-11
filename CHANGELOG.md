@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.23 (2026-12-11)
+
+* Live QA User-Journey Polish & Bug Fixes: fixed `loadOlder()` scroll-position preservation using DOM element-anchor offset + `_stickToBottom` guard, fixed Mobile (`<= 925px`) thread header action wrapping so all actions stay inside the single-row floating pill, fixed Group Profile `Members` / `Links` / `Files` / `Music` / `Voice` vertical list layout (separating `.o_is_grid` vs `.o_is_list`), fixed `.o_uniom_forward_header` inline collision, moved multi-select checkboxes cleanly into the row gutter with zero bubble overlap, fixed Forward modal `Escape` closing, auto-dismissed formatting toolbar when opening Emoji picker, upgraded Emoji search to match individual emojis by Persian & English keywords instead of dumping full categories, kept Contacts search inside the Contacts tab, eliminated sidebar platform-badge bleed over the floating bottom nav bar, improved active-row preview author & dark media checkmark contrast, prevented Lightbox portrait caption clipping, fixed deleted-message edited badge, fixed Bidi punctuation on Contact phones / Polls / Hashtags, localized Persian digits across counters and voice durations, added connection dropdown affordance, added Settings bottom clearance, replaced raw Python network exception reprs with friendly localized messages, and updated PO/POT catalogs.
+
 ## 20.0.1.2.22 (2026-12-11)
 
 * Group & Channel Detection Fix: added `_normalize_chat_type()`, `_sync_identity_from_payload()`, and `_get_or_create_from_payload()` on `uniom.chat` so inbound webhook/polling updates (`_process_inbound_update`), `action_sync_pinned` (`getChat`), `action_sync_presence`, `action_load_history`, and `_upsert_dialog` always detect and sync `group` / `supergroup` / `channel` types and titles immediately (never leaving inbound groups/channels stuck at `unknown` or bound to an individual sender's contact), and push updated metadata live to the open thread header and sidebar folders.

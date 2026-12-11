@@ -199,7 +199,7 @@ const SERVICE_TEXT_PATTERNS = [
 ];
 const EMOJI_GROUP_KEYWORDS = {
     smileys: "smile happy sad face laugh cry angry kiss wink cool think خنده لبخند گریه ناراحت عصبانی بوسه چشمک صورتک ایموجی شاد غمگین",
-    people: "hand heart love like thumb pray clap people body دست قلب عشق لایک سلام تشکر دعا کف زدن مردم آدم",
+    people: "hand like thumb pray clap people body دست لایک سلام تشکر دعا کف زدن مردم آدم",
     nature: "animal tree flower plant nature dog cat bird طبیعت گل درخت حیوان سگ گربه پرنده برگ گیاه",
     food: "food fruit drink eat coffee tea pizza cake غذا میوه نوشیدنی قهوه چای پیتزا کیک سیب خوراکی",
     activity: "sport game ball football trophy music ورزش بازی توپ فوتبال جام موسیقی جایزه",
@@ -207,6 +207,105 @@ const EMOJI_GROUP_KEYWORDS = {
     objects: "object phone computer camera light money key گوشی موبایل کامپیوتر دوربین چراغ پول کلید ساعت کتاب",
     symbols: "symbol heart love star check cross warning music نماد قلب ستاره تیک ضربدر هشدار موزیک زنگ علامت",
 };
+
+const EMOJI_TAG_GROUPS = [
+    {
+        tags: "heart love قلب عشق محبت دوست",
+        emojis: ["❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "🤎", "💔", "❣️", "💕", "💞", "💓", "💗", "💖", "💘", "💝", "💟", "😍", "🥰", "😘"],
+    },
+    {
+        tags: "smile happy grin joy لبخند خنده شاد خوشحال",
+        emojis: ["😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃", "😉", "😊", "😇", "🥰", "😍", "🤩", "😋", "😛", "😜", "🤪"],
+    },
+    {
+        tags: "laugh lol haha خنده قهقهه",
+        emojis: ["😂", "🤣", "😆", "😁", "😄", "😅"],
+    },
+    {
+        tags: "cry sad tear گریه ناراحت غمگین اشک",
+        emojis: ["😢", "😭", "😥", "😓", "😔", "😞", "😟", "🙁", "☹️", "🥺", "💔"],
+    },
+    {
+        tags: "angry mad rage عصبانی خشم",
+        emojis: ["😠", "😡", "🤬", "😤", "👿", "💢"],
+    },
+    {
+        tags: "kiss love بوسه بوس",
+        emojis: ["😘", "😗", "😙", "😚", "💋"],
+    },
+    {
+        tags: "wink چشمک",
+        emojis: ["😉", "😜"],
+    },
+    {
+        tags: "cool sunglasses باحال عینک",
+        emojis: ["😎", "🤓", "🧐"],
+    },
+    {
+        tags: "think hmm فکر تعجب",
+        emojis: ["🤔", "🤨", "🧐", "😮", "😲", "🤯"],
+    },
+    {
+        tags: "thumb like ok good yes لایک عالی تایید خوب بله",
+        emojis: ["👍", "👌", "🙌", "👏", "✅", "💯", "🔥", "🎉", "🌟"],
+    },
+    {
+        tags: "dislike bad no نه بد",
+        emojis: ["👎", "❌", "❎", "🚫"],
+    },
+    {
+        tags: "pray thanks please ممنون تشکر دعا خواهش سلام",
+        emojis: ["🙏", "🤝", "👋", "💐", "🌹", "❤️"],
+    },
+    {
+        tags: "hand wave clap دست سلام کف",
+        emojis: ["👋", "🤚", "✋", "👏", "🙌", "🤝", "🙏", "✌️", "🤞", "👍", "👎", "👌"],
+    },
+    {
+        tags: "fire hot lit آتش داغ",
+        emojis: ["🔥", "💥", "✨", "⚡", "🌟", "💫"],
+    },
+    {
+        tags: "star sparkle ستاره درخشان",
+        emojis: ["⭐", "🌟", "✨", "💫", "🌠"],
+    },
+    {
+        tags: "party celebrate congrats تبریک جشن تولد",
+        emojis: ["🎉", "🎊", "🎈", "🎁", "🎂", "🥳", "🥂", "🏆", "💐"],
+    },
+    {
+        tags: "flower rose گل رز",
+        emojis: ["🌹", "🌷", "🌸", "🌺", "🌻", "🌼", "💐", "🥀"],
+    },
+    {
+        tags: "check done tick تیک انجام",
+        emojis: ["✅", "☑️", "✔️", "💯"],
+    },
+    {
+        tags: "warning alert stop هشدار خطر توجه",
+        emojis: ["⚠️", "🚨", "❗", "‼️", "❓", "🛑", "🚫"],
+    },
+    {
+        tags: "coffee tea food pizza cake قهوه چای غذا پیتزا کیک",
+        emojis: ["☕", "🍵", "🍕", "🍔", "🍟", "🎂", "🍰", "🍎", "🍉", "🍓"],
+    },
+    {
+        tags: "money cash dollar پول دلار سکه",
+        emojis: ["💰", "💵", "💳", "💎", "📈"],
+    },
+    {
+        tags: "phone call mail message گوشی تلفن پیام ایمیل",
+        emojis: ["📱", "☎️", "📞", "💬", "📩", "📧", "🔔"],
+    },
+    {
+        tags: "car plane rocket travel ماشین هواپیما موشک سفر",
+        emojis: ["🚗", "🚕", "✈️", "🚀", "🚆", "🚢", "🏠", "🌍"],
+    },
+    {
+        tags: "music song note موسیقی آهنگ موزیک",
+        emojis: ["🎵", "🎶", "🎧", "🎤", "🎸", "🎹"],
+    },
+];
 
 const COMMON_SLASH_COMMANDS = [
     { command: "/start", description: "Start conversation" },
@@ -589,6 +688,9 @@ export class UniomChatDashboard extends Component {
             deleteConfirm: _t("Delete this message from the messenger?"),
             deleteIncomingConfirm: _t("Remove this message from the conversation?"),
             messageMenu: _t("Message actions"),
+            chatActions: _t("Conversation actions"),
+            close: _t("Close"),
+            searchContacts: _t("Search contacts..."),
             copy: _t("Copy text"),
             copyDone: _t("Copied to the clipboard"),
             copyLink: _t("Copy message link"),
@@ -1660,6 +1762,15 @@ export class UniomChatDashboard extends Component {
         const threadEl = this.threadRef();
         const previousHeight = threadEl ? threadEl.scrollHeight : 0;
         const previousTop = threadEl ? threadEl.scrollTop : 0;
+        const anchorId = oldest.id;
+        const anchorEl =
+            threadEl && threadEl.querySelector(`[data-uniom-message-id="${anchorId}"]`);
+        const anchorOffset =
+            anchorEl && threadEl
+                ? anchorEl.getBoundingClientRect().top - threadEl.getBoundingClientRect().top
+                : null;
+        this._stickToBottom = false;
+        this._userScrolling = true;
         this.state.loadingOlder = true;
         try {
             const readLocalPage = () =>
@@ -1727,9 +1838,19 @@ export class UniomChatDashboard extends Component {
                 this.state.hasMoreHistory = !this._gatewayHistoryExhausted.has(chatId);
             }
             await this.nextFrame();
+            await this.nextFrame();
             if (this.threadRef()) {
-                this.threadRef().scrollTop =
-                    this.threadRef().scrollHeight - previousHeight + previousTop;
+                const el = this.threadRef();
+                const nextAnchor = el.querySelector(`[data-uniom-message-id="${anchorId}"]`);
+                if (nextAnchor && anchorOffset !== null) {
+                    const nextOffset =
+                        nextAnchor.getBoundingClientRect().top - el.getBoundingClientRect().top;
+                    el.scrollTop = Math.max(0, el.scrollTop + (nextOffset - anchorOffset));
+                } else {
+                    el.scrollTop = Math.max(0, el.scrollHeight - previousHeight + previousTop);
+                }
+                this._stickToBottom = false;
+                this.state.showScrollDown = !this.isPinnedToBottom();
             }
         } catch (error) {
             this.notifyError(error);
@@ -2384,6 +2505,9 @@ export class UniomChatDashboard extends Component {
     // Sidebar interactions & Splus Global LeftSearch
     // ------------------------------------------------------------------
     onSearchFocus() {
+        if (this.state.contactsMode) {
+            return;
+        }
         this.state.globalSearchOpen = true;
         this.runGlobalSearch();
     }
@@ -2487,6 +2611,9 @@ export class UniomChatDashboard extends Component {
 
     onSearchInput(ev) {
         this.state.search = ev.target.value;
+        if (this.state.contactsMode) {
+            return;
+        }
         this.clearTimer("search");
         this._timers.search = window.setTimeout(() => {
             if (this.state.globalSearchOpen) {
@@ -2495,6 +2622,26 @@ export class UniomChatDashboard extends Component {
                 this.refreshSidebar();
             }
         }, SEARCH_DEBOUNCE_MS);
+    }
+
+    get filteredContacts() {
+        const list = this.state.contacts || [];
+        const q = (this.state.search || "").trim().toLowerCase();
+        if (!q) {
+            return list;
+        }
+        return list.filter((contact) => {
+            const hay = [
+                contact.name,
+                contact.username,
+                contact.phone,
+                contact.connection_name,
+            ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+            return hay.includes(q);
+        });
     }
 
     get folderTabs() {
@@ -3709,7 +3856,10 @@ export class UniomChatDashboard extends Component {
 
     toggleEmojiPanel() {
         this.state.emojiOpen = !this.state.emojiOpen;
-        if (!this.state.emojiOpen) {
+        if (this.state.emojiOpen) {
+            this.state.composerFormatToolbar = null;
+            this.state.composerContextMenu = null;
+        } else {
             this.state.emojiQuery = "";
         }
     }
@@ -4405,10 +4555,25 @@ export class UniomChatDashboard extends Component {
     }
 
     get emojiItems() {
-        const query = this.state.emojiQuery.toLowerCase();
+        const query = this.state.emojiQuery.trim().toLowerCase();
         if (query) {
+            const direct = [];
+            const seen = new Set();
+            for (const entry of EMOJI_TAG_GROUPS) {
+                if (entry.tags.toLowerCase().includes(query)) {
+                    for (const em of entry.emojis) {
+                        if (!seen.has(em)) {
+                            seen.add(em);
+                            direct.push(em);
+                        }
+                    }
+                }
+            }
+            if (direct.length) {
+                return direct;
+            }
             const matches = this.emojiGroups.filter((group) =>
-                (EMOJI_GROUP_KEYWORDS[group.key] || "").includes(query)
+                (EMOJI_GROUP_KEYWORDS[group.key] || "").toLowerCase().includes(query)
             );
             if (matches.length) {
                 return matches.flatMap((group) => group.items);
@@ -5021,17 +5186,27 @@ export class UniomChatDashboard extends Component {
             });
             audio.addEventListener("timeupdate", () => {
                 const att = this._audioAttachment;
-                if (!att || !att.id || !Number.isFinite(audio.duration) || audio.duration <= 0) {
+                if (!att || !att.id) {
                     return;
                 }
-                const ratio = Math.max(0, Math.min(1, audio.currentTime / audio.duration));
+                const current = Number(audio.currentTime) || 0;
+                this.state.voiceCurrentTimes = {
+                    ...this.state.voiceCurrentTimes,
+                    [att.id]: this.formatMediaSeconds(current),
+                };
+                if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+                    return;
+                }
+                if (!this.state.voiceDurations[att.id]) {
+                    this.state.voiceDurations = {
+                        ...this.state.voiceDurations,
+                        [att.id]: this.formatMediaSeconds(audio.duration),
+                    };
+                }
+                const ratio = Math.max(0, Math.min(1, current / audio.duration));
                 this.state.voiceProgress = {
                     ...this.state.voiceProgress,
                     [att.id]: ratio,
-                };
-                this.state.voiceCurrentTimes = {
-                    ...this.state.voiceCurrentTimes,
-                    [att.id]: this.formatMediaSeconds(audio.currentTime),
                 };
             });
             audio.addEventListener("ended", () => {
@@ -5631,6 +5806,14 @@ export class UniomChatDashboard extends Component {
 
     closeForward() {
         this.state.forward = null;
+    }
+
+    onForwardKeydown(ev) {
+        if (ev && ev.key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            this.closeForward();
+        }
     }
 
     get forwardSelectedChats() {
@@ -6724,6 +6907,14 @@ export class UniomChatDashboard extends Component {
 
     toFaDigits(value) {
         return String(value).replace(/[0-9]/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
+    }
+
+    formatNum(value) {
+        return this.isJalali ? this.toFaDigits(String(value)) : String(value);
+    }
+
+    get zeroDurationLabel() {
+        return this.isJalali ? "۰:۰۰" : "0:00";
     }
 
     formatClock(dateTime) {
