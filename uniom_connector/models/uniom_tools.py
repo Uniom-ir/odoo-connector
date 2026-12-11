@@ -10,8 +10,8 @@ import re
 import socket
 from urllib.parse import urlparse
 
-from odoo import _
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.translate import _lt as _
 
 DEFAULT_BASE_URL = "https://api.uniom.ir"
 

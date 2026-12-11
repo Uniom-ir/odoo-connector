@@ -147,9 +147,12 @@ class UniomSendWizard(models.TransientModel):
         self.ensure_one()
         messages = self.env["uniom.message"]
         if self.active_model and self.active_id:
-            record = self.env[self.active_model].browse(self.active_id).exists()
+            model = self.env.get(self.active_model)
+            record = model.browse(self.active_id).exists() if model is not None else self.env["res.partner"]
         else:
             record = self.env["res.partner"]
+        if not self.recipient_ids:
+            raise UserError(_("Add at least one recipient before sending."))
         # validate every destination BEFORE creating rows: a typo must not
         # leave half the recipients queued (a retry would duplicate them)
         resolved = []
@@ -157,8 +160,7 @@ class UniomSendWizard(models.TransientModel):
             chat_id = canonicalize_chat_id(recipient.chat_id)
             if not chat_id:
                 raise UserError(
-                    _("Invalid destination '%s'. Use +989123456789, @channel or a numeric id."),
-                    recipient.chat_id,
+                    _("Invalid destination '%s'. Use +989123456789, @channel or a numeric id.", recipient.chat_id)
                 )
             resolved.append((recipient, chat_id))
         # the sender must be able to read what they attach and the document
@@ -169,6 +171,21 @@ class UniomSendWizard(models.TransientModel):
         if self.attach_document and record and REPORT_BY_MODEL.get(self.active_model):
             record.check_access("read")
         files = self.attachment_ids
+        record_company = (
+            record.company_id
+            if record and "company_id" in record._fields and record.company_id
+            else self.env.company
+        )
+        reply_markup_json = (
+            self.template_id._build_reply_markup(record if record else None)
+            if self.template_id
+            else False
+        )
+        effective_report_ref = (
+            (self.attach_document and REPORT_BY_MODEL.get(self.active_model))
+            or (self.template_id._get_report_ref() if self.template_id else False)
+            or False
+        )
         for recipient, chat_id in resolved:
             message = self.env["uniom.message"].create(
                 {
@@ -177,13 +194,14 @@ class UniomSendWizard(models.TransientModel):
                     "state": "outgoing",
                     "chat_id": chat_id,
                     "partner_id": recipient.partner_id.id,
+                    "template_id": self.template_id.id or False,
                     "body": self.body,
-                    "report_ref": self.attach_document
-                    and REPORT_BY_MODEL.get(self.active_model)
-                    or False,
+                    "report_ref": effective_report_ref,
+                    "reply_markup_json": reply_markup_json or False,
                     "record_res_model": self.active_model or False,
                     "record_res_id": self.active_id or False,
                     "record_name": record.display_name if record else False,
+                    "company_id": record_company.id,
                 }
             )
             messages |= message
@@ -211,6 +229,11 @@ class UniomSendWizard(models.TransientModel):
                     follow_up._backend_write({"attachment_id": bound.id})
                     follow_up._approve(self.env.user)
                     messages |= follow_up
+            elif self.template_id and self.template_id.header_attachment_id:
+                header_att = self.template_id._create_header_attachment(message)
+                if header_att:
+                    message._backend_write({"attachment_id": header_att.id})
+                    message._approve(self.env.user)
         messages._send_message()
         sent = len(messages.filtered(lambda m: m.state == "sent"))
         failed = len(messages) - sent

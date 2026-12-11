@@ -22,7 +22,15 @@ flowchart LR
 
 ![Uniom chat dashboard](uniom_connector/static/description/uniom_chat_dashboard_screenshot.png)
 
-![Chat bubbles and composer](uniom_connector/static/description/uniom_chat_thread_screenshot.png)
+![Chat profile panel and thread](uniom_connector/static/description/uniom_chat_thread_screenshot.png)
+
+![Dark mode and in-chat settings](uniom_connector/static/description/uniom_chat_dark_mode_screenshot.png)
+
+![Channel posts view](uniom_connector/static/description/uniom_channel_view_screenshot.png)
+
+![Global search across chats and messages](uniom_connector/static/description/uniom_global_search_screenshot.png)
+
+![In-app PDF document previewer](uniom_connector/static/description/uniom_document_preview_screenshot.png)
 
 ![Link messenger account](uniom_connector/static/description/uniom_link_wizard_screenshot.png)
 
@@ -36,10 +44,11 @@ flowchart LR
 
 ## Zero Setup
 
-After install you get **Conversations** (the messenger UI), seven
-ready-made automation rules (three enabled), templates in **English,
-Persian and Arabic**, and the message log. The only remaining step is
-connecting:
+After install you get **Conversations** (the Splus-style messenger UI),
+seven ready-made automation rules (all **off by default** so nothing is
+ever sent automatically until you explicitly enable a rule and the master
+switch), the template designer with field mapping & preview, and the
+message log. The only remaining step is connecting:
 
 1. Install the module, then link a messenger account from inside Odoo
    with **Uniom ← Link Messenger Account** (Uniom phone+OTP sign-in,
@@ -60,11 +69,11 @@ numbers are canonicalized automatically (`09123456789` ←
 
 | Area | What you get |
 | --- | --- |
-| Conversations | WhatsApp-style two-pane messenger: unread badges, last-seen status, per-messenger icons (Bale/Rubika/Eitaa/Soroush+/Telegram), media bubbles (photo/video/file/voice/location/poll), day dividers, history loading, optimistic sends with retry/cancel, **per-message menu (copy, forward, edit, mark unread, delete)**, live bus updates with polling fallback, own-bubble side configurable in Settings |
+| Conversations | Splus-style messenger UI: unread & pinned/muted/archived chats, per-chat drafts, presence/last-seen, per-messenger icons (Bale/Rubika/Eitaa/Soroush+/Telegram), media bubbles (photo/video/file/voice/location/poll), sticky day dividers, history loading, optimistic sends with retry/cancel, **per-message menu (reply, edit, copy, forward, pin, select, delete)**, right info panel (profile, bio, shared media/files/links, members), in-chat settings drawer (Light/Dark/Auto theme, wallpapers, font size, animations, sound/desktop notifications), live bus updates with polling fallback |
 | Setup | **Link Messenger Account** wizard — Uniom phone+code sign-in then messenger phone+code/two-step/bot-token linking (the panel flow, inside Odoo); or **Connect Uniom Account** by pasting an API key. Both: messenger + inbound mode (webhook/polling), gateway-verified account, conversations seeded from getDialogs |
 | Events | Quotation sent · sale confirmed · invoice posted (with PDF attached) · payment received · delivery done · product published · **product price change (edits the earlier channel post)** |
 | Recipients | Customer mobile / explicit chat id, per-contact opt-out, plus manual destinations (`@channel`, mobiles, numeric ids) |
-| Templates | `{{ object.field }}` placeholders (same engine as Odoo mail templates), per-language template picked by the customer's language |
+| Templates | WhatsApp-style positional (`{{1}}`) and named (`{{ partner_id.name }}`) variables plus Odoo `{{ object.field }}` expressions, live preview, per-language template picked by the customer's language |
 | Queue | Immediate send with retry cron (every 5 min), exponential backoff, honors `retry_after`, 5xx retries, **no retry on 504 "outcome unknown"** (Uniom API policy), full per-message error log, failure reminder on business records |
 | Inbound | Webhook (`/uniom/webhook/<connection>` with secret-token verification) **or** getUpdates polling (1-minute cron, durable offset, conflict backoff) — media downloads to attachments, contact matching, chatter posts with deep links into the thread |
 | Discuss | Every conversation mirrors into a native Discuss channel (direct messages); replies typed in Discuss go out through the Uniom queue with a loop guard |
@@ -96,7 +105,7 @@ No Python package beyond `requests` is needed (shipped with Odoo).
 ## Development & Tests
 
 ```bash
-# unit tests inside Odoo 18.0
+# unit tests inside Odoo 20.0
 odoo-bin -d test --test-enable --stop-after-init \
     -i uniom_connector --test-tags /uniom_connector --without-demo=all \
     --load-language en_US,fa_IR,ar_001

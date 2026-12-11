@@ -108,6 +108,17 @@ class TestWebhookRoute(HttpCase):
             [("connection_id", "=", self.connection.id)], limit=1
         )
         self.assertEqual(message.body, "hello route")
+        # Regression: webhook (auth="none") must switch to SUPERUSER + company
+        # so Discuss mirror and partner chatter both succeed cleanly.
+        self.assertTrue(message.chat_session_id)
+        self.assertTrue(message.chat_session_id.discuss_channel_id)
+        self.assertTrue(message.discuss_mail_message_id)
+        self.assertTrue(message.partner_id)
+        chatter_bodies = message.partner_id.message_ids.mapped("body")
+        self.assertTrue(
+            any("hello route" in (body or "") for body in chatter_bodies),
+            "Inbound webhook message was not posted to partner chatter",
+        )
 
     def test_oversized_body_is_rejected(self):
         # rejected before parsing, whichever layer answers first (our cap or

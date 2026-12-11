@@ -3,10 +3,9 @@
      copyright and licensing details. -->
 <odoo>
     <!-- Out-of-the-box rules without preselected templates: create a
-         template and assign it on the rule (or per language). Customer
-         events start active (they only fire once a connection exists);
-         channel events start archived because they need a @channel
-         destination first. -->
+         template and assign it on the rule (or per language). All shipped
+         rules start disabled (active=False) and manual so nothing sends
+         automatically until an admin explicitly enables them. -->
     <data noupdate="1">
         <record id="rule_quotation_sent" model="uniom.rule">
             <field name="name">Notify customer: quotation sent</field>

@@ -117,13 +117,48 @@ class UniomRule(models.Model):
         "earlier for the same record (ideal for price updates in a channel).",
     )
     send_immediately = fields.Boolean(
-        string="Send on Posting Events",
+        string="Send Immediately",
         default=False,
-        help="Send when the business record reaches its final state "
-        "(invoice posted, order confirmed, delivery done, ...). "
-        "Uncheck this to send the message manually from the record instead. "
-        "Editing a record later never re-sends it.",
+        help="Deliver right away when the event fires instead of waiting for "
+        "the outgoing queue cron. For invoice and payment posting events, "
+        "automatic sends only fire when this option is enabled.",
     )
+    master_automation_enabled = fields.Boolean(
+        compute="_compute_rule_warnings",
+        string="Master Automation Enabled",
+    )
+    is_uniom_manager = fields.Boolean(
+        compute="_compute_rule_warnings",
+        string="Is Uniom Manager",
+    )
+
+    def _compute_rule_warnings(self):
+        master_on = (
+            self.env["ir.config_parameter"]
+            .sudo()
+            .get_bool("uniom_connector.enabled", False)
+        )
+        is_mgr = self.env.user.has_group("uniom_connector.group_uniom_manager")
+        for rule in self:
+            rule.master_automation_enabled = master_on
+            rule.is_uniom_manager = is_mgr
+
+    def action_enable_master_switch(self):
+        """One-click manager shortcut to enable automated sending globally."""
+        if not self.env.user.has_group("uniom_connector.group_uniom_manager"):
+            raise UserError(_("Only Uniom managers can enable automated sending."))
+        self.env["ir.config_parameter"].sudo().set_bool("uniom_connector.enabled", True)
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Uniom"),
+                "message": _("Automated sending is now enabled."),
+                "type": "success",
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
+        }
 
     # ------------------------------------------------------------------
     # Computed plumbing
@@ -162,7 +197,7 @@ class UniomRule(models.Model):
         if not enabled or not records:
             return False
         try:
-            rules = self.search([("trigger", "=", trigger), ("active", "=", True)])
+            rules = self.sudo().search([("trigger", "=", trigger), ("active", "=", True)])
             for rule in rules:
                 rule._process(records, just_posted=just_posted)
         except Exception:  # noqa: BLE001 - deliberate business-flow guard
@@ -304,6 +339,12 @@ class UniomRule(models.Model):
             for row in rows:
                 previous_by_chat.setdefault(row.chat_id, row)
 
+        effective_report_ref = (
+            (self.include_document and self.report_ref)
+            or template._get_report_ref()
+            or False
+        )
+        reply_markup_json = template._build_reply_markup(record)
         values_base = {
             "connection_id": connection.id,
             "direction": "out",
@@ -314,7 +355,8 @@ class UniomRule(models.Model):
             "record_res_id": record.id,
             "record_name": record.display_name,
             "body": body,
-            "report_ref": self.include_document and self.report_ref or False,
+            "report_ref": effective_report_ref,
+            "reply_markup_json": reply_markup_json or False,
             "company_id": (getattr(record, "company_id", False) or self.env.company).id,
         }
         messages = self.env["uniom.message"]
@@ -325,9 +367,15 @@ class UniomRule(models.Model):
                 previous._edit_message(body)
                 edited = True
                 continue
-            messages |= self.env["uniom.message"].create(
+            msg = self.env["uniom.message"].create(
                 dict(values_base, chat_id=chat_id, partner_id=partner.id if partner else False)
             )
+            if template.header_attachment_id and not msg.attachment_id:
+                header_att = template._create_header_attachment(msg)
+                if header_att:
+                    msg._backend_write({"attachment_id": header_att.id})
+                    msg._approve()
+            messages |= msg
         if messages and self.send_immediately:
             messages._send_message()
         return edited or bool(messages)

@@ -35,3 +35,98 @@
         }
     }
 }
+
+.o_uniom_wizard_stepper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-block-end: 16px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(var(--bs-primary-rgb, 51, 144, 236), 0.06);
+    flex-wrap: wrap;
+
+    .o_uniom_step_pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.82rem;
+        padding: 4px 10px;
+        border-radius: 999px;
+        color: $o-main-color-muted;
+        background: transparent;
+        transition: background-color 180ms ease, color 180ms ease;
+
+        .o_uniom_step_num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            inline-size: 20px;
+            block-size: 20px;
+            border-radius: 50%;
+            font-weight: 700;
+            font-size: 0.74rem;
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+        &.is-active {
+            background: var(--bs-primary, #3390ec);
+            color: #fff;
+            font-weight: 600;
+
+            .o_uniom_step_num {
+                background: rgba(255, 255, 255, 0.25);
+                color: #fff;
+            }
+        }
+
+        &.is-done {
+            color: var(--bs-success, #198754);
+            font-weight: 500;
+
+            .o_uniom_step_num {
+                background: rgba(25, 135, 84, 0.16);
+                color: var(--bs-success, #198754);
+            }
+        }
+    }
+}
+
+.o_uniom_ltr_input,
+.o_uniom_ltr_input input,
+td.o_uniom_ltr_input {
+    direction: ltr !important;
+    unicode-bidi: plaintext;
+    text-align: left;
+}
+
+.o_uniom_bidi_body,
+.o_uniom_bidi_body textarea,
+.o_uniom_bidi_body input,
+.o_uniom_bidi_body span,
+.o_uniom_bidi_body p,
+.o_uniom_bidi_body h3,
+.o_uniom_bidi_body h4,
+.o_uniom_bidi_body div,
+td.o_uniom_bidi_body,
+td.o_uniom_bidi_body span {
+    unicode-bidi: plaintext;
+}
+
+.o_uniom_qr_box {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.o_uniom_existing_creds {
+    .o_uniom_cred_card {
+        padding: 8px 12px;
+        border-radius: 10px;
+        max-inline-size: 260px;
+    }
+}

@@ -1,6 +1,6 @@
 # Part of Uniom Messaging Gateway for Odoo. See LICENSE file for full
 # copyright and licensing details.
-from odoo import fields, models
+from odoo import _, fields, models
 
 from .uniom_tools import canonicalize_chat_id
 
@@ -51,7 +51,7 @@ class ResPartner(models.Model):
         self.ensure_one()
         return {
             "type": "ir.actions.act_window",
-            "name": "Send via Uniom",
+            "name": _("Send via Uniom"),
             "res_model": "uniom.send.wizard",
             "view_mode": "form",
             "target": "new",
@@ -65,7 +65,7 @@ class ResPartner(models.Model):
         self.ensure_one()
         return {
             "type": "ir.actions.act_window",
-            "name": "Uniom Conversations",
+            "name": _("Uniom Conversations"),
             "res_model": "uniom.chat",
             "view_mode": "kanban,form",
             "domain": [("partner_id", "child_of", self.id)],

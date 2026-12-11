@@ -13,15 +13,17 @@
                 <field name="create_date" widget="datetime"/>
                 <field name="direction" optional="show"/>
                 <field name="message_kind" optional="show"/>
-                <field name="chat_id"/>
+                <field name="chat_id" class="o_uniom_ltr_input"/>
                 <field name="partner_id" optional="show"/>
                 <field name="record_name" optional="show"/>
-                <field name="body"/>
+                <field name="body" class="o_uniom_bidi_body"/>
                 <field name="connection_id"/>
-                <field name="state" widget="badge"
-                       decoration-success="state == 'sent'"
-                       decoration-warning="state == 'outgoing'"
-                       decoration-danger="state == 'error'"/>
+                <field name="state" column_invisible="True"/>
+                <field name="display_state" widget="badge"
+                       decoration-success="display_state == 'sent'"
+                       decoration-info="display_state == 'received'"
+                       decoration-warning="display_state == 'outgoing'"
+                       decoration-danger="display_state == 'error'"/>
                 <field name="is_read" optional="hide"/>
                 <field name="retry_count" optional="hide"/>
                 <field name="edit_count" optional="hide"/>
@@ -45,7 +47,7 @@
                         <button name="action_view_record" type="object" string="Open Record" icon="open_in_new" class="oe_stat_button" invisible="not record_res_id"/>
                     </div>
                     <div class="oe_title">
-                        <h1><field name="chat_id"/></h1>
+                        <h1><field name="chat_id" class="o_uniom_ltr_input"/></h1>
                         <p class="oe_text_muted"><field name="record_name"/></p>
                     </div>
                     <group>
@@ -73,7 +75,7 @@
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
-                    <field name="body"/>
+                    <field name="body" class="o_uniom_bidi_body"/>
                     <field name="attachment_ids" readonly="1" invisible="not attachment_ids">
                         <list create="0" edit="0" delete="0">
                             <field name="name"/>

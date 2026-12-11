@@ -15,7 +15,7 @@ import hmac
 import json
 import logging
 
-from odoo import fields, http
+from odoo import SUPERUSER_ID, fields, http
 from odoo.http import request
 
 _logger = logging.getLogger(__name__)
@@ -61,11 +61,19 @@ class UniomWebhookController(http.Controller):
         if not isinstance(update, dict):
             return request.make_json_response({"ok": False, "error": "invalid payload"}, status=400)
 
+        company = (
+            connection.company_id
+            or request.env["res.company"].sudo().search([], limit=1)
+        )
+        connection_su = connection.with_user(SUPERUSER_ID)
+        if company:
+            connection_su = connection_su.with_company(company)
+
         try:
             # a broken update (or a duplicate racing the polling cron) must
             # not abort the request transaction: roll back just this attempt
             with request.env.cr.savepoint():
-                connection._process_inbound_update(update)
+                connection_su._process_inbound_update(update)
         except Exception:  # noqa: BLE001 - let the gateway retry a transient failure
             # dedupe (update id + message id + IntegrityError) makes the retry
             # safe; a 200 here would silently drop the message instead
@@ -73,5 +81,5 @@ class UniomWebhookController(http.Controller):
             return request.make_json_response(
                 {"ok": False, "error": "retry later"}, status=500
             )
-        connection.sudo().write({"last_webhook_at": fields.Datetime.now()})
+        connection_su.write({"last_webhook_at": fields.Datetime.now()})
         return request.make_json_response({"ok": True})

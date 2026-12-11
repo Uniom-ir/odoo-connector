@@ -26,7 +26,16 @@
                 <header>
                     <button name="action_test_rule" type="object" string="Test with Last Record" class="btn-secondary"/>
                 </header>
+                <div class="alert alert-warning d-flex align-items-center justify-content-between mb-0" role="alert" invisible="master_automation_enabled">
+                    <span>Automated sending is currently turned off in Uniom settings. Enable it so active rules can fire.</span>
+                    <button name="action_enable_master_switch" type="object" string="Enable Automated Sending" class="btn btn-sm btn-primary ms-2" invisible="not is_uniom_manager"/>
+                </div>
+                <div class="alert alert-info mb-0" role="alert" invisible="not active or template_id or template_ids">
+                    This rule is enabled but has no template assigned yet — pick a template below before it can send.
+                </div>
                 <sheet>
+                    <field name="master_automation_enabled" invisible="1"/>
+                    <field name="is_uniom_manager" invisible="1"/>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <div class="oe_title">
                         <label for="name"/>
@@ -81,7 +90,8 @@
             <search>
                 <field name="name"/>
                 <field name="trigger"/>
-                <filter name="filter_archived" string="Archived" domain="[('active', '=', False)]"/>
+                <filter name="filter_active" string="Enabled" domain="[('active', '=', True)]"/>
+                <filter name="filter_archived" string="Disabled / Archived" domain="[('active', '=', False)]"/>
                 <group>
                     <filter name="group_by_trigger" string="Event" context="{'group_by': 'trigger'}"/>
                     <filter name="group_by_connection" string="Connection" context="{'group_by': 'connection_id'}"/>
@@ -94,6 +104,7 @@
         <field name="name">Automation Rules</field>
         <field name="res_model">uniom.rule</field>
         <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Create an automation rule</p>
             <p>Pick a business event (order confirmed, invoice posted, price changed...), a message template and the destinations — Uniom does the rest.</p>

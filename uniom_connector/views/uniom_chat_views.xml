@@ -10,6 +10,7 @@
                 <field name="display_name"/>
                 <field name="chat_id"/>
                 <field name="partner_id"/>
+                <field name="avatar_url"/>
                 <field name="connection_id"/>
                 <field name="platform"/>
                 <field name="chat_type"/>
@@ -21,10 +22,10 @@
                     <t t-name="card">
                         <div class="o_kanban_card d-flex flex-column gap-1 p-2">
                         <div class="d-flex align-items-center gap-2">
-                            <t t-if="record.partner_id.raw_value">
-                                <img t-att-src="'/web/image/res.partner/' + record.partner_id.raw_value + '/image_128/56x56'"
+                            <t t-if="record.avatar_url.raw_value">
+                                <img t-att-src="record.avatar_url.raw_value"
                                      t-att-alt="record.display_name.value" class="o_kanban_avatar"
-                                     style="width: 34px; height: 34px; border-radius: 50%;"/>
+                                     style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover;"/>
                             </t>
                             <t t-else="">
                                 <i class="oi oi-2x text-muted" data-icon="account_circle" role="img" t-att-aria-label="record.display_name.value"/>
@@ -86,11 +87,12 @@
                                    decoration-info="direction == 'in'"
                                    decoration-success="direction == 'out'"/>
                             <field name="message_kind" optional="show"/>
-                            <field name="body"/>
-                            <field name="state" widget="badge"
-                                   decoration-success="state == 'sent'"
-                                   decoration-warning="state == 'outgoing'"
-                                   decoration-danger="state == 'error'"/>
+                            <field name="body" class="o_uniom_bidi_body"/>
+                            <field name="display_state" widget="badge"
+                                   decoration-success="display_state == 'sent'"
+                                   decoration-info="display_state == 'received'"
+                                   decoration-warning="display_state == 'outgoing'"
+                                   decoration-danger="display_state == 'error'"/>
                             <field name="is_read" optional="hide"/>
                         </list>
                     </field>

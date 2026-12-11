@@ -41,7 +41,16 @@ const CHAT_FIELDS = [
 
 // Optional helpers some backends expose; they are only requested when the
 // server actually defines them (see `detectOptionalChatFields`).
-const OPTIONAL_CHAT_FIELDS = ["last_message_direction", "last_message_state"];
+const OPTIONAL_CHAT_FIELDS = [
+    "last_message_direction",
+    "last_message_state",
+    "is_pinned",
+    "is_muted",
+    "is_archived",
+    "messenger_bio",
+    "member_count",
+    "can_post",
+];
 
 const MESSAGE_FIELDS = [
     "direction",
@@ -68,6 +77,7 @@ const MESSAGE_FIELDS = [
     "reply_to_direction",
     "sender_name",
     "sender_username",
+    "forward_from_name",
     "is_pinned",
     "entities_json",
     "poll_question",
@@ -77,7 +87,8 @@ const MESSAGE_FIELDS = [
 const ATTACHMENT_FIELDS = ["name", "mimetype", "file_size"];
 
 const CHAT_LIMIT = 150;
-const THREAD_PAGE_SIZE = 200;
+const THREAD_PAGE_SIZE = 60;
+const ATTACHMENT_CACHE_MAX = 500;
 // The thread is chronological by send time, not by local id: history
 // backfill inserts old gateway messages with brand-new local ids, so id order
 // would put them at the end of the conversation. Unresolved outbound rows have
@@ -95,17 +106,98 @@ const PRESENCE_REFRESH_MS = 5 * 60 * 1000;
 const STATE_SYNC_MS = 60 * 1000;
 const SIDEBAR_WIDTH_KEY = "uniom_sidebar_width";
 const EMOJI_RECENT_KEY = "uniom_recent_emojis";
+const SETTINGS_KEY = "uniom_splus_settings";
+const DRAFTS_KEY = "uniom_chat_drafts";
 const THREAD_CACHE_TTL_MS = 5 * 60 * 1000;
-const EMOJI_GROUP_KEYWORDS = {
-    smileys: "smile happy sad face laugh cry angry kiss wink cool think",
-    people: "hand heart love like thumb pray clap people body",
-    nature: "animal tree flower plant nature dog cat bird",
-    food: "food fruit drink eat coffee tea pizza cake",
-    activity: "sport game ball football trophy music",
-    travel: "travel car plane train ship flight road",
-    objects: "object phone computer camera light money key",
-    symbols: "symbol heart love star check cross warning music",
+
+// Exact Splus 7-color peer palette (light / dark) from web-latest
+const SPLUS_PEER_COLORS = [
+    { light: "#F04438", dark: "#F04E42" },
+    { light: "#FFBC39", dark: "#FFBC39" },
+    { light: "#987AC8", dark: "#C5ADEB" },
+    { light: "#10A760", dark: "#19B06A" },
+    { light: "#37383E", dark: "#C2C4CD" },
+    { light: "#1765DA", dark: "#6CA5F5" },
+    { light: "#E77DA5", dark: "#E77DA5" },
+];
+
+// Splus 12 wallpaper color presets from SettingsGeneralBackground.tsx
+const SPLUS_WALLPAPERS = [
+    "#d3dce3",
+    "#e6ebee",
+    "#b2cee1",
+    "#008dd0",
+    "#c6e7cb",
+    "#c4e1a6",
+    "#60b16e",
+    "#ccd0af",
+    "#a6a997",
+    "#7a7072",
+    "#fdd7af",
+    "#fdb76e",
+];
+
+// Splus 12 dark-mode wallpaper color presets
+const SPLUS_DARK_WALLPAPERS = [
+    "#0f0f0f",
+    "#131922",
+    "#141e26",
+    "#0d2137",
+    "#12241c",
+    "#1a2518",
+    "#1b2a22",
+    "#23211a",
+    "#1f1c24",
+    "#261a1e",
+    "#241d15",
+    "#1a1f2b",
+];
+
+const DEFAULT_SETTINGS = {
+    theme: "light", // "light" | "dark" | "auto"
+    wallpaper: "#d3dce3",
+    darkWallpaper: "#0f0f0f",
+    showPattern: true,
+    fontSize: 15, // 12..20 px
+    bubbleSide: "auto", // "auto" | "right" | "left"
+    sendKey: "enter", // "enter" | "ctrl-enter"
+    density: "comfortable", // "comfortable" | "compact"
+    animations: true,
+    soundEnabled: true,
+    desktopNotifications: false,
 };
+
+// Patterns matching localized service messages stored as plain text (e.g. Rubika)
+const SERVICE_TEXT_PATTERNS = [
+    /^یک پیام سنجاق شد\.?$/,
+    /^\d+\s*عضو جدید به گروه افزوده شد\.?$/,
+    /^\d+\s*عضو از گروه حذف شد\.?$/,
+    /^آواتار تغییر کرد\.?$/,
+    /^نام به .+ تغییر یافت\.?$/,
+    /^کانال .+ ایجاد شد\.?$/,
+    /^گروه .+ ایجاد شد\.?$/,
+    /^.+ به گروه پیوست\.?$/,
+    /^.+ گروه را ترک کرد\.?$/,
+    /^(Pinned a message|Channel created|Group created|Chat photo changed)$/i,
+];
+const EMOJI_GROUP_KEYWORDS = {
+    smileys: "smile happy sad face laugh cry angry kiss wink cool think خنده لبخند گریه ناراحت عصبانی بوسه چشمک صورتک ایموجی شاد غمگین",
+    people: "hand heart love like thumb pray clap people body دست قلب عشق لایک سلام تشکر دعا کف زدن مردم آدم",
+    nature: "animal tree flower plant nature dog cat bird طبیعت گل درخت حیوان سگ گربه پرنده برگ گیاه",
+    food: "food fruit drink eat coffee tea pizza cake غذا میوه نوشیدنی قهوه چای پیتزا کیک سیب خوراکی",
+    activity: "sport game ball football trophy music ورزش بازی توپ فوتبال جام موسیقی جایزه",
+    travel: "travel car plane train ship flight road سفر ماشین هواپیما قطار کشتی پرواز جاده موشک",
+    objects: "object phone computer camera light money key گوشی موبایل کامپیوتر دوربین چراغ پول کلید ساعت کتاب",
+    symbols: "symbol heart love star check cross warning music نماد قلب ستاره تیک ضربدر هشدار موزیک زنگ علامت",
+};
+
+const COMMON_SLASH_COMMANDS = [
+    { command: "/start", description: "Start conversation" },
+    { command: "/help", description: "Show help" },
+    { command: "/settings", description: "Open settings" },
+    { command: "/cancel", description: "Cancel current action" },
+    { command: "/status", description: "Check status" },
+];
 
 
 // Messenger platforms with a bundled official icon, mirroring the `platform`
@@ -188,10 +280,16 @@ export class UniomChatDashboard extends Component {
         this._recordStream = null;
         this._recordChunks = [];
         this._recordTimer = null;
+        this._recordStartedAt = 0;
+        this._audioCtx = null;
+        this._analyser = null;
+        this._amplitudeRaf = null;
+        this._recordActionTimer = null;
         this._cancelRecording = false;
         this._manualUnread = new Set();
         this._attachmentCache = new Map();
         this._threadCache = new Map();
+        this._activeAudioEl = null;
         this._optionalChatFields = [];
         this._displayNameSearchable = false;
         this._locale = user.lang || "en-US";
@@ -203,11 +301,27 @@ export class UniomChatDashboard extends Component {
 
         this.state = proxy({
             chats: [],
+            allChatsSnapshot: [],
+            archivedChatsList: [],
+            folderCounts: { all: 0, private: 0, group: 0, channel: 0, unread: 0, archived: 0 },
+            folderUnreadCounts: { all: 0, private: 0, group: 0, channel: 0 },
+            archivedOpen: false,
+            settingsOpen: false,
+            settings: { ...DEFAULT_SETTINGS },
+            drafts: {},
+            systemPrefersDark: false,
+            isThreadScrolling: false,
             connections: [],
             activeId: null,
             activeChat: null,
             messages: [],
+            pinnedList: [],
+            pinnedIndex: 0,
             search: "",
+            globalSearchOpen: false,
+            globalSearchTab: "chats",
+            globalSearchItems: [],
+            globalSearchLoading: false,
             filter: "all",
             contactsMode: false,
             contacts: [],
@@ -225,6 +339,7 @@ export class UniomChatDashboard extends Component {
             totalUnread: 0,
             failedChatIds: [],
             hasMoreHistory: true,
+            hasMoreNewer: false,
             brokenAvatars: [],
             lastDirectionByChat: {},
             menu: null,
@@ -246,6 +361,15 @@ export class UniomChatDashboard extends Component {
             recentEmojis: [],
             recording: false,
             recordSeconds: 0,
+            recordTenths: 0,
+            recordLevels: [18, 28, 42, 34, 52, 26, 40, 22, 36, 48, 30, 20],
+            recordAmplitude: 0,
+            silentBroadcast: false,
+            composerFormatToolbar: null,
+            composerContextMenu: null,
+            composerLinkInput: null,
+            composerEntities: [],
+            autocomplete: null,
             selectionMode: false,
             selectedMessageIds: [],
             deletingSelection: false,
@@ -255,13 +379,21 @@ export class UniomChatDashboard extends Component {
             profileMembers: [],
             profileMembersCursor: false,
             profileMembersLoading: false,
+            profileMembersError: "",
             profileMemberQuery: "",
             messageSearchOpen: false,
             messageSearchQuery: "",
             messageSearchResults: [],
+            messageSearchIndex: -1,
             messageSearchLoading: false,
             voicePlayingId: null,
             voiceDurations: {},
+            voiceCurrentTimes: {},
+            voiceProgress: {},
+            voiceRate: 1,
+            audioMiniPlayer: null,
+            videoDurations: {},
+            docPreview: null,
             editing: null,
             confirmDialog: null,
         });
@@ -280,31 +412,22 @@ export class UniomChatDashboard extends Component {
             this.startPolling();
             this._onVisibilityChange = () => this.onVisibilityChange();
             this._onRouteChange = () => this.onRouteChange();
-            this._onKeydown = (ev) => {
-                if (ev.key === "Escape") {
-                    this.closeMessageMenu();
-                    this.closeForward();
-                    this.closeLightbox();
-                    this.closePinnedPanel();
-                    this.cancelReply();
-                    this.closeAttachMenu();
-                    this.closeEmojiPanel();
-                    this.closeChatMenu();
-                    this.cancelEdit();
-                    this.cancelSelection();
-                    this.closeMessageSearch();
-                    this.closeConfirmDialog();
-                }
-                if (this.state.lightbox) {
-                    if (ev.key === "ArrowRight") {
-                        this.stepLightbox(1);
-                    } else if (ev.key === "ArrowLeft") {
-                        this.stepLightbox(-1);
-                    }
-                }
+            this._mediaDarkQuery =
+                window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+            this._onDarkSchemeChange = () => {
+                this.state.systemPrefersDark = Boolean(
+                    this._mediaDarkQuery && this._mediaDarkQuery.matches
+                );
             };
+            this._onDarkSchemeChange();
+            if (this._mediaDarkQuery && this._mediaDarkQuery.addEventListener) {
+                this._mediaDarkQuery.addEventListener("change", this._onDarkSchemeChange);
+            }
+            this._onPointerDown = (ev) => this.onGlobalPointerDown(ev);
+            this._onKeydown = (ev) => this.onGlobalKeydown(ev);
             document.addEventListener("visibilitychange", this._onVisibilityChange);
             document.addEventListener("keydown", this._onKeydown);
+            document.addEventListener("pointerdown", this._onPointerDown);
             routerBus.addEventListener("ROUTE_CHANGE", this._onRouteChange);
             try {
                 const saved = Number(window.localStorage.getItem(SIDEBAR_WIDTH_KEY));
@@ -317,8 +440,20 @@ export class UniomChatDashboard extends Component {
                 if (Array.isArray(recent)) {
                     this.state.recentEmojis = recent.slice(0, 24);
                 }
+                const savedSettings = JSON.parse(
+                    window.localStorage.getItem(SETTINGS_KEY) || "null"
+                );
+                if (savedSettings && typeof savedSettings === "object") {
+                    this.state.settings = { ...DEFAULT_SETTINGS, ...savedSettings };
+                }
+                const savedDrafts = JSON.parse(
+                    window.localStorage.getItem(DRAFTS_KEY) || "null"
+                );
+                if (savedDrafts && typeof savedDrafts === "object") {
+                    this.state.drafts = savedDrafts;
+                }
             } catch {
-                // private mode without storage: keep the default width
+                // private mode without storage: keep the default settings
             }
             const chatId = this.routeChatId();
             if (chatId) {
@@ -331,6 +466,7 @@ export class UniomChatDashboard extends Component {
             if (this.state.recording) {
                 this.stopVoiceRecording(false);
             }
+            this.destroyManagedAudio();
             this.releaseObjectUrls();
             this.stopBus();
             this.stopPolling();
@@ -343,6 +479,14 @@ export class UniomChatDashboard extends Component {
             if (this._onKeydown) {
                 document.removeEventListener("keydown", this._onKeydown);
             }
+            if (this._onPointerDown) {
+                document.removeEventListener("pointerdown", this._onPointerDown);
+            }
+            if (this._mediaDarkQuery && this._mediaDarkQuery.removeEventListener) {
+                this._mediaDarkQuery.removeEventListener("change", this._onDarkSchemeChange);
+            }
+            window.clearTimeout(this._scrollIdleTimer);
+            window.clearTimeout(this._memberSearchTimer);
             if (this._onRouteChange) {
                 routerBus.removeEventListener("ROUTE_CHANGE", this._onRouteChange);
             }
@@ -521,6 +665,80 @@ export class UniomChatDashboard extends Component {
             recordingHint: _t("Recording... tap send to stop"),
             sendVoice: _t("Send voice message"),
             recordVoice: _t("Record a voice message"),
+            settings: _t("Settings"),
+            theme: _t("Theme"),
+            themeLight: _t("Light"),
+            themeDark: _t("Dark"),
+            themeAuto: _t("Auto"),
+            wallpaper: _t("Chat wallpaper"),
+            wallpaperPattern: _t("Show pattern overlay"),
+            textSize: _t("Message text size"),
+            bubbleSideLabel: _t("Own message side"),
+            bubbleSideAuto: _t("Default"),
+            bubbleSideRight: _t("Right"),
+            bubbleSideLeft: _t("Left"),
+            sendKeyLabel: _t("Send message shortcut"),
+            sendByEnter: _t("Enter (Shift+Enter for new line)"),
+            sendByCtrlEnter: _t("Ctrl+Enter (Enter for new line)"),
+            densityLabel: _t("Density"),
+            densityComfortable: _t("Comfortable"),
+            densityCompact: _t("Compact"),
+            animationsLabel: _t("Smooth animations"),
+            soundLabel: _t("Notification sound"),
+            desktopNotifLabel: _t("Desktop notifications"),
+            manageConnections: _t("Manage connections"),
+            pinChat: _t("Pin conversation"),
+            unpinChat: _t("Unpin conversation"),
+            muteChatAction: _t("Mute notifications"),
+            unmuteChatAction: _t("Unmute notifications"),
+            archiveChat: _t("Archive conversation"),
+            unarchiveChat: _t("Unarchive conversation"),
+            archivedChats: _t("Archived chats"),
+            draftPrefix: _t("Draft"),
+            forwardedFrom: _t("Forwarded from"),
+            bio: _t("Bio"),
+            notificationsLabel: _t("Notifications"),
+            subscribers: _t("subscribers"),
+            membersCount: _t("members"),
+            copiedToClipboard: _t("Copied to clipboard"),
+            zoomIn: _t("Zoom in"),
+            zoomOut: _t("Zoom out"),
+            resetZoom: _t("Reset zoom"),
+            ownerBadge: _t("Owner"),
+            adminBadge: _t("Admin"),
+            quickReply: _t("Reply"),
+            toggleInfo: _t("Conversation info"),
+            pinnedMessageNum: _t("Pinned message"),
+            unpinConfirm: _t("Unpin this message from the conversation?"),
+            muteChannel: _t("Mute"),
+            unmuteChannel: _t("Unmute"),
+            silentSendOn: _t("Broadcast silently (no notification)"),
+            silentSendOff: _t("Broadcast with notification"),
+            chatsTab: _t("Chats"),
+            messagesTab: _t("Messages"),
+            forwardCommentPlaceholder: _t("Add an optional message..."),
+            savedMessages: _t("Saved Messages"),
+            openInNewTab: _t("Open in new tab"),
+            documentPreview: _t("Document preview"),
+            previewUnavailable: _t("Preview is not available for this file type. Download it to view."),
+            chatIdLabel: _t("Chat ID"),
+            platformLabel: _t("Messenger"),
+            membersUnavailable: _t("Member list is not available for this conversation."),
+            formatBold: _t("Bold"),
+            formatItalic: _t("Italic"),
+            formatUnderline: _t("Underline"),
+            formatStrike: _t("Strikethrough"),
+            formatMono: _t("Monospace"),
+            formatSpoiler: _t("Spoiler"),
+            formatLink: _t("Create link"),
+            enterLinkUrl: _t("Enter URL (https://...)"),
+            clearFormatting: _t("Clear formatting"),
+            applyLink: _t("Apply"),
+            formattingMenu: _t("Formatting"),
+            linkMessengerAccount: _t("Link Messenger Account"),
+            connectApiKey: _t("Connect with API Key"),
+            unreadFilter: _t("Unread conversations"),
+            clearSearch: _t("Clear search"),
         };
     }
 
@@ -590,9 +808,11 @@ export class UniomChatDashboard extends Component {
     }
 
     bubbleSide(direction) {
-        // WhatsApp default: own messages right, incoming left; the
-        // Settings switch swaps both sides at once
-        const outgoingRight = this.state.outgoingSide !== "left";
+        // Respect per-user Settings override if set, else system outgoing_side
+        const pref = this.state.settings && this.state.settings.bubbleSide;
+        const effectiveSide =
+            pref === "left" || pref === "right" ? pref : this.state.outgoingSide;
+        const outgoingRight = effectiveSide !== "left";
         if (direction === "out") {
             return outgoingRight ? "out" : "in";
         }
@@ -635,35 +855,73 @@ export class UniomChatDashboard extends Component {
         return domain;
     }
 
-    async refreshSidebar() {
+    get silentOrm() {
+        return this.orm.silent || this.orm;
+    }
+
+    putAttachmentCache(id, record) {
+        if (!id || !record) {
+            return;
+        }
+        if (this._attachmentCache.has(id)) {
+            this._attachmentCache.delete(id);
+        }
+        this._attachmentCache.set(id, record);
+        if (this._attachmentCache.size > ATTACHMENT_CACHE_MAX) {
+            const oldestKey = this._attachmentCache.keys().next().value;
+            this._attachmentCache.delete(oldestKey);
+        }
+    }
+
+    ingestInlineAttachments(attachmentsMap) {
+        if (!attachmentsMap || typeof attachmentsMap !== "object") {
+            return;
+        }
+        for (const [key, rec] of Object.entries(attachmentsMap)) {
+            const id = Number(rec && rec.id ? rec.id : key);
+            if (Number.isFinite(id) && id > 0 && rec) {
+                this.putAttachmentCache(id, { id, ...rec });
+            }
+        }
+    }
+
+    async refreshSidebar(silent = false) {
         const seq = ++this._chatsSeq;
         if (!this.state.chats.length && !this._chatsLoadedOnce) {
             this.state.loadingChats = true;
         }
-        const unreadPromise = this.orm
-            .searchRead("uniom.chat", [["unread_count", ">", 0]], ["unread_count"])
-            .catch(() => []);
+        const ormClient = silent ? this.silentOrm : this.orm;
         try {
-            const [chats, unreadChats, failedChatIds] = await Promise.all([
-                this.orm.searchRead("uniom.chat", this.chatDomain(), this.chatFields, {
+            const snapshot = await ormClient.call(
+                "uniom.chat",
+                "get_sidebar_snapshot",
+                [],
+                {
+                    connection_id: this.state.connectionId || false,
+                    filter_key: this.state.filter || "all",
+                    search: (this.state.search || "").trim(),
                     limit: CHAT_LIMIT,
-                    order: "last_message_date desc nulls last, id desc",
-                }),
-                unreadPromise,
-                this.loadFailedChatIds(),
-            ]);
+                }
+            );
             if (this._destroyed || seq !== this._chatsSeq) {
                 return;
             }
-            this.state.chats = chats;
-            this.state.totalUnread = unreadChats.reduce(
-                (total, chat) => total + (chat.unread_count || 0),
-                0
-            );
-            this.state.failedChatIds = failedChatIds;
+            const activeChats = (snapshot && snapshot.chats) || [];
+            const archived = (snapshot && snapshot.archived_chats) || [];
+            this.state.chats = activeChats;
+            this.state.archivedChatsList = archived;
+            this.state.allChatsSnapshot = [...activeChats, ...archived];
+            if (snapshot && snapshot.counts) {
+                this.state.folderCounts = snapshot.counts;
+            }
+            if (snapshot && snapshot.unread_counts) {
+                this.state.folderUnreadCounts = snapshot.unread_counts;
+            }
+            this.state.totalUnread = Number((snapshot && snapshot.total_unread) || 0);
+            this.state.failedChatIds = (snapshot && snapshot.failed_chat_ids) || [];
             this.syncActiveChatFromList();
         } catch (error) {
-            if (!this._destroyed) {
+            if (!this._destroyed && !silent) {
                 this.notifyError(error);
             }
         } finally {
@@ -724,32 +982,49 @@ export class UniomChatDashboard extends Component {
         }
         const isSame = this.state.activeId === chatId;
         if (!isSame && this.state.activeId) {
+            this.saveActiveDraft();
             this.cacheActiveThread();
         }
         const cached = this._threadCache.get(chatId);
         const usableCache = cached && Date.now() - cached.at < THREAD_CACHE_TTL_MS;
         this.state.activeId = chatId;
-        const listed = this.state.chats.find((chat) => chat.id === chatId);
+        const listed =
+            this.state.chats.find((chat) => chat.id === chatId) ||
+            this.state.allChatsSnapshot.find((chat) => chat.id === chatId);
         if (listed) {
             this.state.activeChat = listed;
         }
         this.updateRoute(chatId);
         if (!isSame) {
-            this._attachmentCache = new Map();
+            this.state.pinnedList = [];
+            this.state.pinnedIndex = 0;
+            this.state.hasMoreNewer = false;
+            this.state.composerFormatToolbar = null;
+            this.state.composerContextMenu = null;
+            this.state.composerLinkInput = null;
+            this.state.composerEntities = [];
+            this.state.autocomplete = null;
+            this.state.silentBroadcast = false;
             if (usableCache) {
                 this.state.messages = cached.messages;
+                this.state.pinnedList = cached.pinnedList || [];
                 this.state.hasMoreHistory = cached.hasMoreHistory;
+                this.state.hasMoreNewer = false;
                 this.state.loadingMessages = false;
                 await this.nextFrame();
                 if (this.threadRef()) {
                     this.threadRef().scrollTop = cached.scrollTop || 0;
+                    this._stickToBottom = this.isPinnedToBottom();
+                    this.state.showScrollDown = !this._stickToBottom;
                 }
-                this.syncThread().catch(() => {});
+                this.syncThread(true).catch(() => {});
             } else {
                 this.state.messages = [];
                 this.state.hasMoreHistory = true;
+                this.state.hasMoreNewer = false;
                 await this.loadThread();
             }
+            this.restoreDraft(chatId);
         }
         // clicking the conversation clears a manual "mark unread", exactly
         // like opening a chat in Telegram does
@@ -762,11 +1037,12 @@ export class UniomChatDashboard extends Component {
 
     cacheActiveThread() {
         const chatId = this.state.activeId;
-        if (!chatId) {
+        if (!chatId || this.state.hasMoreNewer) {
             return;
         }
         this._threadCache.set(chatId, {
             messages: this.state.messages,
+            pinnedList: this.state.pinnedList,
             hasMoreHistory: this.state.hasMoreHistory,
             scrollTop: this.threadRef() ? this.threadRef().scrollTop : 0,
             at: Date.now(),
@@ -781,6 +1057,7 @@ export class UniomChatDashboard extends Component {
         this.state.activeChat = null;
         this.state.messages = [];
         this.state.hasMoreHistory = true;
+        this.state.hasMoreNewer = false;
         this.updateRoute(null);
     }
 
@@ -816,38 +1093,61 @@ export class UniomChatDashboard extends Component {
         }
     }
 
-    async loadThread(seed = true) {
+    decoratePinnedList(pinnedRows) {
+        return (pinnedRows || []).map((row) => this.decorateMessage(row, this._attachmentCache));
+    }
+
+    async loadThread(seed = true, aroundMessageId = null) {
         const chatId = this.state.activeId;
         if (!chatId) {
             return;
         }
         this.state.loadingMessages = true;
-        const savedScroll = this._savedScroll.get(chatId);
-        this._stickToBottom = savedScroll === undefined;
+        const savedScroll = aroundMessageId ? undefined : this._savedScroll.get(chatId);
+        this._stickToBottom = !aroundMessageId && savedScroll === undefined;
         this._userScrolling = false;
         try {
-            let rows = await this.orm.searchRead(
-                "uniom.message",
-                [["chat_session_id", "=", chatId]],
-                MESSAGE_FIELDS,
-                { limit: THREAD_PAGE_SIZE, order: MESSAGE_ORDER }
+            let page = await this.orm.call(
+                "uniom.chat",
+                "get_thread_page",
+                [[chatId]],
+                {
+                    limit: THREAD_PAGE_SIZE,
+                    around_message_id: aroundMessageId || false,
+                }
             );
-            if (!rows.length && seed) {
+            let rows = (page && page.messages) || [];
+            if (!rows.length && seed && !aroundMessageId) {
                 // A conversation created by getDialogs has no local rows
                 // yet; seed the thread from the gateway before showing the
                 // empty state.
-                await this.fetchGatewayHistory(chatId, 200);
+                await this.fetchGatewayHistory(chatId, 120);
                 if (this._destroyed || this.state.activeId !== chatId) {
                     return;
                 }
-                rows = await this.orm.searchRead(
-                    "uniom.message",
-                    [["chat_session_id", "=", chatId]],
-                    MESSAGE_FIELDS,
-                    { limit: THREAD_PAGE_SIZE, order: MESSAGE_ORDER }
+                page = await this.orm.call(
+                    "uniom.chat",
+                    "get_thread_page",
+                    [[chatId]],
+                    { limit: THREAD_PAGE_SIZE }
                 );
+                rows = (page && page.messages) || [];
             }
             if (this._destroyed || this.state.activeId !== chatId) {
+                return;
+            }
+            this.ingestInlineAttachments(page && page.attachments);
+            if (page && page.chat) {
+                this.state.activeChat = { ...(this.state.activeChat || {}), ...page.chat };
+            }
+            // When viewing a detached historical window (via around_message_id),
+            // do not splice the latest 60 messages on top of it (which would
+            // create a silent gap in the middle). Refresh metadata & pins only.
+            if (this.state.hasMoreNewer) {
+                this.state.pinnedList = this.decoratePinnedList(page && page.pinned_messages);
+                if (this.state.pinnedIndex >= this.state.pinnedList.length) {
+                    this.state.pinnedIndex = 0;
+                }
                 return;
             }
             const messages = await this.decorateMessages(rows);
@@ -855,33 +1155,42 @@ export class UniomChatDashboard extends Component {
                 return;
             }
             this.state.messages = messages;
-            this.state.hasMoreHistory = rows.length >= THREAD_PAGE_SIZE;
+            this.state.pinnedList = this.decoratePinnedList(page && page.pinned_messages);
+            if (this.state.pinnedIndex >= this.state.pinnedList.length) {
+                this.state.pinnedIndex = 0;
+            }
+            this.state.hasMoreHistory = Boolean(page && page.has_more_older) || rows.length >= THREAD_PAGE_SIZE;
+            this.state.hasMoreNewer = Boolean(page && page.has_more_newer);
+            if (this.state.hasMoreNewer) {
+                this.state.showScrollDown = true;
+            }
             this.cacheActiveThread();
             this.rememberLastDirection(chatId, messages);
             await this.nextFrame();
-            if (savedScroll === undefined) {
+            if (aroundMessageId) {
+                this._highlightMessageElement(aroundMessageId);
+            } else if (savedScroll === undefined) {
                 this.scrollToBottom();
             } else if (this.threadRef()) {
                 this.threadRef().scrollTop = savedScroll;
             }
-            // photos load after the first layout and grow the thread; keep a
-            // freshly opened conversation glued to the latest message, or
-            // restore the exact place the user left this conversation at
-            for (const delay of [250, 800]) {
-                window.setTimeout(() => {
-                    if (this._destroyed || this.state.activeId !== chatId) {
-                        return;
-                    }
-                    if (this._stickToBottom) {
-                        this.scrollToBottom();
-                    } else if (
-                        savedScroll !== undefined &&
-                        !this._userScrolling &&
-                        this.threadRef()
-                    ) {
-                        this.threadRef().scrollTop = savedScroll;
-                    }
-                }, delay);
+            if (!aroundMessageId) {
+                for (const delay of [250, 800]) {
+                    window.setTimeout(() => {
+                        if (this._destroyed || this.state.activeId !== chatId) {
+                            return;
+                        }
+                        if (this._stickToBottom) {
+                            this.scrollToBottom();
+                        } else if (
+                            savedScroll !== undefined &&
+                            !this._userScrolling &&
+                            this.threadRef()
+                        ) {
+                            this.threadRef().scrollTop = savedScroll;
+                        }
+                    }, delay);
+                }
             }
         } catch (error) {
             this.notifyError(error);
@@ -893,13 +1202,10 @@ export class UniomChatDashboard extends Component {
     }
 
     /**
-     * Re-read the newest page of the thread and merge it with everything the
-     * user already loaded. Merging by record id (and re-sorting by send time)
-     * keeps backfilled history in place while picking up state changes and new
-     * messages. The viewport is preserved unless the user was pinned to the
-     * bottom.
+     * Re-read the newest page of the thread, prune rows deleted inside that
+     * page window, and merge with any older history already loaded.
      */
-    async syncThread() {
+    async syncThread(silent = false) {
         const chatId = this.state.activeId;
         if (!chatId) {
             return;
@@ -907,26 +1213,63 @@ export class UniomChatDashboard extends Component {
         const threadEl = this.threadRef();
         const wasPinned = threadEl ? this.isPinnedToBottom() : true;
         const previousTop = threadEl ? threadEl.scrollTop : 0;
-        const loadedBefore = this.state.messages.filter((message) => !message.optimistic).length;
+        const ormClient = silent ? this.silentOrm : this.orm;
         try {
-            const rows = await this.orm.searchRead(
-                "uniom.message",
-                [["chat_session_id", "=", chatId]],
-                MESSAGE_FIELDS,
-                { limit: THREAD_PAGE_SIZE, order: MESSAGE_ORDER }
+            const page = await ormClient.call(
+                "uniom.chat",
+                "get_thread_page",
+                [[chatId]],
+                { limit: THREAD_PAGE_SIZE }
             );
             if (this._destroyed || this.state.activeId !== chatId) {
+                return;
+            }
+            const rows = (page && page.messages) || [];
+            this.ingestInlineAttachments(page && page.attachments);
+            if (page && page.chat) {
+                this.state.activeChat = { ...(this.state.activeChat || {}), ...page.chat };
+            }
+            // When viewing a detached historical window (via around_message_id),
+            // do not splice the latest 60 messages on top of it (which would
+            // create a silent gap in the middle). Refresh metadata & pins only.
+            if (this.state.hasMoreNewer) {
+                this.state.pinnedList = this.decoratePinnedList(page && page.pinned_messages);
+                if (this.state.pinnedIndex >= this.state.pinnedList.length) {
+                    this.state.pinnedIndex = 0;
+                }
                 return;
             }
             const messages = await this.decorateMessages(rows);
             if (this._destroyed || this.state.activeId !== chatId) {
                 return;
             }
+            const freshIds = new Set(messages.map((m) => m.id));
+            // Determine the oldest timestamp in the fresh page window:
+            // any local non-optimistic message inside (or newer than) this
+            // window that is missing from freshIds was deleted on the server!
+            const pageTimestamps = messages
+                .map((m) => m.timestamp)
+                .filter((t) => t !== null && t !== undefined);
+            const windowFloor =
+                rows.length < THREAD_PAGE_SIZE
+                    ? -Infinity
+                    : (pageTimestamps.length ? Math.min(...pageTimestamps) : -Infinity);
             const merged = new Map();
             for (const message of this.state.messages) {
-                if (!message.optimistic) {
-                    merged.set(message.id, message);
+                if (message.optimistic) {
+                    continue;
                 }
+                const ts = message.timestamp;
+                const insideWindow =
+                    windowFloor === -Infinity ||
+                    ts === null ||
+                    ts === undefined ||
+                    ts >= windowFloor;
+                if (insideWindow && !freshIds.has(message.id)) {
+                    // Deleted on server: prune it!
+                    continue;
+                }
+                merged.set(message.id, message);
             }
             for (const message of messages) {
                 merged.set(message.id, message);
@@ -939,8 +1282,12 @@ export class UniomChatDashboard extends Component {
                     ])
                 )
             );
-            if (loadedBefore <= THREAD_PAGE_SIZE) {
-                this.state.hasMoreHistory = rows.length >= THREAD_PAGE_SIZE;
+            this.state.pinnedList = this.decoratePinnedList(page && page.pinned_messages);
+            if (this.state.pinnedIndex >= this.state.pinnedList.length) {
+                this.state.pinnedIndex = 0;
+            }
+            if (this.state.messages.length <= THREAD_PAGE_SIZE) {
+                this.state.hasMoreHistory = Boolean(page && page.has_more_older);
             }
             this.rememberLastDirection(chatId, this.state.messages);
             this.cacheActiveThread();
@@ -951,7 +1298,9 @@ export class UniomChatDashboard extends Component {
                 this.threadRef().scrollTop = previousTop;
             }
         } catch (error) {
-            this.notifyError(error);
+            if (!silent) {
+                this.notifyError(error);
+            }
         }
     }
 
@@ -977,7 +1326,12 @@ export class UniomChatDashboard extends Component {
         if (this._userScrolling) {
             this._stickToBottom = this.isPinnedToBottom();
         }
-        this.state.showScrollDown = !this.isPinnedToBottom();
+        this.state.showScrollDown = Boolean(this.state.hasMoreNewer) || !this.isPinnedToBottom();
+        this.state.isThreadScrolling = true;
+        window.clearTimeout(this._scrollIdleTimer);
+        this._scrollIdleTimer = window.setTimeout(() => {
+            this.state.isThreadScrolling = false;
+        }, 1200);
         if (
             this.state.loadingOlder ||
             this.state.loadingMessages ||
@@ -1020,13 +1374,24 @@ export class UniomChatDashboard extends Component {
         if (this._stickToBottom) {
             this.scrollToBottom();
         } else {
-            this.state.showScrollDown = !this.isPinnedToBottom();
+            this.state.showScrollDown = Boolean(this.state.hasMoreNewer) || !this.isPinnedToBottom();
+        this.state.isThreadScrolling = true;
+        window.clearTimeout(this._scrollIdleTimer);
+        this._scrollIdleTimer = window.setTimeout(() => {
+            this.state.isThreadScrolling = false;
+        }, 1200);
         }
     }
 
-    scrollToBottomAndClear() {
+    async scrollToBottomAndClear() {
         this._stickToBottom = true;
         this.state.showScrollDown = false;
+        if (this.state.hasMoreNewer && this.state.activeId) {
+            this.state.hasMoreNewer = false;
+            this._savedScroll.delete(this.state.activeId);
+            await this.loadThread(false);
+            return;
+        }
         this.scrollToBottom();
     }
 
@@ -1042,7 +1407,7 @@ export class UniomChatDashboard extends Component {
     async fetchGatewayHistory(chatId, limit = 30) {
         try {
             const outcome = await Promise.race([
-                this.orm.call("uniom.chat", "action_load_history", [[chatId]], {
+                this.silentOrm.call("uniom.chat", "action_load_history", [[chatId]], {
                     limit,
                 }),
                 new Promise((resolve) => window.setTimeout(() => resolve("timeout"), 10000)),
@@ -1093,34 +1458,20 @@ export class UniomChatDashboard extends Component {
         const previousTop = threadEl ? threadEl.scrollTop : 0;
         this.state.loadingOlder = true;
         try {
-            const readLocal = () =>
-                this.orm.searchRead(
-                    "uniom.message",
-                    [
-                        ["chat_session_id", "=", chatId],
-                        "|",
-                        ["date_sent", "<", oldest.date_sent],
-                        "&",
-                        ["date_sent", "=", oldest.date_sent],
-                        ["id", "<", oldest.id],
-                    ],
-                    MESSAGE_FIELDS,
-                    {
-                        limit: THREAD_PAGE_SIZE,
-                        order: MESSAGE_ORDER,
-                    }
-                );
+            const readLocalPage = () =>
+                this.silentOrm.call("uniom.chat", "get_thread_page", [[chatId]], {
+                    limit: THREAD_PAGE_SIZE,
+                    before_id: oldest.id,
+                    before_date: oldest.date_sent,
+                });
             const knownIds = new Set(loaded.map((message) => message.id));
-            let rows = await readLocal();
+            let page = await readLocalPage();
+            let rows = (page && page.messages) || [];
             if (!rows.some((row) => !knownIds.has(row.id))) {
-                // Only when Odoo has nothing older do we ask the gateway.
-                // Bale cannot resolve history cursors outside its bounded
-                // window and may leave the RPC hanging; never let that hold
-                // the scroll hostage — local rows are already authoritative.
                 try {
                     await Promise.race([
-                        this.orm.call("uniom.chat", "action_load_history", [[chatId]], {
-                            limit: THREAD_PAGE_SIZE,
+                        this.silentOrm.call("uniom.chat", "action_load_history", [[chatId]], {
+                            limit: 100,
                             before_uniom_id: oldest.uniom_message_id || null,
                         }),
                         new Promise((resolve) => window.setTimeout(() => resolve(null), 8000)),
@@ -1128,7 +1479,8 @@ export class UniomChatDashboard extends Component {
                 } catch {
                     // gateway cursor errors are non-fatal; use local rows
                 }
-                rows = await readLocal();
+                page = await readLocalPage();
+                rows = (page && page.messages) || [];
                 if (!rows.some((row) => !knownIds.has(row.id))) {
                     if (!this._destroyed && this.state.activeId === chatId) {
                         this.state.hasMoreHistory = false;
@@ -1139,6 +1491,7 @@ export class UniomChatDashboard extends Component {
             if (this._destroyed || this.state.activeId !== chatId) {
                 return;
             }
+            this.ingestInlineAttachments(page && page.attachments);
             const pageRows = rows
                 .filter((row) => !knownIds.has(row.id))
                 .slice(0, THREAD_PAGE_SIZE);
@@ -1158,7 +1511,7 @@ export class UniomChatDashboard extends Component {
                     ])
                 )
             );
-            this.state.hasMoreHistory = pageRows.length >= THREAD_PAGE_SIZE;
+            this.state.hasMoreHistory = Boolean(page && page.has_more_older) || pageRows.length >= THREAD_PAGE_SIZE;
             await this.nextFrame();
             if (this.threadRef()) {
                 this.threadRef().scrollTop =
@@ -1173,12 +1526,10 @@ export class UniomChatDashboard extends Component {
 
     async markRead(chatId) {
         if (this._manualUnread.has(chatId)) {
-            // the user asked for the badge on purpose; automatic refresh
-            // (bus, polling, tab focus) must not clear it again
             return;
         }
         try {
-            await this.orm.call("uniom.chat", "action_mark_read", [[chatId]]);
+            await this.silentOrm.call("uniom.chat", "action_mark_read", [[chatId]]);
         } catch {
             return;
         }
@@ -1189,19 +1540,7 @@ export class UniomChatDashboard extends Component {
         if (this.state.activeChat && this.state.activeChat.id === chatId) {
             this.state.activeChat = { ...this.state.activeChat, unread_count: 0 };
         }
-        try {
-            const unreadChats = await this.orm.searchRead(
-                "uniom.chat",
-                [["unread_count", ">", 0]],
-                ["unread_count"]
-            );
-            this.state.totalUnread = unreadChats.reduce(
-                (total, chat) => total + (chat.unread_count || 0),
-                0
-            );
-        } catch {
-            // The pill is cosmetic; leave the previous total.
-        }
+        this.refreshSidebar(true).catch(() => {});
     }
 
     backgroundPresence() {
@@ -1210,12 +1549,9 @@ export class UniomChatDashboard extends Component {
             return;
         }
         this._lastPresenceAt = Date.now();
-        this.orm
+        this.silentOrm
             .call("uniom.chat", "action_sync_presence", [[chatId]])
             .then(async (fresh) => {
-                // the RPC returns the values it just wrote; merge them into
-                // the open header as well as the list, otherwise the header
-                // keeps the stale "presence unavailable" copy until reopen
                 if (
                     fresh &&
                     !this._destroyed &&
@@ -1224,7 +1560,7 @@ export class UniomChatDashboard extends Component {
                 ) {
                     Object.assign(this.state.activeChat, fresh);
                 }
-                await this.refreshSidebar();
+                await this.refreshSidebar(true);
             })
             .catch(() => {});
     }
@@ -1243,9 +1579,13 @@ export class UniomChatDashboard extends Component {
         if (!chatId) {
             return;
         }
-        this.orm
+        this.silentOrm
             .call("uniom.message", "action_sync_chat_states", [[chatId]])
-            .then(() => this.syncThread())
+            .then((res) => {
+                if (!this._destroyed && this.state.activeId === chatId && res && res.changed) {
+                    this.syncThread(true);
+                }
+            })
             .catch(() => {});
     }
 
@@ -1255,9 +1595,22 @@ export class UniomChatDashboard extends Component {
             return;
         }
         this._syncingPinned = true;
-        this.orm
+        this.silentOrm
             .call("uniom.chat", "action_sync_pinned", [[chatId]])
-            .then(() => this.syncThread())
+            .then((res) => {
+                if (this._destroyed || this.state.activeId !== chatId) {
+                    return;
+                }
+                if (res && typeof res === "object" && "can_post" in res && this.state.activeChat) {
+                    this.state.activeChat = {
+                        ...this.state.activeChat,
+                        can_post: Boolean(res.can_post),
+                    };
+                }
+                if (res && res.changed) {
+                    this.syncThread(true);
+                }
+            })
             .catch(() => {})
             .finally(() => {
                 this._syncingPinned = false;
@@ -1297,11 +1650,13 @@ export class UniomChatDashboard extends Component {
         if (!message) {
             return "";
         }
-        return message.direction === "out"
-            ? _t("You")
-            : this.state.activeChat
-              ? this.state.activeChat.display_name
-              : "";
+        if (message.direction === "out") {
+            return _t("You");
+        }
+        return (
+            message.sender_name ||
+            (this.state.activeChat ? this.state.activeChat.display_name : "")
+        );
     }
 
     quoteAuthor(message) {
@@ -1315,7 +1670,47 @@ export class UniomChatDashboard extends Component {
     }
 
     get pinnedMessages() {
+        if (this.state.pinnedList && this.state.pinnedList.length) {
+            return this.state.pinnedList;
+        }
         return this.state.messages.filter((message) => message.is_pinned);
+    }
+
+    get currentPinnedMessage() {
+        const list = this.pinnedMessages;
+        if (!list.length) {
+            return null;
+        }
+        const idx = Math.max(0, Math.min(this.state.pinnedIndex || 0, list.length - 1));
+        return list[idx];
+    }
+
+    cyclePinnedMessage() {
+        const list = this.pinnedMessages;
+        if (!list.length) {
+            return;
+        }
+        const idx = Math.max(0, Math.min(this.state.pinnedIndex || 0, list.length - 1));
+        const target = list[idx];
+        this.scrollToMessage(target);
+        if (list.length > 1) {
+            this.state.pinnedIndex = (idx + 1) % list.length;
+        }
+    }
+
+    confirmUnpin(message) {
+        if (!message) {
+            return;
+        }
+        this.state.confirmDialog = {
+            title: this.labels.unpin,
+            message: this.labels.unpinConfirm,
+            confirmLabel: this.labels.unpin,
+            confirmClass: "btn-primary",
+            action: async () => {
+                await this.togglePin(message);
+            },
+        };
     }
 
     togglePinnedPanel() {
@@ -1340,31 +1735,81 @@ export class UniomChatDashboard extends Component {
                 pinned ? _t("Message pinned") : _t("Message unpinned"),
                 { type: "success" }
             );
-            await this.syncThread();
+            await this.syncThread(true);
         } catch (error) {
             this.notifyError(error);
         }
     }
 
-    scrollToMessage(target) {
+    _highlightMessageElement(messageId) {
+        const element = document.querySelector(`[data-uniom-message-id="${messageId}"]`);
+        if (element) {
+            element.scrollIntoView({ behavior: "smooth", block: "center" });
+            element.classList.remove("o_uniom_bubble_flash");
+            void element.offsetWidth;
+            element.classList.add("o_uniom_bubble_flash");
+            window.setTimeout(() => element.classList.remove("o_uniom_bubble_flash"), 1600);
+            return true;
+        }
+        return false;
+    }
+
+    async scrollToMessage(target) {
         this.state.pinnedOpen = false;
         let message = target;
+        let localId = null;
         if (typeof target !== "object" && target !== null) {
             message = this.state.messages.find(
                 (row) => String(row.uniom_message_id) === String(target)
             );
+            if (!message && this.state.activeId) {
+                try {
+                    const found = await this.silentOrm.searchRead(
+                        "uniom.message",
+                        [
+                            ["chat_session_id", "=", this.state.activeId],
+                            ["uniom_message_id", "=", String(target)],
+                        ],
+                        ["id"],
+                        { limit: 1 }
+                    );
+                    if (found && found[0]) {
+                        localId = found[0].id;
+                    }
+                } catch {
+                    // ignore
+                }
+            }
+        } else if (target && target.id) {
+            localId = Number(target.id);
         }
-        if (!message) {
+        const targetId = (message && message.id) || localId;
+        if (!targetId) {
             return;
         }
-        const element = document.querySelector(
-            `[data-uniom-message-id="${message.id}"]`
-        );
-        if (element) {
-            element.scrollIntoView({ behavior: "smooth", block: "center" });
-            element.classList.add("o_uniom_bubble_flash");
-            window.setTimeout(() => element.classList.remove("o_uniom_bubble_flash"), 1200);
+        if (this._highlightMessageElement(targetId)) {
+            return;
         }
+        // Off-page jump: fetch page centered around targetId via server-side around_message_id
+        if (this.state.activeId) {
+            await this.loadThread(false, targetId);
+        }
+    }
+
+    onLightboxWheel(ev) {
+        if (!this.state.lightbox) {
+            return;
+        }
+        const item = this.lightboxItem();
+        if (!item || (item.attachment && item.attachment.isVideo)) {
+            return;
+        }
+        ev.preventDefault();
+        this.zoomLightbox(ev.deltaY < 0 ? 0.25 : -0.25);
+    }
+
+    lightboxZoomPercent() {
+        return `${Math.round(((this.state.lightbox && this.state.lightbox.zoom) || 1) * 100)}%`;
     }
 
     openLightbox(attachment, message) {
@@ -1382,6 +1827,7 @@ export class UniomChatDashboard extends Component {
         this.state.lightbox = {
             items,
             index: index >= 0 ? index : 0,
+            zoom: 1,
         };
     }
 
@@ -1396,6 +1842,42 @@ export class UniomChatDashboard extends Component {
         }
         const count = lightbox.items.length;
         lightbox.index = (lightbox.index + delta + count) % count;
+        lightbox.zoom = 1;
+    }
+
+    zoomLightbox(delta) {
+        const lightbox = this.state.lightbox;
+        if (!lightbox) {
+            return;
+        }
+        if (delta === 0) {
+            lightbox.zoom = 1;
+        } else {
+            lightbox.zoom = Math.max(0.5, Math.min(3, Math.round(((lightbox.zoom || 1) + delta) * 4) / 4));
+        }
+    }
+
+    toggleLightboxZoom() {
+        const lightbox = this.state.lightbox;
+        if (!lightbox) {
+            return;
+        }
+        lightbox.zoom = (lightbox.zoom || 1) > 1 ? 1 : 2;
+    }
+
+    forwardFromLightbox() {
+        const item = this.lightboxItem();
+        if (!item || !item.message) {
+            return;
+        }
+        this.closeLightbox();
+        this.state.forward = {
+            message: item.message,
+            messages: [item.message],
+            busy: false,
+            query: "",
+            selected: [],
+        };
     }
 
     lightboxItem() {
@@ -1417,42 +1899,153 @@ export class UniomChatDashboard extends Component {
             entities = null;
         }
         const body = message.body || "";
-        if (!Array.isArray(entities) || !entities.length || !body) {
+        if (!body) {
             return null;
         }
-        const sorted = entities
-            .filter((entity) => entity && Number.isInteger(entity.offset))
-            .sort((first, second) => first.offset - second.offset);
+        if (!Array.isArray(entities) || !entities.length) {
+            return this.autoLinkifyText(body);
+        }
+        // Interval-splitting supports nested/overlapping Telegram entities (e.g. bold + text_link)
+        const valid = entities
+            .filter(
+                (entity) =>
+                    entity &&
+                    Number.isInteger(entity.offset) &&
+                    Number.isInteger(entity.length) &&
+                    entity.length > 0
+            )
+            .map((entity) => ({
+                start: Math.max(0, Math.min(entity.offset, body.length)),
+                end: Math.max(0, Math.min(entity.offset + entity.length, body.length)),
+                type: entity.type || "",
+                url: entity.url || "",
+            }))
+            .filter((entity) => entity.end > entity.start);
+        if (!valid.length) {
+            return this.autoLinkifyText(body);
+        }
+        const pointSet = new Set([0, body.length]);
+        for (const entity of valid) {
+            pointSet.add(entity.start);
+            pointSet.add(entity.end);
+        }
+        const points = [...pointSet].sort((a, b) => a - b);
         const tokens = [];
-        let cursor = 0;
-        for (const entity of sorted) {
-            const start = entity.offset;
-            const end = start + (entity.length || 0);
-            if (start < cursor || start < 0 || end > body.length || end <= start) {
+        for (let i = 0; i < points.length - 1; i += 1) {
+            const start = points[i];
+            const end = points[i + 1];
+            if (end <= start) {
                 continue;
             }
-            if (start > cursor) {
-                tokens.push({ text: body.slice(cursor, start), kind: "" });
-            }
             const text = body.slice(start, end);
-            const type = entity.type || "";
-            const token = { text, kind: type, url: "" };
-            if (type === "text_link") {
-                token.url = this.safeEntityUrl(entity.url);
-            } else if (type === "url") {
-                token.url = this.safeEntityUrl(text);
-            } else if (type === "email") {
-                token.url = `mailto:${text}`;
-            } else if (type === "phone_number") {
-                token.url = `tel:${text.replace(/[^\d+]/g, "")}`;
+            const active = valid.filter((e) => e.start <= start && e.end >= end);
+            if (!active.length) {
+                tokens.push(...(this.autoLinkifyText(text) || [{ text, kind: "", kinds: [], url: "" }]));
+                continue;
             }
-            tokens.push(token);
-            cursor = end;
-        }
-        if (cursor < body.length) {
-            tokens.push({ text: body.slice(cursor), kind: "" });
+            const kinds = [...new Set(active.map((e) => e.type).filter(Boolean))];
+            let url = "";
+            let primaryKind = kinds[0] || "";
+            for (const e of active) {
+                if (e.type === "text_link" && e.url) {
+                    url = this.safeEntityUrl(e.url);
+                    primaryKind = "text_link";
+                } else if (e.type === "url" && !url) {
+                    url = this.safeEntityUrl(body.slice(e.start, e.end));
+                    primaryKind = "url";
+                } else if (e.type === "email" && !url) {
+                    url = `mailto:${body.slice(e.start, e.end)}`;
+                    primaryKind = "email";
+                } else if (e.type === "phone_number" && !url) {
+                    url = `tel:${body.slice(e.start, e.end).replace(/[^\d+]/g, "")}`;
+                    primaryKind = "phone_number";
+                } else if (["mention", "hashtag", "bot_command", "spoiler", "code", "pre"].includes(e.type)) {
+                    primaryKind = e.type;
+                }
+            }
+            tokens.push({
+                text,
+                kind: primaryKind,
+                kinds,
+                url,
+            });
         }
         return tokens.length ? tokens : null;
+    }
+
+    autoLinkifyText(text) {
+        if (!text) {
+            return null;
+        }
+        // Match URLs, emails, @mentions, #hashtags, /bot_commands in plain text
+        const regex =
+            /(https?:\/\/[^\s<>"']+|mailto:[^\s<>"']+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|(?<![\w@])@[a-zA-Z][a-zA-Z0-9_]{2,}|(?<![\w#])#[\p{L}\p{N}_]+|(?<![\w/])\/[a-zA-Z][a-zA-Z0-9_]{1,31}(?:@[a-zA-Z0-9_]+)?)/gu;
+        const tokens = [];
+        let lastIndex = 0;
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+            const start = match.index;
+            if (start > lastIndex) {
+                tokens.push({ text: text.slice(lastIndex, start), kind: "", url: "" });
+            }
+            const raw = match[0];
+            if (/^https?:\/\//i.test(raw)) {
+                const trimmed = raw.replace(/[.,;:!?)]+$/, "");
+                const trail = raw.slice(trimmed.length);
+                tokens.push({ text: trimmed, kind: "url", url: this.safeEntityUrl(trimmed) });
+                if (trail) {
+                    tokens.push({ text: trail, kind: "", url: "" });
+                }
+            } else if (raw.startsWith("mailto:")) {
+                tokens.push({ text: raw, kind: "email", url: raw });
+            } else if (raw.includes("@") && !raw.startsWith("@") && !raw.startsWith("/")) {
+                tokens.push({ text: raw, kind: "email", url: `mailto:${raw}` });
+            } else if (raw.startsWith("@")) {
+                tokens.push({ text: raw, kind: "mention", url: "" });
+            } else if (raw.startsWith("#")) {
+                tokens.push({ text: raw, kind: "hashtag", url: "" });
+            } else if (raw.startsWith("/")) {
+                tokens.push({ text: raw, kind: "bot_command", url: "" });
+            } else {
+                tokens.push({ text: raw, kind: "", url: "" });
+            }
+            lastIndex = start + raw.length;
+        }
+        if (!tokens.length) {
+            return null;
+        }
+        if (lastIndex < text.length) {
+            tokens.push({ text: text.slice(lastIndex), kind: "", url: "" });
+        }
+        return tokens;
+    }
+
+    onBotCommandClick(token) {
+        const cmd = (token && token.text) || "";
+        if (!cmd || !this.composerRef()) {
+            return;
+        }
+        this.composerRef().value = cmd + " ";
+        this.state.hasComposerText = true;
+        this.focusComposer();
+    }
+
+    toggleSpoiler(ev) {
+        ev.currentTarget.classList.toggle("o_revealed");
+    }
+
+    isServiceMessage(msg) {
+        if (!msg) {
+            return false;
+        }
+        if (msg.message_kind === "service") {
+            return true;
+        }
+        const text = (msg.body || "").trim();
+        if (!text || (msg.attachments && msg.attachments.length)) {
+            return false;
+        }
+        return SERVICE_TEXT_PATTERNS.some((pattern) => pattern.test(text));
     }
 
     safeEntityUrl(url) {
@@ -1497,7 +2090,7 @@ export class UniomChatDashboard extends Component {
         this.onMessageSearch({ target: { value: this.state.messageSearchQuery } });
     }
 
-    tokenClass(kind) {
+    tokenClass(kindOrToken) {
         const map = {
             bold: "o_uniom_entity_bold",
             italic: "o_uniom_entity_italic",
@@ -1513,19 +2106,132 @@ export class UniomChatDashboard extends Component {
             bot_command: "o_uniom_entity_mention",
             cashtag: "o_uniom_entity_mention",
         };
-        return map[kind] || "";
+        if (kindOrToken && typeof kindOrToken === "object") {
+            const list = (kindOrToken.kinds && kindOrToken.kinds.length)
+                ? kindOrToken.kinds
+                : [kindOrToken.kind];
+            return list.map((k) => map[k] || "").filter(Boolean).join(" ");
+        }
+        return map[kindOrToken] || "";
     }
 
     // ------------------------------------------------------------------
-    // Sidebar interactions
+    // Sidebar interactions & Splus Global LeftSearch
     // ------------------------------------------------------------------
+    onSearchFocus() {
+        this.state.globalSearchOpen = true;
+        if (this.state.globalSearchTab !== "chats" || (this.state.search || "").trim()) {
+            this.runGlobalSearch();
+        }
+    }
+
+    closeGlobalSearch() {
+        this.state.globalSearchOpen = false;
+        this.state.search = "";
+        this.state.globalSearchItems = [];
+        this.state.globalSearchTab = "chats";
+        if (this.searchInputRef()) {
+            this.searchInputRef().value = "";
+            this.searchInputRef().blur();
+        }
+        this.refreshSidebar(true);
+    }
+
+    clearSidebarSearch() {
+        this.state.search = "";
+        this.state.globalSearchItems = [];
+        if (this.searchInputRef()) {
+            this.searchInputRef().value = "";
+            this.searchInputRef().focus();
+        }
+        if (this.state.globalSearchOpen) {
+            this.runGlobalSearch();
+        } else {
+            this.refreshSidebar(true);
+        }
+    }
+
+    get globalSearchTabs() {
+        return [
+            { key: "chats", label: this.labels.chatsTab },
+            { key: "messages", label: this.labels.messagesTab },
+            { key: "media", label: this.labels.media },
+            { key: "files", label: this.labels.files },
+            { key: "links", label: this.labels.links },
+        ];
+    }
+
+    setGlobalSearchTab(tab) {
+        this.state.globalSearchTab = tab;
+        this.runGlobalSearch();
+    }
+
+    async runGlobalSearch() {
+        const tab = this.state.globalSearchTab || "chats";
+        const query = (this.state.search || "").trim();
+        this.state.globalSearchLoading = true;
+        try {
+            const res = await this.silentOrm.call("uniom.chat", "search_global", [], {
+                query,
+                tab,
+                connection_id: this.state.connectionId || false,
+                limit: 40,
+            });
+            if (!this._destroyed && this.state.globalSearchTab === tab) {
+                this.state.globalSearchItems = (res && res.items) || [];
+            }
+        } catch {
+            if (!this._destroyed) {
+                this.state.globalSearchItems = [];
+            }
+        } finally {
+            this.state.globalSearchLoading = false;
+        }
+    }
+
+    async openGlobalSearchItem(item) {
+        if (!item) {
+            return;
+        }
+        if (this.state.globalSearchTab === "chats") {
+            this.closeGlobalSearch();
+            await this.openChatById(item.id);
+            return;
+        }
+        const chatId = Array.isArray(item.chat_session_id)
+            ? item.chat_session_id[0]
+            : (item.chat && item.chat.id);
+        if (chatId) {
+            this.closeGlobalSearch();
+            await this.openChatById(chatId, item.id);
+        }
+    }
+
+    highlightParts(text, query) {
+        const src = String(text || "");
+        const q = String(query || "").trim();
+        if (!q || !src) {
+            return [{ text: src, match: false }];
+        }
+        const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const re = new RegExp(`(${escaped})`, "gi");
+        const parts = src.split(re);
+        const lowerQ = q.toLowerCase();
+        return parts
+            .filter((p) => p.length > 0)
+            .map((p) => ({ text: p, match: p.toLowerCase() === lowerQ }));
+    }
+
     onSearchInput(ev) {
         this.state.search = ev.target.value;
         this.clearTimer("search");
-        this._timers.search = window.setTimeout(
-            () => this.refreshSidebar(),
-            SEARCH_DEBOUNCE_MS
-        );
+        this._timers.search = window.setTimeout(() => {
+            if (this.state.globalSearchOpen) {
+                this.runGlobalSearch();
+            } else {
+                this.refreshSidebar();
+            }
+        }, SEARCH_DEBOUNCE_MS);
     }
 
     get folderTabs() {
@@ -1539,48 +2245,39 @@ export class UniomChatDashboard extends Component {
 
     get bottomTabs() {
         return [
-            { key: "chats", icon: "forum", label: this.labels.conversations, active: !this.state.contactsMode },
-            { key: "contacts", icon: "person", label: this.labels.contacts, active: this.state.contactsMode },
-            { key: "services", icon: "apps", label: this.labels.services, disabled: true },
-            { key: "account", icon: "person", label: this.labels.account },
+            { key: "chats", icon: "forum", label: this.labels.conversations, active: !this.state.contactsMode && !this.state.settingsOpen },
+            { key: "contacts", icon: "person", label: this.labels.contacts, active: this.state.contactsMode && !this.state.settingsOpen },
+            { key: "account", icon: "settings", label: this.labels.settings, active: this.state.settingsOpen },
         ];
     }
 
+    get visibleChats() {
+        if (this.state.archivedOpen) {
+            return this.state.archivedChatsList || [];
+        }
+        return (this.state.chats || []).filter((chat) => !chat.is_archived);
+    }
+
+    get archivedChats() {
+        return this.state.archivedChatsList || [];
+    }
+
+    get archivedUnreadCount() {
+        return this.archivedChats.reduce((sum, chat) => sum + (chat.unread_count || 0), 0);
+    }
+
+    toggleArchivedList() {
+        this.state.archivedOpen = !this.state.archivedOpen;
+    }
+
     folderUnreadCount(key) {
-        const chats = this.state.chats.filter((chat) => (chat.unread_count || 0) > 0);
-        if (key === "all") {
-            return chats.length;
-        }
-        if (key === "private") {
-            return chats.filter((chat) => chat.chat_type === "private").length;
-        }
-        if (key === "group") {
-            return chats.filter(
-                (chat) => chat.chat_type === "group" || chat.chat_type === "supergroup"
-            ).length;
-        }
-        if (key === "channel") {
-            return chats.filter((chat) => chat.chat_type === "channel").length;
-        }
-        return 0;
+        const counts = this.state.folderUnreadCounts || {};
+        return Number(counts[key] || 0);
     }
 
     folderCount(key) {
-        if (key === "all") {
-            return this.state.chats.length;
-        }
-        if (key === "private") {
-            return this.state.chats.filter((chat) => chat.chat_type === "private").length;
-        }
-        if (key === "group") {
-            return this.state.chats.filter(
-                (chat) => chat.chat_type === "group" || chat.chat_type === "supergroup"
-            ).length;
-        }
-        if (key === "channel") {
-            return this.state.chats.filter((chat) => chat.chat_type === "channel").length;
-        }
-        return 0;
+        const counts = this.state.folderCounts || {};
+        return Number(counts[key] || 0);
     }
 
     toggleUnreadFolder() {
@@ -1591,6 +2288,7 @@ export class UniomChatDashboard extends Component {
         this.state.messageSearchOpen = true;
         this.state.messageSearchQuery = "";
         this.state.messageSearchResults = [];
+        this.state.messageSearchIndex = -1;
         window.requestAnimationFrame(() => {
             if (this.messageSearchRef()) {
                 this.messageSearchRef().focus();
@@ -1602,6 +2300,17 @@ export class UniomChatDashboard extends Component {
         this.state.messageSearchOpen = false;
         this.state.messageSearchQuery = "";
         this.state.messageSearchResults = [];
+        this.state.messageSearchIndex = -1;
+    }
+
+    clearMessageSearch() {
+        this.state.messageSearchQuery = "";
+        this.state.messageSearchResults = [];
+        this.state.messageSearchIndex = -1;
+        if (this.messageSearchRef()) {
+            this.messageSearchRef().value = "";
+            this.messageSearchRef().focus();
+        }
     }
 
     async onMessageSearch(ev) {
@@ -1610,21 +2319,24 @@ export class UniomChatDashboard extends Component {
         window.clearTimeout(this._messageSearchTimer);
         if (query.length < 2 || !this.state.activeId) {
             this.state.messageSearchResults = [];
+            this.state.messageSearchIndex = -1;
             return;
         }
         this._messageSearchTimer = window.setTimeout(async () => {
             this.state.messageSearchLoading = true;
             try {
-                const rows = await this.orm.searchRead(
+                const rows = await this.silentOrm.searchRead(
                     "uniom.message",
                     [
                         ["chat_session_id", "=", this.state.activeId],
+                        ["deleted_on_messenger", "=", false],
                         ["body", "ilike", query],
                     ],
                     ["body", "date_sent", "direction", "message_kind"],
-                    { limit: 30, order: "date_sent desc, id desc" }
+                    { limit: 50, order: "date_sent desc, id desc" }
                 );
                 this.state.messageSearchResults = rows;
+                this.state.messageSearchIndex = rows.length ? 0 : -1;
             } catch (error) {
                 this.notifyError(error);
             } finally {
@@ -1633,9 +2345,28 @@ export class UniomChatDashboard extends Component {
         }, 250);
     }
 
-    jumpToSearchResult(result) {
-        this.closeMessageSearch();
-        this.scrollToMessage({ id: result.id });
+    onMessageSearchKeydown(ev) {
+        if (ev.key === "Enter" && this.state.messageSearchResults.length) {
+            ev.preventDefault();
+            this.stepMessageSearch(ev.shiftKey ? -1 : 1);
+        }
+    }
+
+    async stepMessageSearch(delta) {
+        const results = this.state.messageSearchResults || [];
+        if (!results.length) {
+            return;
+        }
+        const total = results.length;
+        const current = this.state.messageSearchIndex < 0 ? 0 : this.state.messageSearchIndex;
+        const next = (current + delta + total) % total;
+        this.state.messageSearchIndex = next;
+        await this.scrollToMessage({ id: results[next].id });
+    }
+
+    async jumpToSearchResult(result, index = 0) {
+        this.state.messageSearchIndex = index;
+        await this.scrollToMessage({ id: result.id });
     }
 
     focusSearch() {
@@ -1709,21 +2440,27 @@ export class UniomChatDashboard extends Component {
 
     onBottomTab(key) {
         if (key === "chats") {
+            this.state.settingsOpen = false;
             this.state.contactsMode = false;
             this.state.contactPreview = null;
+            this.state.archivedOpen = false;
             if (this.state.filter !== "all") {
                 this.setFilter("all");
             }
             return;
         }
         if (key === "contacts") {
+            this.state.settingsOpen = false;
             this.state.contactsMode = true;
             this.state.contactPreview = null;
             this.loadContacts();
             return;
         }
         if (key === "account") {
-            this.openManage();
+            this.state.settingsOpen = !this.state.settingsOpen;
+            if (this.state.settingsOpen) {
+                this.state.contactsMode = false;
+            }
         }
     }
 
@@ -1766,11 +2503,12 @@ export class UniomChatDashboard extends Component {
 
     senderAvatarStyle(message) {
         const key = message.sender_username || message.sender_name || String(message.id);
-        let hash = 0;
-        for (const character of key) {
-            hash = (hash * 31 + character.codePointAt(0)) % 360;
-        }
-        return `background-image: linear-gradient(180deg, hsl(${hash}, 65%, 72%) -125%, hsl(${hash}, 55%, 46%))`;
+        return this.peerAvatarStyle(key);
+    }
+
+    senderNameStyle(message) {
+        const key = message.sender_username || message.sender_name || String(message.id);
+        return `color: ${this.peerColor(key)};`;
     }
 
     ownInitials() {
@@ -1894,6 +2632,59 @@ export class UniomChatDashboard extends Component {
         });
     }
 
+    async togglePinChatFromMenu() {
+        const chat = this.state.chatMenu && this.state.chatMenu.chat;
+        this.closeChatMenu();
+        if (!chat) {
+            return;
+        }
+        try {
+            const res = await this.orm.call("uniom.chat", "action_toggle_pin_chat", [[chat.id]]);
+            chat.is_pinned = Boolean(res && res.is_pinned);
+            await this.refreshSidebar();
+        } catch (error) {
+            this.notifyError(error);
+        }
+    }
+
+    async toggleMuteChat(chat) {
+        if (!chat) {
+            return;
+        }
+        try {
+            const res = await this.orm.call("uniom.chat", "action_toggle_mute_chat", [[chat.id]]);
+            const muted = Boolean(res && res.is_muted);
+            chat.is_muted = muted;
+            if (this.state.activeChat && this.state.activeChat.id === chat.id) {
+                this.state.activeChat.is_muted = muted;
+            }
+            await this.refreshSidebar();
+        } catch (error) {
+            this.notifyError(error);
+        }
+    }
+
+    async toggleMuteChatFromMenu() {
+        const chat = this.state.chatMenu && this.state.chatMenu.chat;
+        this.closeChatMenu();
+        await this.toggleMuteChat(chat);
+    }
+
+    async toggleArchiveChatFromMenu() {
+        const chat = this.state.chatMenu && this.state.chatMenu.chat;
+        this.closeChatMenu();
+        if (!chat) {
+            return;
+        }
+        try {
+            const res = await this.orm.call("uniom.chat", "action_toggle_archive_chat", [[chat.id]]);
+            chat.is_archived = Boolean(res && res.is_archived);
+            await this.refreshSidebar();
+        } catch (error) {
+            this.notifyError(error);
+        }
+    }
+
     openChatForm() {
         const chat = this.state.chatMenu && this.state.chatMenu.chat;
         if (!chat) {
@@ -1984,11 +2775,71 @@ export class UniomChatDashboard extends Component {
             this.state.lastDirectionByChat[chatId] = payload.direction === "out" ? "out" : "in";
         }
         this.scheduleSidebarRefresh();
+        if (payload.direction === "in" && payload.state !== "outgoing") {
+            const listed =
+                this.state.allChatsSnapshot.find((c) => c.id === chatId) ||
+                this.state.chats.find((c) => c.id === chatId);
+            const isMuted = Boolean(listed && listed.is_muted);
+            if (!isMuted && (document.hidden || chatId !== this.state.activeId)) {
+                this.playNotificationSound();
+                this.showDesktopNotification(listed, payload);
+            }
+        }
         if (chatId && chatId === this.state.activeId) {
             this.scheduleThreadSync();
             if (payload.direction === "in" && payload.state !== "outgoing" && !document.hidden) {
                 this.markRead(chatId);
             }
+        }
+    }
+
+    playNotificationSound() {
+        if (!this.state.settings || !this.state.settings.soundEnabled) {
+            return;
+        }
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) {
+                return;
+            }
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1174, ctx.currentTime + 0.08);
+            gain.gain.setValueAtTime(0.06, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.23);
+            window.setTimeout(() => ctx.close().catch(() => {}), 300);
+        } catch {
+            // AudioContext blocked before user gesture
+        }
+    }
+
+    showDesktopNotification(chat, payload) {
+        if (!this.state.settings || !this.state.settings.desktopNotifications || !document.hidden) {
+            return;
+        }
+        if (typeof window.Notification === "undefined" || window.Notification.permission !== "granted") {
+            return;
+        }
+        try {
+            const title = (chat && chat.display_name) || _t("New message");
+            const body = (payload && payload.preview) || _t("New message received");
+            const notif = new window.Notification(title, { body });
+            notif.onclick = () => {
+                window.focus();
+                if (chat && chat.id) {
+                    this.openChat(chat.id);
+                }
+                notif.close();
+            };
+        } catch {
+            // ignore notification errors
         }
     }
 
@@ -2029,9 +2880,9 @@ export class UniomChatDashboard extends Component {
         }
         this._polling = true;
         try {
-            await this.refreshSidebar();
+            await this.refreshSidebar(true);
             if (this.state.activeId) {
-                await this.syncThread();
+                await this.syncThread(true);
                 this.backgroundPresence();
                 this.backgroundStateSync();
             }
@@ -2104,8 +2955,408 @@ export class UniomChatDashboard extends Component {
 
     onComposerInput(ev) {
         this.autogrow(ev.target);
-        this.state.hasComposerText = Boolean(ev.target.value.trim());
+        const prev = this._lastComposerValue || "";
+        const val = ev.target.value || "";
+        this._adjustComposerEntities(prev, val);
+        this._lastComposerValue = val;
+        this.state.hasComposerText = Boolean(val.trim());
+        this.saveActiveDraft(val);
+        this.updateComposerAutocomplete(ev.target);
+        this.updateComposerFormatToolbar(ev.target);
         this.sendTypingAction();
+    }
+
+    _adjustComposerEntities(prev, next) {
+        if (!this.state.composerEntities || !this.state.composerEntities.length) {
+            return;
+        }
+        if (prev === next) {
+            return;
+        }
+        if (!next.trim()) {
+            this.state.composerEntities = [];
+            return;
+        }
+        // Compute common prefix & suffix to detect single edit range [prefix, prevEnd) -> [prefix, nextEnd)
+        let prefix = 0;
+        const minLen = Math.min(prev.length, next.length);
+        while (prefix < minLen && prev[prefix] === next[prefix]) {
+            prefix += 1;
+        }
+        let prevSuffix = prev.length;
+        let nextSuffix = next.length;
+        while (
+            prevSuffix > prefix &&
+            nextSuffix > prefix &&
+            prev[prevSuffix - 1] === next[nextSuffix - 1]
+        ) {
+            prevSuffix -= 1;
+            nextSuffix -= 1;
+        }
+        const delta = next.length - prev.length;
+        const adjusted = [];
+        for (const ent of this.state.composerEntities) {
+            let s = ent.offset;
+            let e = ent.offset + ent.length;
+            if (e <= prefix) {
+                // Entirely before the edit
+            } else if (s >= prevSuffix) {
+                // Entirely after the edit
+                s += delta;
+                e += delta;
+            } else {
+                // Overlaps edit range: adjust boundaries safely
+                if (s >= prefix) {
+                    s = Math.min(s, nextSuffix);
+                }
+                if (e >= prevSuffix) {
+                    e += delta;
+                } else {
+                    e = Math.min(e, nextSuffix);
+                }
+            }
+            s = Math.max(0, Math.min(s, next.length));
+            e = Math.max(s, Math.min(e, next.length));
+            if (e > s) {
+                adjusted.push({ ...ent, offset: s, length: e - s });
+            }
+        }
+        this.state.composerEntities = adjusted;
+    }
+
+    normalizeComposerEntities(rawVal, body, entities) {
+        if (!entities || !entities.length || !body) {
+            return [];
+        }
+        const leadingTrim = rawVal.length - rawVal.trimStart().length;
+        const normalized = [];
+        for (const ent of entities) {
+            const start = Math.max(0, ent.offset - leadingTrim);
+            const end = Math.min(body.length, ent.offset + ent.length - leadingTrim);
+            if (end > start) {
+                normalized.push({ ...ent, offset: start, length: end - start });
+            }
+        }
+        return normalized;
+    }
+
+    onComposerMouseDown(ev) {
+        if (ev.button === 2) {
+            const el = this.composerRef();
+            if (el && el.selectionEnd > el.selectionStart) {
+                this._rightClickSelection = {
+                    start: el.selectionStart,
+                    end: el.selectionEnd,
+                };
+            } else {
+                this._rightClickSelection = null;
+            }
+        }
+    }
+
+    onComposerContextMenu(ev) {
+        const el = this.composerRef();
+        if (!el || this.state.recording) {
+            return;
+        }
+        let start = el.selectionStart || 0;
+        let end = el.selectionEnd || 0;
+        if (end <= start && this._rightClickSelection) {
+            start = this._rightClickSelection.start;
+            end = this._rightClickSelection.end;
+        }
+        if (end <= start && this.state.composerFormatToolbar) {
+            start = this.state.composerFormatToolbar.start;
+            end = this.state.composerFormatToolbar.end;
+        }
+        this._rightClickSelection = null;
+        const val = el.value || "";
+        if (end <= start || end > val.length || !val.slice(start, end).trim()) {
+            return;
+        }
+        ev.preventDefault();
+        const menuW = 224;
+        const menuH = 310;
+        const x = Math.max(12, Math.min(ev.clientX, window.innerWidth - menuW - 12));
+        const y = Math.max(12, Math.min(ev.clientY, window.innerHeight - menuH - 12));
+        this.state.composerContextMenu = { x, y, start, end };
+        this.state.composerFormatToolbar = { start, end };
+    }
+
+    closeComposerContextMenu() {
+        this.state.composerContextMenu = null;
+    }
+
+    clearComposerFormatting() {
+        this.state.composerEntities = [];
+        this.state.composerContextMenu = null;
+        this.state.composerFormatToolbar = null;
+        this.state.composerLinkInput = null;
+        this.focusComposer();
+    }
+
+    onComposerSelectionChange() {
+        const el = this.composerRef();
+        if (el) {
+            this.updateComposerFormatToolbar(el);
+        }
+    }
+
+    updateComposerFormatToolbar(el) {
+        if (!el || this.state.recording) {
+            this.state.composerFormatToolbar = null;
+            this.state.composerLinkInput = null;
+            return;
+        }
+        const start = el.selectionStart || 0;
+        const end = el.selectionEnd || 0;
+        if (end > start && (el.value || "").slice(start, end).trim()) {
+            this.state.composerFormatToolbar = { start, end };
+        } else {
+            this.state.composerFormatToolbar = null;
+            if (!this.state.composerContextMenu) {
+                this.state.composerLinkInput = null;
+            }
+        }
+    }
+
+    openLinkFormatInput() {
+        const el = this.composerRef();
+        const sel = this.state.composerContextMenu || this.state.composerFormatToolbar;
+        const start = (sel && sel.start) ?? (el ? el.selectionStart || 0 : 0);
+        const end = (sel && sel.end) ?? (el ? el.selectionEnd || 0 : 0);
+        if (end <= start) {
+            return;
+        }
+        this.state.composerContextMenu = null;
+        this.state.composerFormatToolbar = { start, end };
+        this.state.composerLinkInput = { start, end, url: "https://" };
+        this.nextFrame().then(() => {
+            const inp = document.querySelector(".o_uniom_format_link_input");
+            if (inp) {
+                inp.focus();
+                inp.select();
+            }
+        });
+    }
+
+    onComposerLinkInput(ev) {
+        if (this.state.composerLinkInput) {
+            this.state.composerLinkInput = {
+                ...this.state.composerLinkInput,
+                url: ev.target.value,
+            };
+        }
+    }
+
+    onComposerLinkKeydown(ev) {
+        if (ev.key === "Enter") {
+            ev.preventDefault();
+            this.confirmLinkFormat();
+        } else if (ev.key === "Escape") {
+            ev.preventDefault();
+            this.cancelLinkFormat();
+        }
+    }
+
+    confirmLinkFormat() {
+        const link = this.state.composerLinkInput;
+        if (!link) {
+            return;
+        }
+        const url = (link.url || "").trim();
+        if (!/^https?:\/\//i.test(url)) {
+            this.notificationService.add(this.labels.enterLinkUrl, { type: "warning" });
+            return;
+        }
+        const length = link.end - link.start;
+        const existing = (this.state.composerEntities || []).filter(
+            (e) => !(e.type === "text_link" && e.offset === link.start && e.length === length)
+        );
+        existing.push({ type: "text_link", offset: link.start, length, url });
+        this.state.composerEntities = existing;
+        this.state.composerLinkInput = null;
+        this.state.composerFormatToolbar = null;
+        this.focusComposer();
+    }
+
+    cancelLinkFormat() {
+        this.state.composerLinkInput = null;
+        this.focusComposer();
+    }
+
+    applyComposerFormat(type) {
+        if (type === "text_link") {
+            this.openLinkFormatInput();
+            return;
+        }
+        const el = this.composerRef();
+        const sel = this.state.composerContextMenu || this.state.composerFormatToolbar;
+        const start = (sel && sel.start) ?? (el ? el.selectionStart || 0 : 0);
+        const end = (sel && sel.end) ?? (el ? el.selectionEnd || 0 : 0);
+        if (end <= start) {
+            return;
+        }
+        const length = end - start;
+        const existing = (this.state.composerEntities || []).filter(
+            (e) => !(e.type === type && e.offset === start && e.length === length)
+        );
+        const wasSame = existing.length !== (this.state.composerEntities || []).length;
+        if (!wasSame) {
+            existing.push({ type, offset: start, length });
+        }
+        this.state.composerEntities = existing;
+        this.state.composerFormatToolbar = null;
+        this.state.composerContextMenu = null;
+        if (el) {
+            el.focus();
+        }
+    }
+
+    hasComposerFormat(type) {
+        const sel = this.state.composerFormatToolbar;
+        if (!sel) {
+            return false;
+        }
+        return (this.state.composerEntities || []).some(
+            (e) => e.type === type && e.offset === sel.start && e.length === sel.end - sel.start
+        );
+    }
+
+    updateComposerAutocomplete(el) {
+        if (!el) {
+            this.state.autocomplete = null;
+            return;
+        }
+        const pos = el.selectionStart || 0;
+        const before = (el.value || "").slice(0, pos);
+        // Slash command at start of input
+        const cmdMatch = before.match(/^\/([a-zA-Z0-9_]*)$/);
+        if (cmdMatch) {
+            const q = cmdMatch[1].toLowerCase();
+            const items = COMMON_SLASH_COMMANDS.filter((c) =>
+                c.command.slice(1).toLowerCase().startsWith(q)
+            );
+            this.state.autocomplete = items.length
+                ? { type: "command", start: 0, end: pos, items, index: 0 }
+                : null;
+            return;
+        }
+        // @mention in group/channel
+        const mentionMatch = before.match(/(?:^|\s)@([a-zA-Z0-9_]*)$/);
+        if (mentionMatch) {
+            const q = mentionMatch[1].toLowerCase();
+            const atIdx = before.lastIndexOf("@");
+            const seen = new Set();
+            const candidates = [];
+            for (const member of this.state.profileMembers || []) {
+                const handle = member.username || member.name;
+                if (handle && !seen.has(handle.toLowerCase())) {
+                    seen.add(handle.toLowerCase());
+                    candidates.push({
+                        label: member.name || handle,
+                        insert: member.username ? `@${member.username}` : `@${handle}`,
+                        sub: member.username ? `@${member.username}` : "",
+                    });
+                }
+            }
+            for (const msg of this.state.messages || []) {
+                const handle = msg.sender_username || "";
+                if (handle && !seen.has(handle.toLowerCase())) {
+                    seen.add(handle.toLowerCase());
+                    candidates.push({
+                        label: msg.sender_name || handle,
+                        insert: `@${handle}`,
+                        sub: `@${handle}`,
+                    });
+                }
+            }
+            const items = candidates
+                .filter(
+                    (c) =>
+                        !q ||
+                        c.label.toLowerCase().includes(q) ||
+                        c.insert.toLowerCase().includes(q)
+                )
+                .slice(0, 8);
+            this.state.autocomplete = items.length
+                ? { type: "mention", start: atIdx, end: pos, items, index: 0 }
+                : null;
+            return;
+        }
+        this.state.autocomplete = null;
+    }
+
+    pickAutocomplete(item) {
+        const el = this.composerRef();
+        const ac = this.state.autocomplete;
+        if (!el || !ac || !item) {
+            this.state.autocomplete = null;
+            return;
+        }
+        const value = el.value || "";
+        const insertText = (item.insert || item.command || "") + " ";
+        const nextVal = value.slice(0, ac.start) + insertText + value.slice(ac.end);
+        this._adjustComposerEntities(value, nextVal);
+        this._lastComposerValue = nextVal;
+        el.value = nextVal;
+        const cursor = ac.start + insertText.length;
+        el.setSelectionRange(cursor, cursor);
+        this.state.hasComposerText = Boolean(el.value.trim());
+        this.saveActiveDraft(el.value);
+        this.state.autocomplete = null;
+        this.autogrow(el);
+        el.focus();
+    }
+
+    toggleSilentBroadcast() {
+        this.state.silentBroadcast = !this.state.silentBroadcast;
+    }
+
+    isReadOnlyChannel() {
+        const chat = this.state.activeChat;
+        return Boolean(chat && chat.chat_type === "channel" && chat.can_post === false);
+    }
+
+    saveActiveDraft(explicitValue = null) {
+        const chatId = this.state.activeId;
+        if (!chatId || this.state.editing) {
+            return;
+        }
+        const el = this.composerRef();
+        const text = explicitValue !== null ? explicitValue : (el ? el.value : "");
+        const trimmed = (text || "").trim();
+        const next = { ...(this.state.drafts || {}) };
+        if (trimmed) {
+            next[String(chatId)] = text;
+        } else {
+            delete next[String(chatId)];
+        }
+        this.state.drafts = next;
+        try {
+            window.localStorage.setItem(DRAFTS_KEY, JSON.stringify(next));
+        } catch {
+            // ignore storage errors
+        }
+    }
+
+    restoreDraft(chatId) {
+        const el = this.composerRef();
+        if (!el || this.state.editing) {
+            return;
+        }
+        const draft = (this.state.drafts && this.state.drafts[String(chatId)]) || "";
+        el.value = draft;
+        this._lastComposerValue = draft;
+        this.state.hasComposerText = Boolean(draft.trim());
+        this.autogrow(el);
+    }
+
+    chatDraft(chat) {
+        if (!chat || chat.id === this.state.activeId) {
+            return "";
+        }
+        return ((this.state.drafts && this.state.drafts[String(chat.id)]) || "").trim();
     }
 
     toggleEmojiPanel() {
@@ -2137,9 +3388,13 @@ export class UniomChatDashboard extends Component {
         const start = input.selectionStart || 0;
         const end = input.selectionEnd || 0;
         const value = input.value || "";
-        input.value = value.slice(0, start) + emoji + value.slice(end);
+        const nextVal = value.slice(0, start) + emoji + value.slice(end);
+        this._adjustComposerEntities(value, nextVal);
+        this._lastComposerValue = nextVal;
+        input.value = nextVal;
         input.selectionStart = input.selectionEnd = start + emoji.length;
         this.state.hasComposerText = Boolean(input.value.trim());
+        this.saveActiveDraft(input.value);
         this.autogrow(input);
         this.rememberEmoji(emoji);
         this.focusComposer();
@@ -2175,7 +3430,6 @@ export class UniomChatDashboard extends Component {
 
     async startVoiceRecording() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-            // Old browser: keep the attachment picker fallback.
             this._voiceMode = true;
             if (this.fileInputRef()) {
                 this.fileInputRef().click();
@@ -2207,12 +3461,66 @@ export class UniomChatDashboard extends Component {
             recorder.start();
             this.state.recording = true;
             this.state.recordSeconds = 0;
+            this.state.recordTenths = 0;
+            this.state.recordAmplitude = 0;
+            this._recordStartedAt = Date.now();
+            // Send record_voice chat action immediately and every 4s
+            const chatId = this.state.activeId;
+            if (chatId) {
+                this.silentOrm
+                    .call("uniom.chat", "action_send_chat_action", [[chatId]], {
+                        action: "record_voice",
+                    })
+                    .catch(() => {});
+                this._recordActionTimer = window.setInterval(() => {
+                    if (this.state.recording && this.state.activeId === chatId) {
+                        this.silentOrm
+                            .call("uniom.chat", "action_send_chat_action", [[chatId]], {
+                                action: "record_voice",
+                            })
+                            .catch(() => {});
+                    }
+                }, 4000);
+            }
+            // Live Web Audio AnalyserNode for Splus amplitude waveform & pulsing Send FAB
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    this._audioCtx = new AudioCtx();
+                    const source = this._audioCtx.createMediaStreamSource(stream);
+                    this._analyser = this._audioCtx.createAnalyser();
+                    this._analyser.fftSize = 64;
+                    source.connect(this._analyser);
+                    const dataArr = new Uint8Array(this._analyser.frequencyBinCount);
+                    const tickAmp = () => {
+                        if (!this.state.recording || !this._analyser) {
+                            return;
+                        }
+                        this._analyser.getByteFrequencyData(dataArr);
+                        let sum = 0;
+                        const bars = [];
+                        for (let i = 0; i < 16; i += 1) {
+                            const v = dataArr[i] || 0;
+                            sum += v;
+                            bars.push(Math.max(14, Math.min(100, Math.round((v / 255) * 100))));
+                        }
+                        this.state.recordLevels = bars;
+                        this.state.recordAmplitude = Math.min(1, sum / (16 * 180));
+                        this._amplitudeRaf = window.requestAnimationFrame(tickAmp);
+                    };
+                    this._amplitudeRaf = window.requestAnimationFrame(tickAmp);
+                }
+            } catch {
+                // AnalyserNode optional
+            }
             this._recordTimer = window.setInterval(() => {
-                this.state.recordSeconds += 1;
+                const elapsedMs = Date.now() - this._recordStartedAt;
+                this.state.recordSeconds = Math.floor(elapsedMs / 1000);
+                this.state.recordTenths = Math.floor((elapsedMs % 1000) / 100);
                 if (this.state.recordSeconds >= 300) {
                     this.stopVoiceRecording(true);
                 }
-            }, 1000);
+            }, 100);
         } catch (error) {
             this.notificationService.add(
                 _t("Microphone access is not available. Pick an audio file instead."),
@@ -2237,8 +3545,27 @@ export class UniomChatDashboard extends Component {
             window.clearInterval(this._recordTimer);
             this._recordTimer = null;
         }
+        if (this._recordActionTimer) {
+            window.clearInterval(this._recordActionTimer);
+            this._recordActionTimer = null;
+        }
+        if (this._amplitudeRaf) {
+            window.cancelAnimationFrame(this._amplitudeRaf);
+            this._amplitudeRaf = null;
+        }
+        if (this._audioCtx) {
+            try {
+                this._audioCtx.close();
+            } catch {
+                // ignore
+            }
+            this._audioCtx = null;
+            this._analyser = null;
+        }
         this.state.recording = false;
         this.state.recordSeconds = 0;
+        this.state.recordTenths = 0;
+        this.state.recordAmplitude = 0;
     }
 
     cancelVoiceRecording() {
@@ -2264,13 +3591,117 @@ export class UniomChatDashboard extends Component {
     formatRecordDuration() {
         const minutes = Math.floor(this.state.recordSeconds / 60);
         const seconds = this.state.recordSeconds % 60;
-        return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+        const tenths = this.state.recordTenths || 0;
+        return `${minutes}:${String(seconds).padStart(2, "0")}.${tenths}`;
     }
 
     onComposerKeydown(ev) {
-        if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
-            ev.preventDefault();
-            this.onSendOrVoice();
+        if (ev.isComposing) {
+            return;
+        }
+        // Autocomplete navigation
+        if (this.state.autocomplete) {
+            const ac = this.state.autocomplete;
+            if (ev.key === "ArrowDown") {
+                ev.preventDefault();
+                ac.index = (ac.index + 1) % ac.items.length;
+                return;
+            }
+            if (ev.key === "ArrowUp") {
+                ev.preventDefault();
+                ac.index = (ac.index - 1 + ac.items.length) % ac.items.length;
+                return;
+            }
+            if (ev.key === "Enter" || ev.key === "Tab") {
+                ev.preventDefault();
+                this.pickAutocomplete(ac.items[ac.index] || ac.items[0]);
+                return;
+            }
+            if (ev.key === "Escape") {
+                ev.preventDefault();
+                this.state.autocomplete = null;
+                return;
+            }
+        }
+        // Rich-text formatting shortcuts when text is selected inside composer
+        const mod = ev.ctrlKey || ev.metaKey;
+        if (mod && ev.target && ev.target.selectionEnd > ev.target.selectionStart) {
+            const key = ev.key.toLowerCase();
+            if (!ev.shiftKey && key === "b") {
+                ev.preventDefault();
+                this.applyComposerFormat("bold");
+                return;
+            }
+            if (!ev.shiftKey && key === "i") {
+                ev.preventDefault();
+                this.applyComposerFormat("italic");
+                return;
+            }
+            if (!ev.shiftKey && key === "u") {
+                ev.preventDefault();
+                this.applyComposerFormat("underline");
+                return;
+            }
+            if (!ev.shiftKey && key === "k") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this.applyComposerFormat("text_link");
+                return;
+            }
+            if (ev.shiftKey && key === "x") {
+                ev.preventDefault();
+                this.applyComposerFormat("strikethrough");
+                return;
+            }
+            if (ev.shiftKey && key === "m") {
+                ev.preventDefault();
+                this.applyComposerFormat("code");
+                return;
+            }
+            if (ev.shiftKey && key === "p") {
+                ev.preventDefault();
+                this.applyComposerFormat("spoiler");
+                return;
+            }
+        }
+        const sendByCtrlEnter =
+            this.state.settings && this.state.settings.sendKey === "ctrl-enter";
+        if (ev.key === "Enter") {
+            if (sendByCtrlEnter) {
+                if (ev.ctrlKey || ev.metaKey) {
+                    ev.preventDefault();
+                    this.onSendOrVoice();
+                }
+            } else if (!ev.shiftKey) {
+                ev.preventDefault();
+                this.onSendOrVoice();
+            }
+            return;
+        }
+        // Splus / Telegram shortcut: ArrowUp in empty composer edits last own text message
+        if (
+            ev.key === "ArrowUp" &&
+            !ev.ctrlKey &&
+            !ev.metaKey &&
+            !ev.altKey &&
+            !this.state.editing &&
+            ev.target &&
+            !(ev.target.value || "").trim()
+        ) {
+            const lastEditable = [...this.state.messages]
+                .reverse()
+                .find(
+                    (m) =>
+                        m.direction === "out" &&
+                        m.message_kind === "text" &&
+                        m.state === "sent" &&
+                        !m.deleted &&
+                        !m.optimistic
+                );
+            if (lastEditable) {
+                ev.preventDefault();
+                this.startEditing(lastEditable);
+            }
         }
     }
 
@@ -2296,8 +3727,15 @@ export class UniomChatDashboard extends Component {
     clearComposer() {
         if (this.composerRef()) {
             this.composerRef().value = "";
+            this._lastComposerValue = "";
             this.state.hasComposerText = false;
             this.state.emojiOpen = false;
+            this.state.composerFormatToolbar = null;
+            this.state.composerContextMenu = null;
+            this.state.composerLinkInput = null;
+            this.state.composerEntities = [];
+            this.state.autocomplete = null;
+            this.saveActiveDraft("");
             this.resetComposerHeight();
         }
     }
@@ -2305,6 +3743,7 @@ export class UniomChatDashboard extends Component {
     restoreComposer(body) {
         if (this.composerRef() && !this.composerRef().value.trim()) {
             this.composerRef().value = body;
+            this._lastComposerValue = body;
             this.state.hasComposerText = true;
             this.autogrow(this.composerRef());
             this.focusComposer();
@@ -2321,19 +3760,23 @@ export class UniomChatDashboard extends Component {
             return;
         }
         this._lastTypingAt = now;
-        this.orm
+        this.silentOrm
             .call("uniom.chat", "action_send_chat_action", [[chatId]], { action: "typing" })
             .catch(() => {});
     }
 
     async sendReply() {
-        const body = (this.composerRef() ? this.composerRef().value : "").trim();
+        const rawVal = this.composerRef() ? this.composerRef().value : "";
+        const body = rawVal.trim();
         const chatId = this.state.activeId;
         const files = this.state.pendingFiles.slice();
         if ((!body && !files.length) || !chatId || this.state.sending || this.state.uploading) {
             return;
         }
         const replyId = this.state.replyTo ? this.state.replyTo.id : null;
+        const silentSend = Boolean(this.isChannelThread() && this.state.silentBroadcast);
+        const entities = this.normalizeComposerEntities(rawVal, body, this.state.composerEntities);
+        const parseMode = entities.length ? "HTML" : null;
         this.state.sending = true;
         this.clearComposer();
         let pending = null;
@@ -2348,13 +3791,21 @@ export class UniomChatDashboard extends Component {
         }
         try {
             if (files.length) {
-                await this.sendFiles(chatId, files, body, replyId);
+                await this.sendFiles(chatId, files, body, replyId, silentSend, parseMode, entities);
             } else {
+                const payload = { body, reply_to_message_id: replyId };
+                if (parseMode) {
+                    payload.parse_mode = parseMode;
+                    payload.entities = entities;
+                }
+                if (silentSend) {
+                    payload.disable_notification = true;
+                }
                 const result = await this.orm.call(
                     "uniom.chat",
                     "action_send_dashboard_reply",
                     [[chatId]],
-                    { body, reply_to_message_id: replyId }
+                    payload
                 );
                 this.handleTextResult(result, body);
             }
@@ -2370,7 +3821,7 @@ export class UniomChatDashboard extends Component {
                 this.removePendingMessage(pending);
             }
             this.state.sending = false;
-            await Promise.all([this.refreshSidebar(), this.syncThread()]);
+            await Promise.all([this.refreshSidebar(true), this.syncThread(true)]);
             this.focusComposer();
         }
     }
@@ -2414,7 +3865,7 @@ export class UniomChatDashboard extends Component {
         }
     }
 
-    async sendFiles(chatId, files, caption, replyId) {
+    async sendFiles(chatId, files, caption, replyId, silentSend = false, parseMode = null, entities = null) {
         this.state.uploading = true;
         try {
             const canAlbum =
@@ -2447,19 +3898,25 @@ export class UniomChatDashboard extends Component {
                     : item.isVideo
                       ? "upload_video"
                       : "upload_document";
-                await this.orm
+                await this.silentOrm
                     .call("uniom.chat", "action_send_chat_action", [[chatId]], { action })
                     .catch(() => {});
                 const attachment = await this.uploadAttachment(item.file, chatId);
+                const attachPayload = {
+                    attachment_id: attachment.id,
+                    caption: index === 0 ? caption : "",
+                    reply_to_message_id: replyId,
+                    disable_notification: silentSend,
+                };
+                if (index === 0 && parseMode && entities && entities.length) {
+                    attachPayload.parse_mode = parseMode;
+                    attachPayload.entities = entities;
+                }
                 const result = await this.orm.call(
                     "uniom.chat",
                     "action_send_dashboard_attachment",
                     [[chatId]],
-                    {
-                        attachment_id: attachment.id,
-                        caption: index === 0 ? caption : "",
-                        reply_to_message_id: replyId,
-                    }
+                    attachPayload
                 );
                 this.handleAttachmentResult(result);
                 this.removePendingFile(item, false);
@@ -2569,7 +4026,7 @@ export class UniomChatDashboard extends Component {
             {
                 key: "symbols",
                 label: _t("Symbols"),
-                icon: "emoji_symbols",
+                icon: "favorite",
                 items: [
                     "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
                     "💔", "❣️", "💕", "💞", "💓", "💗", "💖", "💘",
@@ -3069,16 +4526,21 @@ export class UniomChatDashboard extends Component {
         if (!editing) {
             return;
         }
-        const text = (this.composerRef() ? this.composerRef().value : "").trim();
-        if (!text || text === editing.original) {
+        const rawVal = this.composerRef() ? this.composerRef().value : "";
+        const text = rawVal.trim();
+        const entities = this.normalizeComposerEntities(rawVal, text, this.state.composerEntities);
+        if (!text || (text === editing.original && !entities.length)) {
             this.cancelEdit();
             return;
         }
         this.state.sending = true;
         try {
-            await this.orm.call("uniom.message", "action_edit_body", [[editing.message.id]], {
-                new_body: text,
-            });
+            const payload = { new_body: text };
+            if (entities.length) {
+                payload.parse_mode = "HTML";
+                payload.entities = entities;
+            }
+            await this.orm.call("uniom.message", "action_edit_body", [[editing.message.id]], payload);
             this.state.editing = null;
             this.clearComposer();
         } catch (error) {
@@ -3087,7 +4549,20 @@ export class UniomChatDashboard extends Component {
         } finally {
             this.state.sending = false;
         }
-        await Promise.all([this.refreshSidebar(), this.syncThread()]);
+        await Promise.all([this.refreshSidebar(true), this.syncThread(true)]);
+    }
+
+    evictMessagesLocally(ids) {
+        const drop = new Set(ids);
+        this.state.messages = this.applyGrouping(
+            this.applyDayDividers(
+                this.state.messages.filter((m) => !drop.has(m.id))
+            )
+        );
+        this.state.pinnedList = (this.state.pinnedList || []).filter((p) => !drop.has(p.id));
+        if (this.state.activeId) {
+            this._threadCache.delete(this.state.activeId);
+        }
     }
 
     openDeleteDialog(message) {
@@ -3097,6 +4572,8 @@ export class UniomChatDashboard extends Component {
                 message.direction === "out"
                     ? this.labels.deleteConfirm
                     : this.labels.deleteIncomingConfirm,
+            confirmLabel: this.labels.delete,
+            confirmClass: "btn-danger",
             action: async () => {
                 try {
                     await this.orm.call("uniom.message", "action_delete_message", [[message.id]]);
@@ -3104,7 +4581,14 @@ export class UniomChatDashboard extends Component {
                     this.notifyError(error);
                     return;
                 }
-                await Promise.all([this.refreshSidebar(), this.syncThread()]);
+                if (message.direction === "out") {
+                    this.evictMessagesLocally([message.id]);
+                } else {
+                    if (this.state.activeId) {
+                        this._threadCache.delete(this.state.activeId);
+                    }
+                }
+                await Promise.all([this.refreshSidebar(true), this.syncThread(true)]);
             },
         };
     }
@@ -3130,23 +4614,242 @@ export class UniomChatDashboard extends Component {
         this.openDeleteDialog(message);
     }
 
-    toggleVoice(attachment) {
-        const audio = document.getElementById(`uniom_voice_${attachment.id}`);
-        if (!audio) {
+    formatMediaSeconds(sec) {
+        const total = Math.max(0, Math.floor(Number(sec) || 0));
+        const minutes = Math.floor(total / 60);
+        const seconds = total % 60;
+        const formatted = `${minutes}:${String(seconds).padStart(2, "0")}`;
+        return this.isJalali ? this.toFaDigits(formatted) : formatted;
+    }
+
+    _ensureAudioPlayer() {
+        if (!this._audioPlayer) {
+            const audio = new Audio();
+            audio.preload = "metadata";
+            audio.addEventListener("loadedmetadata", () => {
+                const att = this._audioAttachment;
+                const duration = Number(audio.duration);
+                if (att && att.id && Number.isFinite(duration) && duration > 0) {
+                    this.state.voiceDurations = {
+                        ...this.state.voiceDurations,
+                        [att.id]: this.formatMediaSeconds(duration),
+                    };
+                }
+            });
+            audio.addEventListener("timeupdate", () => {
+                const att = this._audioAttachment;
+                if (!att || !att.id || !Number.isFinite(audio.duration) || audio.duration <= 0) {
+                    return;
+                }
+                const ratio = Math.max(0, Math.min(1, audio.currentTime / audio.duration));
+                this.state.voiceProgress = {
+                    ...this.state.voiceProgress,
+                    [att.id]: ratio,
+                };
+                this.state.voiceCurrentTimes = {
+                    ...this.state.voiceCurrentTimes,
+                    [att.id]: this.formatMediaSeconds(audio.currentTime),
+                };
+            });
+            audio.addEventListener("ended", () => {
+                this.onVoiceEnded(this._audioAttachment);
+            });
+            audio.addEventListener("pause", () => {
+                if (this._audioAttachment && this.state.voicePlayingId === this._audioAttachment.id) {
+                    this.state.voicePlayingId = null;
+                }
+                if (this.state.audioMiniPlayer && this.state.audioMiniPlayer.playing) {
+                    this.state.audioMiniPlayer = { ...this.state.audioMiniPlayer, playing: false };
+                }
+            });
+            this._audioPlayer = audio;
+        }
+        return this._audioPlayer;
+    }
+
+    destroyManagedAudio() {
+        if (this._audioPlayer) {
+            try {
+                this._audioPlayer.pause();
+                this._audioPlayer.src = "";
+            } catch {
+                // ignore
+            }
+            this._audioPlayer = null;
+        }
+        this._audioAttachment = null;
+    }
+
+    toggleVoice(attachment, message = null) {
+        if (!attachment || !attachment.contentUrl) {
             return;
         }
-        if (!audio.paused) {
+        const audio = this._ensureAudioPlayer();
+        const isSame = this._audioAttachment && this._audioAttachment.id === attachment.id;
+        if (isSame && !audio.paused) {
             audio.pause();
             this.state.voicePlayingId = null;
+            if (this.state.audioMiniPlayer && this.state.audioMiniPlayer.id === attachment.id) {
+                this.state.audioMiniPlayer = { ...this.state.audioMiniPlayer, playing: false };
+            }
             return;
         }
-        document.querySelectorAll("audio.o_uniom_voice_native").forEach((element) => {
-            if (element.id !== audio.id) {
-                element.pause();
-            }
-        });
-        audio.play();
+        if (!isSame) {
+            audio.pause();
+            this._audioAttachment = attachment;
+            audio.src = attachment.contentUrl;
+        }
+        audio.playbackRate = this.state.voiceRate || 1;
+        audio.play().catch(() => {});
         this.state.voicePlayingId = attachment.id;
+        this.state.audioMiniPlayer = {
+            id: attachment.id,
+            chatId: this.state.activeId || null,
+            title: attachment.isVoice
+                ? (message && message.sender_name) || (this.state.activeChat && this.state.activeChat.display_name) || this.labels.voice
+                : attachment.name || this.labels.audio,
+            subtitle: attachment.isVoice ? this.labels.voice : (attachment.sizeLabel || this.labels.audio),
+            playing: true,
+            messageId: message ? message.id : null,
+        };
+    }
+
+    toggleMiniPlayerPlay() {
+        const mini = this.state.audioMiniPlayer;
+        if (!mini || !this._audioPlayer) {
+            this.state.audioMiniPlayer = null;
+            return;
+        }
+        const audio = this._audioPlayer;
+        if (audio.paused) {
+            audio.playbackRate = this.state.voiceRate || 1;
+            audio.play().catch(() => {});
+            this.state.voicePlayingId = mini.id;
+            this.state.audioMiniPlayer = { ...mini, playing: true };
+        } else {
+            audio.pause();
+            this.state.voicePlayingId = null;
+            this.state.audioMiniPlayer = { ...mini, playing: false };
+        }
+    }
+
+    jumpToMiniPlayerMessage() {
+        const mini = this.state.audioMiniPlayer;
+        if (!mini || !mini.messageId) {
+            return;
+        }
+        if (mini.chatId && mini.chatId !== this.state.activeId) {
+            this.openChatById(mini.chatId, mini.messageId);
+        } else {
+            this.scrollToMessage({ id: mini.messageId });
+        }
+    }
+
+    closeAudioMiniPlayer() {
+        if (this._audioPlayer && !this._audioPlayer.paused) {
+            this._audioPlayer.pause();
+        }
+        this.state.voicePlayingId = null;
+        this.state.audioMiniPlayer = null;
+    }
+
+    cycleAudioRate() {
+        const rates = [1, 1.5, 2];
+        const idx = rates.indexOf(this.state.voiceRate || 1);
+        const next = rates[(idx + 1) % rates.length];
+        this.state.voiceRate = next;
+        if (this._audioPlayer) {
+            this._audioPlayer.playbackRate = next;
+        }
+    }
+
+    _seekAudioToClientX(attachment, el, clientX) {
+        if (!attachment || !el) {
+            return;
+        }
+        const rect = el.getBoundingClientRect();
+        if (!rect.width) {
+            return;
+        }
+        const isElementRtl = window.getComputedStyle(el).direction === "rtl";
+        let ratio = (clientX - rect.left) / rect.width;
+        if (isElementRtl) {
+            ratio = 1 - ratio;
+        }
+        ratio = Math.max(0, Math.min(1, ratio));
+        const audio = this._ensureAudioPlayer();
+        if (!this._audioAttachment || this._audioAttachment.id !== attachment.id) {
+            // Load the track so scrubbing on an unplayed voice jumps cleanly
+            this._audioAttachment = attachment;
+            audio.src = attachment.contentUrl;
+        }
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            audio.currentTime = ratio * audio.duration;
+            this.state.voiceCurrentTimes = {
+                ...this.state.voiceCurrentTimes,
+                [attachment.id]: this.formatMediaSeconds(audio.currentTime),
+            };
+        } else {
+            const pendingRatio = ratio;
+            audio.addEventListener(
+                "loadedmetadata",
+                () => {
+                    if (
+                        this._audioAttachment &&
+                        this._audioAttachment.id === attachment.id &&
+                        Number.isFinite(audio.duration) &&
+                        audio.duration > 0
+                    ) {
+                        audio.currentTime = pendingRatio * audio.duration;
+                    }
+                },
+                { once: true }
+            );
+        }
+        this.state.voiceProgress = {
+            ...this.state.voiceProgress,
+            [attachment.id]: ratio,
+        };
+    }
+
+    seekAudio(attachment, ev) {
+        this._seekAudioToClientX(attachment, ev.currentTarget, ev.clientX);
+    }
+
+    onAudioScrubStart(attachment, ev) {
+        if (ev.button !== undefined && ev.button !== 0) {
+            return;
+        }
+        const el = ev.currentTarget;
+        ev.stopPropagation();
+        this._seekAudioToClientX(attachment, el, ev.clientX);
+        const onMove = (moveEv) => {
+            this._seekAudioToClientX(attachment, el, moveEv.clientX);
+        };
+        const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    }
+
+    onVoiceTimeUpdate(attachment, ev) {
+        const audio = ev.target;
+        if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) {
+            return;
+        }
+        const ratio = Math.max(0, Math.min(1, audio.currentTime / audio.duration));
+        this.state.voiceProgress = {
+            ...this.state.voiceProgress,
+            [attachment.id]: ratio,
+        };
+        this.state.voiceCurrentTimes = {
+            ...this.state.voiceCurrentTimes,
+            [attachment.id]: this.formatMediaSeconds(audio.currentTime),
+        };
     }
 
     onVoiceMetadata(attachment, ev) {
@@ -3154,16 +4857,97 @@ export class UniomChatDashboard extends Component {
         if (!Number.isFinite(duration)) {
             return;
         }
-        const minutes = Math.floor(duration / 60);
-        const seconds = Math.round(duration % 60);
         this.state.voiceDurations = {
             ...this.state.voiceDurations,
-            [attachment.id]: `${minutes}:${String(seconds).padStart(2, "0")}`,
+            [attachment.id]: this.formatMediaSeconds(duration),
         };
     }
 
-    onVoiceEnded() {
+    onVoiceEnded(attachment) {
         this.state.voicePlayingId = null;
+        if (attachment && attachment.id) {
+            this.state.voiceProgress = {
+                ...this.state.voiceProgress,
+                [attachment.id]: 0,
+            };
+        }
+        if (this.state.audioMiniPlayer) {
+            this.state.audioMiniPlayer = { ...this.state.audioMiniPlayer, playing: false };
+        }
+    }
+
+    voiceBarPlayed(attachment, barIndex, totalBars = 30) {
+        const prog = (this.state.voiceProgress && this.state.voiceProgress[attachment.id]) || 0;
+        return prog > 0 && barIndex / totalBars <= prog;
+    }
+
+    onVideoMetadata(attachment, ev) {
+        this.onThreadMediaLoad();
+        this.primeVideo(ev);
+        const duration = Number(ev.target && ev.target.duration);
+        if (attachment && attachment.id && Number.isFinite(duration) && duration > 0) {
+            this.state.videoDurations = {
+                ...this.state.videoDurations,
+                [attachment.id]: this.formatMediaSeconds(duration),
+            };
+        }
+    }
+
+    async openDocPreview(attachment) {
+        if (!attachment) {
+            return;
+        }
+        const mime = (attachment.mimetype || "").toLowerCase();
+        const ext = (attachment.ext || "").toLowerCase();
+        const isPdf = mime === "application/pdf" || ext === "pdf";
+        const isImg = mime.startsWith("image/");
+        const isText =
+            mime.startsWith("text/") ||
+            mime.includes("json") ||
+            mime.includes("xml") ||
+            ["txt", "json", "csv", "md", "log", "xml", "yml", "yaml", "py", "js", "html", "css"].includes(ext);
+        this.state.docPreview = {
+            attachment,
+            kind: isPdf ? "pdf" : (isImg ? "image" : (isText ? "text" : "other")),
+            loading: isText,
+            textContent: "",
+        };
+        if (isText) {
+            try {
+                const resp = await fetch(attachment.contentUrl);
+                const raw = await resp.text();
+                if (this.state.docPreview && this.state.docPreview.attachment.id === attachment.id) {
+                    this.state.docPreview = {
+                        ...this.state.docPreview,
+                        loading: false,
+                        textContent: raw.slice(0, 120000),
+                    };
+                }
+            } catch {
+                if (this.state.docPreview && this.state.docPreview.attachment.id === attachment.id) {
+                    this.state.docPreview = {
+                        ...this.state.docPreview,
+                        kind: "other",
+                        loading: false,
+                    };
+                }
+            }
+        }
+    }
+
+    closeDocPreview() {
+        this.state.docPreview = null;
+    }
+
+    docPreviewPdfUrl() {
+        const url =
+            this.state.docPreview &&
+            this.state.docPreview.attachment &&
+            this.state.docPreview.attachment.contentUrl;
+        if (!url) {
+            return "";
+        }
+        return `/web/static/lib/pdfjs/web/viewer.html?file=${encodeURIComponent(url)}`;
     }
 
     primeVideo(ev) {
@@ -3202,14 +4986,24 @@ export class UniomChatDashboard extends Component {
             !message.optimistic && !message.deleted && Boolean(message.uniom_message_id);
         const canPin =
             !message.optimistic && !message.deleted && Boolean(message.uniom_message_id);
+        if (this.isServiceMessage(message)) {
+            return;
+        }
         const itemCount =
             1 + Number(canCopy) + Number(canEdit) + Number(canDelete) +
             Number(canForward) + Number(canReply) + Number(canPin) + Number(canSelect);
-        const menuHeight = 8 + itemCount * 32;
+        const menuHeight = 20 + itemCount * 40;
+        const menuWidth = 228;
+        const x = Math.max(8, Math.min(point, window.innerWidth - menuWidth - 8));
+        const flippedY = pointY + menuHeight + 12 > window.innerHeight;
+        const y = flippedY
+            ? Math.max(8, Math.min(pointY - menuHeight, window.innerHeight - menuHeight - 12))
+            : Math.max(8, Math.min(pointY, window.innerHeight - menuHeight - 12));
         this.state.menu = {
             message,
-            x: Math.max(8, Math.min(point, window.innerWidth - 188)),
-            y: Math.max(8, Math.min(pointY, window.innerHeight - menuHeight - 8)),
+            x,
+            y,
+            originY: flippedY ? "bottom" : "top",
             canCopy,
             canEdit,
             canDelete,
@@ -3230,7 +5024,8 @@ export class UniomChatDashboard extends Component {
         if (!menu) {
             return "";
         }
-        return `left:${menu.x}px;top:${menu.y}px;`;
+        const originY = menu.originY || "top";
+        return `left:${menu.x}px;top:${menu.y}px;transform-origin:${this.isRtl ? "right" : "left"} ${originY};`;
     }
 
     async copyMessage() {
@@ -3366,16 +5161,22 @@ export class UniomChatDashboard extends Component {
         this.state.confirmDialog = {
             title: this.labels.delete,
             message: `${this.labels.deleteSelected}?`,
+            confirmLabel: this.labels.delete,
+            confirmClass: "btn-danger",
             action: async () => {
                 if (this.state.deletingSelection) {
                     return;
                 }
                 this.state.deletingSelection = true;
+                const deletedOutIds = [];
                 try {
                     for (const message of messages) {
                         await this.orm.call("uniom.message", "action_delete_message", [
                             [message.id],
                         ]);
+                        if (message.direction === "out") {
+                            deletedOutIds.push(message.id);
+                        }
                     }
                 } catch (error) {
                     this.notifyError(error);
@@ -3383,8 +5184,13 @@ export class UniomChatDashboard extends Component {
                 } finally {
                     this.state.deletingSelection = false;
                 }
+                if (deletedOutIds.length) {
+                    this.evictMessagesLocally(deletedOutIds);
+                } else if (this.state.activeId) {
+                    this._threadCache.delete(this.state.activeId);
+                }
                 this.cancelSelection();
-                await Promise.all([this.refreshSidebar(), this.syncThread()]);
+                await Promise.all([this.refreshSidebar(true), this.syncThread(true)]);
             },
         };
     }
@@ -3399,6 +5205,21 @@ export class UniomChatDashboard extends Component {
             messages,
             busy: false,
             query: "",
+            comment: "",
+            selected: [],
+        };
+    }
+
+    openForwardMessage(message) {
+        if (!message || message.optimistic || message.deleted) {
+            return;
+        }
+        this.state.forward = {
+            message,
+            messages: [message],
+            busy: false,
+            query: "",
+            comment: "",
             selected: [],
         };
     }
@@ -3417,17 +5238,41 @@ export class UniomChatDashboard extends Component {
         if (!menu || !menu.canForward) {
             return;
         }
-        this.state.forward = {
-            message: menu.message,
-            messages: [menu.message],
-            busy: false,
-            query: "",
-            selected: [],
-        };
+        this.openForwardMessage(menu.message);
     }
 
     closeForward() {
         this.state.forward = null;
+    }
+
+    get forwardSelectedChats() {
+        const forward = this.state.forward;
+        if (!forward || !(forward.selected || []).length) {
+            return [];
+        }
+        const source = this.state.allChatsSnapshot.length
+            ? this.state.allChatsSnapshot
+            : this.state.chats;
+        const byId = new Map(source.map((c) => [c.id, c]));
+        return forward.selected.map((id) => byId.get(id)).filter(Boolean);
+    }
+
+    onForwardComment(ev) {
+        if (this.state.forward) {
+            this.state.forward.comment = ev.target.value || "";
+        }
+    }
+
+    get savedMessagesChat() {
+        const source = this.state.allChatsSnapshot.length
+            ? this.state.allChatsSnapshot
+            : this.state.chats;
+        return source.find(
+            (c) =>
+                c.chat_type === "private" &&
+                (String(c.messenger_title || "").toLowerCase().includes("saved") ||
+                    String(c.messenger_title || "").includes("ذخیره"))
+        ) || null;
     }
 
     get forwardPreviewText() {
@@ -3448,11 +5293,14 @@ export class UniomChatDashboard extends Component {
         if (!forward) {
             return [];
         }
+        const source = this.state.allChatsSnapshot.length
+            ? this.state.allChatsSnapshot
+            : this.state.chats;
         const query = (forward.query || "").toLowerCase();
         if (!query) {
-            return this.state.chats;
+            return source;
         }
-        return this.state.chats.filter((chat) => {
+        return source.filter((chat) => {
             return [chat.display_name, chat.chat_id, this.chatPreview(chat)]
                 .filter(Boolean)
                 .some((value) => String(value).toLowerCase().includes(query));
@@ -3489,12 +5337,17 @@ export class UniomChatDashboard extends Component {
         forward.busy = true;
         const chatIds = [...forward.selected];
         const messages = forward.messages || [forward.message];
+        const comment = (forward.comment || "").trim();
         try {
-            for (const message of messages) {
-                await this.orm.call("uniom.message", "action_forward", [
-                    [message.id],
-                    chatIds,
-                ]);
+            for (let i = 0; i < messages.length; i += 1) {
+                const message = messages[i];
+                const kwargs = i === messages.length - 1 && comment ? { comment } : {};
+                await this.orm.call(
+                    "uniom.message",
+                    "action_forward",
+                    [[message.id], chatIds],
+                    kwargs
+                );
             }
         } catch (error) {
             forward.busy = false;
@@ -3504,9 +5357,9 @@ export class UniomChatDashboard extends Component {
         this.state.forward = null;
         this.cancelSelection();
         this.notificationService.add(this.labels.forwarded, { type: "success" });
-        await this.refreshSidebar();
+        await this.refreshSidebar(true);
         if (chatIds.includes(this.state.activeId)) {
-            await this.syncThread();
+            await this.syncThread(true);
         }
     }
 
@@ -3574,12 +5427,18 @@ export class UniomChatDashboard extends Component {
         if (!chat) {
             return;
         }
+        const isGroup = ["group", "supergroup"].includes(chat.chat_type);
         this.state.profileOpen = true;
-        this.state.profileTab = "media";
+        // Channels default to Media tab (subscribers list often restricted by platforms)
+        this.state.profileTab = isGroup ? "members" : "media";
         this.state.profilePartner = null;
         this.state.profileMembers = [];
         this.state.profileMembersCursor = false;
+        this.state.profileMembersError = "";
         this.state.profileMemberQuery = "";
+        if (isGroup) {
+            this.loadMembers(true);
+        }
         const partnerId = Array.isArray(chat.partner_id) ? chat.partner_id[0] : chat.partner_id;
         if (!partnerId) {
             return;
@@ -3597,6 +5456,14 @@ export class UniomChatDashboard extends Component {
             if (this.state.activeChat && this.state.activeChat.id === chat.id) {
                 this.state.profilePartner = null;
             }
+        }
+    }
+
+    toggleProfile() {
+        if (this.state.profileOpen) {
+            this.closeProfile();
+        } else {
+            this.openProfile();
         }
     }
 
@@ -3629,16 +5496,17 @@ export class UniomChatDashboard extends Component {
     }
 
     get profileTabs() {
-        const tabs = [
+        const tabs = [];
+        if (this.state.activeChat && ["group", "supergroup", "channel"].includes(this.state.activeChat.chat_type)) {
+            tabs.push({ key: "members", label: this.labels.members });
+        }
+        tabs.push(
             { key: "media", label: this.labels.media },
             { key: "files", label: this.labels.files },
             { key: "links", label: this.labels.links },
             { key: "music", label: this.labels.music },
-            { key: "voice", label: this.labels.voiceMessages },
-        ];
-        if (this.state.activeChat && ["group", "supergroup", "channel"].includes(this.state.activeChat.chat_type)) {
-            tabs.push({ key: "members", label: this.labels.members });
-        }
+            { key: "voice", label: this.labels.voiceMessages }
+        );
         return tabs;
     }
 
@@ -3652,8 +5520,9 @@ export class UniomChatDashboard extends Component {
             this.state.profileMembersCursor = false;
         }
         this.state.profileMembersLoading = true;
+        this.state.profileMembersError = "";
         try {
-            const result = await this.orm.call("uniom.chat", "action_get_members", [[chat.id]], {
+            const result = await this.silentOrm.call("uniom.chat", "action_get_members", [[chat.id]], {
                 limit: 100,
                 cursor: this.state.profileMembersCursor || false,
                 search: this.state.profileMemberQuery || false,
@@ -3664,8 +5533,9 @@ export class UniomChatDashboard extends Component {
             );
             this.state.profileMembers = [...this.state.profileMembers, ...members];
             this.state.profileMembersCursor = result.next_cursor || false;
-        } catch (error) {
-            this.notifyError(error);
+        } catch {
+            // Render graceful inline empty state instead of a jarring red 503 toast
+            this.state.profileMembersError = this.labels.membersUnavailable;
         } finally {
             this.state.profileMembersLoading = false;
         }
@@ -3673,7 +5543,56 @@ export class UniomChatDashboard extends Component {
 
     onMemberSearch(ev) {
         this.state.profileMemberQuery = ev.target.value || "";
-        this.loadMembers(true);
+        window.clearTimeout(this._memberSearchTimer);
+        this._memberSearchTimer = window.setTimeout(() => {
+            this.loadMembers(true);
+        }, 250);
+    }
+
+    memberAvatarStyle(member) {
+        const key = (member && (member.username || member.name || String(member.id))) || "";
+        return this.peerAvatarStyle(key);
+    }
+
+    formatMemberStatus(status) {
+        const key = String(status || "").toLowerCase();
+        if (key === "creator" || key === "owner") {
+            return this.labels.ownerBadge;
+        }
+        if (key === "administrator" || key === "admin") {
+            return this.labels.adminBadge;
+        }
+        return "";
+    }
+
+    async openMemberChat(member) {
+        if (!member) {
+            return;
+        }
+        const source = this.state.allChatsSnapshot.length ? this.state.allChatsSnapshot : this.state.chats;
+        const match = source.find(
+            (c) =>
+                (member.username &&
+                    c.messenger_username &&
+                    c.messenger_username.toLowerCase() === member.username.toLowerCase()) ||
+                (member.id && String(c.chat_id) === String(member.id))
+        );
+        if (match) {
+            this.closeProfile();
+            await this.openChat(match.id);
+        }
+    }
+
+    async copyProfileValue(value) {
+        if (!value) {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(String(value));
+            this.notificationService.add(this.labels.copiedToClipboard, { type: "info" });
+        } catch {
+            // clipboard unavailable
+        }
     }
 
     memberName(member) {
@@ -3748,6 +5667,18 @@ export class UniomChatDashboard extends Component {
         this.actionService.doAction("uniom_connector.action_uniom_connection");
     }
 
+    openLinkWizard() {
+        this.actionService.doAction("uniom_connector.action_uniom_link_wizard", {
+            onClose: () => this.refresh(),
+        });
+    }
+
+    openSetupWizard() {
+        this.actionService.doAction("uniom_connector.action_uniom_setup_wizard", {
+            onClose: () => this.refresh(),
+        });
+    }
+
     // ------------------------------------------------------------------
     // Thread / message decoration
     // ------------------------------------------------------------------
@@ -3762,8 +5693,14 @@ export class UniomChatDashboard extends Component {
     decorateMessage(row, attachmentMap) {
         const message = { ...row };
         const attachmentIds = Array.isArray(message.attachment_ids)
-            ? message.attachment_ids
+            ? [...message.attachment_ids]
             : [];
+        const primaryAtt = Array.isArray(message.attachment_id)
+            ? message.attachment_id[0]
+            : message.attachment_id;
+        if (primaryAtt && !attachmentIds.includes(primaryAtt)) {
+            attachmentIds.unshift(primaryAtt);
+        }
         message.attachments = attachmentIds
             .map((item) => {
                 if (item && typeof item === "object") {
@@ -3828,12 +5765,16 @@ export class UniomChatDashboard extends Component {
     async resolveAttachments(rows) {
         const ids = new Set();
         for (const row of rows) {
-            if (!Array.isArray(row.attachment_ids)) {
-                continue;
+            const list = Array.isArray(row.attachment_ids) ? [...row.attachment_ids] : [];
+            const primary = Array.isArray(row.attachment_id)
+                ? row.attachment_id[0]
+                : row.attachment_id;
+            if (primary && !list.includes(primary)) {
+                list.unshift(primary);
             }
-            for (const item of row.attachment_ids) {
+            for (const item of list) {
                 if (item && typeof item === "object" && item.id) {
-                    this._attachmentCache.set(item.id, item);
+                    this.putAttachmentCache(item.id, item);
                 } else if (item !== false && item !== null && item !== undefined) {
                     const id = Number(item);
                     if (Number.isFinite(id) && id > 0) {
@@ -3845,9 +5786,9 @@ export class UniomChatDashboard extends Component {
         const missing = [...ids].filter((id) => !this._attachmentCache.has(id));
         if (missing.length) {
             try {
-                const records = await this.orm.read("ir.attachment", missing, ATTACHMENT_FIELDS);
+                const records = await this.silentOrm.read("ir.attachment", missing, ATTACHMENT_FIELDS);
                 for (const record of records || []) {
-                    this._attachmentCache.set(record.id, record);
+                    this.putAttachmentCache(record.id, record);
                 }
             } catch {
                 // Unreadable attachments keep a generic download chip below.
@@ -3856,21 +5797,84 @@ export class UniomChatDashboard extends Component {
         return this._attachmentCache;
     }
 
+    fileExtensionMeta(name, mimetype) {
+        const cleanName = String(name || "");
+        const dotIdx = cleanName.lastIndexOf(".");
+        let ext = dotIdx > 0 ? cleanName.slice(dotIdx + 1).toLowerCase().replace(/[^a-z0-9]/g, "") : "";
+        if (!ext && mimetype) {
+            if (mimetype.includes("pdf")) {
+                ext = "pdf";
+            } else if (mimetype.includes("zip") || mimetype.includes("rar") || mimetype.includes("tar")) {
+                ext = "zip";
+            } else if (mimetype.includes("word")) {
+                ext = "doc";
+            } else if (mimetype.includes("excel") || mimetype.includes("spreadsheet")) {
+                ext = "xls";
+            } else if (mimetype.includes("json")) {
+                ext = "json";
+            } else if (mimetype.includes("csv")) {
+                ext = "csv";
+            } else if (mimetype.startsWith("text/")) {
+                ext = "txt";
+            }
+        }
+        ext = (ext || "file").slice(0, 4).toUpperCase();
+        const lower = ext.toLowerCase();
+        let extClass = "o_ext_slate";
+        if (lower === "pdf") {
+            extClass = "o_ext_red";
+        } else if (["doc", "docx", "rtf", "odt"].includes(lower)) {
+            extClass = "o_ext_blue";
+        } else if (["xls", "xlsx", "ods"].includes(lower)) {
+            extClass = "o_ext_green";
+        } else if (["zip", "rar", "7z", "tar", "gz"].includes(lower)) {
+            extClass = "o_ext_amber";
+        } else if (["apk", "ipa", "exe", "dmg"].includes(lower)) {
+            extClass = "o_ext_teal";
+        }
+        return { ext, extClass };
+    }
+
     decorateAttachment(attachment) {
-        const mimetype = attachment.mimetype || "";
+        const mimetype = (attachment.mimetype || "").toLowerCase();
+        const isVoice =
+            mimetype.includes("ogg") ||
+            mimetype.includes("opus") ||
+            mimetype.includes("webm") && mimetype.startsWith("audio/");
+        const { ext, extClass } = this.fileExtensionMeta(attachment.name, mimetype);
         return {
             ...attachment,
             name: attachment.name || _t("Attachment"),
+            ext,
+            extClass,
             isImage: mimetype.startsWith("image/"),
             isAudio: mimetype.startsWith("audio/"),
             isVideo: mimetype.startsWith("video/"),
             isFile: !!mimetype && !mimetype.startsWith("image/")
                 && !mimetype.startsWith("audio/") && !mimetype.startsWith("video/"),
-            isVoice: mimetype.includes("ogg") || mimetype.includes("opus"),
+            isVoice,
             contentUrl: `/web/content/${attachment.id}`,
             downloadUrl: `/web/content/${attachment.id}?download=true`,
             sizeLabel: this.formatFileSize(attachment.file_size),
         };
+    }
+
+    get messageDayGroups() {
+        const groups = [];
+        let current = null;
+        for (const msg of this.state.messages || []) {
+            const label = msg.dayLabel || "";
+            if (!current || (msg.showDay && label !== current.dayLabel)) {
+                current = {
+                    key: `${label || "nodate"}-${msg.id}`,
+                    dayLabel: label,
+                    messages: [],
+                };
+                groups.push(current);
+            }
+            current.messages.push(msg);
+        }
+        return groups;
     }
 
     inferKind(message) {
@@ -4396,9 +6400,24 @@ export class UniomChatDashboard extends Component {
         return this.hashHue(chat.display_name || chat.chat_id || "");
     }
 
+    peerColor(seed) {
+        const text = String(seed || "");
+        let hash = 0;
+        for (const character of text) {
+            hash = (hash * 31 + character.codePointAt(0)) >>> 0;
+        }
+        const palette = SPLUS_PEER_COLORS[hash % SPLUS_PEER_COLORS.length];
+        return this.isDarkTheme ? palette.dark : palette.light;
+    }
+
+    peerAvatarStyle(seed) {
+        const color = this.peerColor(seed);
+        return `background-image: linear-gradient(180deg, #ffffff -125%, ${color});`;
+    }
+
     chatAvatarStyle(chat) {
-        const hue = this.chatHue(chat);
-        return `background-image: linear-gradient(180deg, hsl(${hue}, 65%, 72%) -125%, hsl(${hue}, 55%, 46%))`;
+        const seed = (chat && (chat.chat_id || chat.display_name || String(chat.id))) || "";
+        return this.peerAvatarStyle(seed);
     }
 
     chatFallbackIcon(chat) {
@@ -4468,6 +6487,18 @@ export class UniomChatDashboard extends Component {
         return connection ? this.platformLabel(connection.platform) : "";
     }
 
+    profilePlatformDisplay(chat) {
+        const name = (this.connectionName(chat) || "").trim();
+        const plat = (this.connectionPlatform(chat) || "").trim();
+        if (!name) {
+            return plat;
+        }
+        if (!plat || name.toLowerCase().includes(plat.toLowerCase())) {
+            return name;
+        }
+        return `${name} (${plat})`;
+    }
+
     connectionHue(chat) {
         return this.hashHue(this.connectionName(chat) || "connection");
     }
@@ -4526,6 +6557,10 @@ export class UniomChatDashboard extends Component {
         if (chat.last_seen_is_exact && chat.last_seen_at) {
             const exact = this.listTimestamp(chat.last_seen_at);
             if (exact) {
+                // Avoid awkward Persian "آخرین بازدید در دیروز" — use "آخرین بازدید دیروز" when relative day word
+                if (exact === this.labels.yesterday || exact === this.labels.today) {
+                    return `${_t("Last seen")} ${exact}`;
+                }
                 return _t("Last seen at %s", exact);
             }
         }
@@ -4564,8 +6599,290 @@ export class UniomChatDashboard extends Component {
     // ------------------------------------------------------------------
     // Sidebar resize
     // ------------------------------------------------------------------
+    get isDarkTheme() {
+        const theme = (this.state.settings && this.state.settings.theme) || "light";
+        if (theme === "dark") {
+            return true;
+        }
+        if (theme === "auto") {
+            return Boolean(this.state.systemPrefersDark);
+        }
+        return false;
+    }
+
+    get wallpapers() {
+        return this.isDarkTheme ? SPLUS_DARK_WALLPAPERS : SPLUS_WALLPAPERS;
+    }
+
+    get activeWallpaper() {
+        const s = this.state.settings || DEFAULT_SETTINGS;
+        return this.isDarkTheme ? (s.darkWallpaper || "#0f0f0f") : (s.wallpaper || "#d3dce3");
+    }
+
+    selectWallpaper(color) {
+        this.updateSetting(this.isDarkTheme ? "darkWallpaper" : "wallpaper", color);
+    }
+
+    openSettings() {
+        this.state.settingsOpen = true;
+        this.state.contactsMode = false;
+    }
+
+    closeSettings() {
+        this.state.settingsOpen = false;
+    }
+
+    updateSetting(key, value) {
+        const next = { ...(this.state.settings || DEFAULT_SETTINGS), [key]: value };
+        this.state.settings = next;
+        try {
+            window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+        } catch {
+            // private mode without storage
+        }
+    }
+
+    onFontSizeInput(ev) {
+        const val = Math.max(12, Math.min(20, Number(ev.target.value) || 15));
+        this.updateSetting("fontSize", val);
+    }
+
+    async toggleDesktopNotifications() {
+        const current = Boolean(this.state.settings && this.state.settings.desktopNotifications);
+        if (current) {
+            this.updateSetting("desktopNotifications", false);
+            return;
+        }
+        if (typeof window.Notification === "undefined") {
+            this.notificationService.add(_t("Desktop notifications are not supported in this browser."), {
+                type: "warning",
+            });
+            return;
+        }
+        if (window.Notification.permission === "granted") {
+            this.updateSetting("desktopNotifications", true);
+            return;
+        }
+        try {
+            const perm = await window.Notification.requestPermission();
+            if (perm === "granted") {
+                this.updateSetting("desktopNotifications", true);
+            }
+        } catch {
+            // user denied permission
+        }
+    }
+
+    formatCompactCount(num) {
+        const n = Number(num) || 0;
+        if (n >= 1000000) {
+            const formatted = (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+            return this.isJalali ? this.toFaDigits(formatted) : formatted;
+        }
+        if (n >= 1000) {
+            const formatted = (n / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+            return this.isJalali ? this.toFaDigits(formatted) : formatted;
+        }
+        return this.isJalali ? this.toFaDigits(String(n)) : String(n);
+    }
+
+    threadGroupSubtitle(chat) {
+        if (!chat) {
+            return "";
+        }
+        if (chat.chat_type === "channel") {
+            if (chat.member_count > 0) {
+                return `${this.formatCompactCount(chat.member_count)} ${this.labels.subscribers}`;
+            }
+            return this.chatTypeLabel(chat);
+        }
+        if (chat.chat_type === "group" || chat.chat_type === "supergroup") {
+            if (chat.member_count > 0) {
+                return `${this.formatCompactCount(chat.member_count)} ${this.labels.membersCount}`;
+            }
+            return this.chatTypeLabel(chat);
+        }
+        return "";
+    }
+
+    onBubbleDblClick(ev, msg) {
+        if (this.isServiceMessage(msg)) {
+            return;
+        }
+        // Preserve native word selection when double-clicking inside message text
+        const selection = window.getSelection ? window.getSelection().toString().trim() : "";
+        if (selection) {
+            return;
+        }
+        if (ev.target && ev.target.closest("a, button, audio, video, input")) {
+            return;
+        }
+        this.replyToMessage(msg);
+    }
+
+    onGlobalPointerDown(ev) {
+        const target = ev.target;
+        if (!target || !target.closest) {
+            return;
+        }
+        if (
+            this.state.attachMenuOpen &&
+            !target.closest(".o_uniom_attach_menu, .o_uniom_composer_attach")
+        ) {
+            this.closeAttachMenu();
+        }
+        if (
+            this.state.emojiOpen &&
+            !target.closest(".o_uniom_emoji_panel, .o_uniom_composer_emoji")
+        ) {
+            this.closeEmojiPanel();
+        }
+        if (
+            this.state.composerFormatToolbar &&
+            !target.closest(".o_uniom_format_toolbar, .o_uniom_composer_input, .o_uniom_composer_menu")
+        ) {
+            this.state.composerFormatToolbar = null;
+            this.state.composerLinkInput = null;
+        }
+        if (
+            this.state.composerContextMenu &&
+            !target.closest(".o_uniom_composer_menu")
+        ) {
+            this.state.composerContextMenu = null;
+        }
+        if (
+            this.state.autocomplete &&
+            !target.closest(".o_uniom_autocomplete, .o_uniom_composer_input")
+        ) {
+            this.state.autocomplete = null;
+        }
+        if (
+            this.state.pinnedOpen &&
+            !target.closest(".o_uniom_pinned_panel, .o_uniom_pinned_bar")
+        ) {
+            this.closePinnedPanel();
+        }
+        if (
+            this.state.messageSearchOpen &&
+            !target.closest(".o_uniom_message_search, .o_uniom_header_search")
+        ) {
+            this.closeMessageSearch();
+        }
+    }
+
+    onGlobalKeydown(ev) {
+        const mod = ev.ctrlKey || ev.metaKey;
+        // Ctrl/Cmd+K or Ctrl/Cmd+Shift+F -> focus sidebar search
+        if (mod && (ev.key.toLowerCase() === "k" || (ev.shiftKey && ev.key.toLowerCase() === "f"))) {
+            ev.preventDefault();
+            this.state.settingsOpen = false;
+            this.state.contactsMode = false;
+            this.focusSearch();
+            return;
+        }
+        // Ctrl/Cmd+F when a conversation is open -> in-chat search
+        if (mod && !ev.shiftKey && ev.key.toLowerCase() === "f" && this.state.activeId) {
+            ev.preventDefault();
+            this.openMessageSearch();
+            return;
+        }
+        // Alt+Up / Alt+Down -> switch prev/next visible conversation
+        if (ev.altKey && !mod && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) {
+            const list = this.visibleChats;
+            if (!list.length) {
+                return;
+            }
+            ev.preventDefault();
+            const idx = list.findIndex((c) => c.id === this.state.activeId);
+            const delta = ev.key === "ArrowDown" ? 1 : -1;
+            const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+            this.openChat(list[nextIdx].id);
+            return;
+        }
+        // Confirm dialog Enter submits
+        if (this.state.confirmDialog && ev.key === "Enter") {
+            ev.preventDefault();
+            this.confirmDialogAction();
+            return;
+        }
+        // Lightbox navigation + zoom
+        if (this.state.lightbox) {
+            if (ev.key === "ArrowRight") {
+                this.stepLightbox(this.isRtl ? -1 : 1);
+                return;
+            }
+            if (ev.key === "ArrowLeft") {
+                this.stepLightbox(this.isRtl ? 1 : -1);
+                return;
+            }
+            if (ev.key === "+" || ev.key === "=") {
+                this.zoomLightbox(0.25);
+                return;
+            }
+            if (ev.key === "-") {
+                this.zoomLightbox(-0.25);
+                return;
+            }
+            if (ev.key === "0") {
+                this.zoomLightbox(0);
+                return;
+            }
+        }
+        // True LIFO Escape cascade: close strictly ONE topmost layer per press
+        if (ev.key === "Escape") {
+            if (this.state.docPreview) {
+                this.closeDocPreview();
+            } else if (this.state.lightbox) {
+                this.closeLightbox();
+            } else if (this.state.confirmDialog) {
+                this.closeConfirmDialog();
+            } else if (this.state.dialog) {
+                this.closeDialog();
+            } else if (this.state.forward) {
+                this.closeForward();
+            } else if (this.state.composerLinkInput) {
+                this.cancelLinkFormat();
+            } else if (this.state.composerContextMenu) {
+                this.closeComposerContextMenu();
+            } else if (this.state.menu) {
+                this.closeMessageMenu();
+            } else if (this.state.chatMenu) {
+                this.closeChatMenu();
+            } else if (this.state.attachMenuOpen) {
+                this.closeAttachMenu();
+            } else if (this.state.emojiOpen) {
+                this.closeEmojiPanel();
+            } else if (this.state.pinnedOpen) {
+                this.closePinnedPanel();
+            } else if (this.state.messageSearchOpen) {
+                this.closeMessageSearch();
+            } else if (this.state.profileOpen) {
+                this.closeProfile();
+            } else if (this.state.settingsOpen) {
+                this.closeSettings();
+            } else if (this.state.globalSearchOpen) {
+                this.closeGlobalSearch();
+            } else if (this.state.recording) {
+                this.stopVoiceRecording(false);
+            } else if (this.state.selectionMode) {
+                this.cancelSelection();
+            } else if (this.state.editing) {
+                this.cancelEdit();
+            } else if (this.state.replyTo) {
+                this.cancelReply();
+            } else if (this.state.contactPreview) {
+                this.closeContactPreview();
+            } else if (this.state.activeId !== null) {
+                this.closeThread();
+            }
+        }
+    }
+
     chatRootStyle() {
-        return `--o_uniom_sidebar-w:${this.state.sidebarWidth}px`;
+        const s = this.state.settings || DEFAULT_SETTINGS;
+        const wallpaper = this.activeWallpaper;
+        const fontSize = Math.max(12, Math.min(20, Number(s.fontSize) || 15));
+        return `--o_uniom_sidebar-w:${this.state.sidebarWidth}px;--sp-canvas-bg:${wallpaper};--sp-msg-font-size:${fontSize}px;`;
     }
 
     startResize(ev) {

@@ -19,13 +19,24 @@ class UniomTemplatePreview(models.TransientModel):
             if not template:
                 record.preview_html = False
                 continue
+            header = template.header_text if template.header_type == "text" else ""
             body = template.body or ""
+            footer = template.footer_text or ""
             try:
-                rows = self.env[template.model].search([], limit=1)
+                model = self.env.get(template.model)
+                rows = model.search([], limit=1) if model is not None else False
                 if rows:
-                    body = template._render_for(rows, use_demo=True).get(rows.id, body)
+                    header = template._render_section_for(header, "header", rows, use_demo=True).get(rows.id, header)
+                    body = template._render_section_for(body, "body", rows, use_demo=True).get(rows.id, body)
+                    footer = template._render_section_for(footer, "footer", rows, use_demo=True).get(rows.id, footer)
+                else:
+                    header = template._render_demo_section(header, "header")
+                    body = template._render_demo_section(body, "body")
+                    footer = template._render_demo_section(footer, "footer")
             except Exception:  # noqa: BLE001 - preview must never crash
-                pass
+                header = template._render_demo_section(header, "header")
+                body = template._render_demo_section(body, "body")
+                footer = template._render_demo_section(footer, "footer")
             buttons = [
                 {"name": button.name or "", "type": button.button_type or ""}
                 for button in template.button_ids
@@ -36,7 +47,7 @@ class UniomTemplatePreview(models.TransientModel):
                     "template": template,
                     "body": body,
                     "buttons": buttons,
-                    "header_text": template.header_text or "",
-                    "footer_text": template.footer_text or "",
+                    "header_text": header or "",
+                    "footer_text": footer or "",
                 },
             )

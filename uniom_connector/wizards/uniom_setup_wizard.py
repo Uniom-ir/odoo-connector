@@ -103,12 +103,24 @@ class UniomSetupWizard(models.TransientModel):
             or result.get("username")
             or _("Account #%s", result.get("id"))
         )
-        connection.write(
-            {
-                "account_display": display,
-                "account_details": json.dumps(result, indent=2, sort_keys=True),
-            }
-        )
+        detected_platform = self.platform
+        if not detected_platform and isinstance(result, dict):
+            raw_plat = (
+                result.get("platform")
+                or result.get("messenger")
+                or result.get("platform_name")
+                or ""
+            ).strip().lower()
+            valid_platforms = {"bale", "rubika", "eitaa", "soroushplus", "telegram", "other"}
+            if raw_plat in valid_platforms:
+                detected_platform = raw_plat
+        write_vals = {
+            "account_display": display,
+            "account_details": json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False),
+        }
+        if detected_platform and not connection.platform:
+            write_vals["platform"] = detected_platform
+        connection.write(write_vals)
         if not self.name:
             connection.name = display
         notes = []

@@ -49,4 +49,25 @@
     </div>
 </t>
 
+<t t-name="uniom_connector.ExistingCredentials">
+    <div class="o_uniom_existing_creds d-flex flex-wrap gap-2">
+        <t t-foreach="this.credentials" t-as="cred" t-key="cred.id">
+            <button type="button"
+                    class="btn o_uniom_cred_card d-flex align-items-center gap-2 text-start"
+                    t-att-class="this.isSelected(cred.id) ? 'btn-primary' : 'btn-light border'"
+                    t-on-click="() => this.pick(cred)"
+                    t-att-aria-pressed="this.isSelected(cred.id)">
+                <img t-if="this.platformIcon(cred.platform)"
+                     t-att-src="this.platformIcon(cred.platform)"
+                     t-att-alt="cred.platform"
+                     width="22" height="22" class="rounded-1 flex-shrink-0"/>
+                <div class="d-flex flex-column min-w-0">
+                    <span class="fw-semibold text-truncate" t-out="cred.label or cred.phone or cred.platform"/>
+                    <small class="opacity-75 text-truncate" dir="ltr" t-if="cred.phone and cred.label" t-out="cred.phone"/>
+                </div>
+            </button>
+        </t>
+    </div>
+</t>
+
 </templates>
