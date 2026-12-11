@@ -27,8 +27,8 @@
                     <i t-else="" class="oi o_uniom_search_icon" data-icon="search" aria-hidden="true"/>
                     <input type="text" class="o_uniom_search_input" t-ref="this.searchInputRef"
                            t-att-value="this.state.search"
-                           t-att-placeholder="this.labels.searchPlaceholder"
-                           t-att-aria-label="this.labels.searchPlaceholder"
+                           t-att-placeholder="this.state.contactsMode ? this.labels.searchContacts : this.labels.searchPlaceholder"
+                           t-att-aria-label="this.state.contactsMode ? this.labels.searchContacts : this.labels.searchPlaceholder"
                            t-on-focus="this.onSearchFocus"
                            t-on-input="this.onSearchInput"/>
                     <button t-if="this.state.search" type="button"
@@ -102,7 +102,8 @@
                 <t t-if="this.state.settingsOpen">
                     <div class="o_uniom_settings_panel">
                         <div class="o_uniom_settings_head">
-                            <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_settings_back"
+                            <button t-if="this.state.settingsView !== 'home'" type="button"
+                                    class="btn btn-sm o_uniom_icon_btn o_uniom_settings_back"
                                     t-on-click="this.settingsBack"
                                     t-att-title="this.labels.back" t-att-aria-label="this.labels.back">
                                 <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
@@ -116,7 +117,8 @@
                                        : (this.state.settingsView === 'connections' ? this.labels.settingsConnectionsMenu
                                        : this.labels.settings)))))"/>
                             <button type="button" class="btn btn-sm o_uniom_icon_btn"
-                                    t-on-click="this.closeSettings" t-att-aria-label="this.labels.cancel">
+                                    t-on-click="this.closeSettings"
+                                    t-att-title="this.labels.close" t-att-aria-label="this.labels.close">
                                 <i class="oi" data-icon="close" aria-hidden="true"/>
                             </button>
                         </div>
@@ -588,12 +590,12 @@
                                 t-on-click="this.openContactChat"
                                 t-out="this.contactChat(this.state.contactPreview) ? this.labels.openChat : this.labels.startChat"/>
                     </div>
-                    <div t-elif="!this.state.contacts.length" class="o_uniom_empty o_uniom_empty_list">
+                    <div t-elif="!this.filteredContacts.length" class="o_uniom_empty o_uniom_empty_list">
                         <i class="oi oi-2x o_uniom_empty_icon" data-icon="contact_phone" aria-hidden="true"/>
                         <p class="o_uniom_empty_title" t-out="this.labels.contactsEmpty"/>
                     </div>
                     <t t-else="">
-                        <div t-foreach="this.state.contacts" t-as="contact" t-key="(contact.connection_id || 0) + '_' + contact.id"
+                        <div t-foreach="this.filteredContacts" t-as="contact" t-key="(contact.connection_id || 0) + '_' + contact.id"
                              class="o_uniom_chat_item o_uniom_contact_item d-flex"
                              t-on-click="() => this.openContact(contact)" role="button" tabindex="0">
                             <span class="o_uniom_avatar_wrap">
@@ -785,8 +787,8 @@
                             </div>
                             <button type="button" class="o_uniom_chat_more"
                                     t-on-click.stop="(ev) => this.openChatMenu(ev, chat)"
-                                    t-att-title="this.labels.messageMenu"
-                                    t-att-aria-label="this.labels.messageMenu">
+                                    t-att-title="this.labels.chatActions"
+                                    t-att-aria-label="this.labels.chatActions">
                                 <i class="oi" data-icon="more_vert" aria-hidden="true"/>
                             </button>
                         </div>
@@ -888,8 +890,8 @@
                             <i class="oi" data-icon="info" aria-hidden="true"/>
                         </button>
                         <button type="button" class="btn btn-sm btn-light o_uniom_icon_btn o_uniom_header_more"
-                                t-on-click="this.openChatHeaderMenu" t-att-title="this.labels.messageMenu"
-                                t-att-aria-label="this.labels.messageMenu">
+                                t-on-click="this.openChatHeaderMenu" t-att-title="this.labels.chatActions"
+                                t-att-aria-label="this.labels.chatActions">
                             <i class="oi" data-icon="more_vert" aria-hidden="true"/>
                         </button>
                     </div>
@@ -911,7 +913,8 @@
                             t-out="this.state.voiceRate + 'x'"/>
                     <button type="button" class="btn btn-sm o_uniom_icon_btn"
                             t-on-click="this.closeAudioMiniPlayer"
-                            t-att-aria-label="this.labels.cancel">
+                            t-att-title="this.labels.close"
+                            t-att-aria-label="this.labels.close">
                         <i class="oi" data-icon="close" aria-hidden="true"/>
                     </button>
                 </div>
@@ -985,8 +988,8 @@
                                t-on-keydown="this.onMessageSearchKeydown"
                                t-att-placeholder="this.labels.searchInConversation"
                                t-att-aria-label="this.labels.searchInConversation"/>
-                        <span t-if="this.state.messageSearchResults.length" class="o_uniom_search_counter"
-                              t-out="(this.state.messageSearchIndex + 1) + ' / ' + this.state.messageSearchResults.length"/>
+                        <span t-if="this.state.messageSearchResults.length" class="o_uniom_search_counter" dir="ltr"
+                              t-out="this.formatNum(this.state.messageSearchIndex + 1) + ' / ' + this.formatNum(this.state.messageSearchResults.length)"/>
                         <button t-if="this.state.messageSearchResults.length" type="button"
                                 class="btn btn-sm o_uniom_icon_btn"
                                 t-on-click="() => this.stepMessageSearch(-1)"
@@ -1087,6 +1090,14 @@
                             <div t-att-class="'o_uniom_bubble_row ' + this.bubbleSide(msg.direction) + (this.isServiceMessage(msg) ? ' o_uniom_row_service' : '') + (this.isChannelThread() &amp;&amp; !this.isServiceMessage(msg) ? ' o_uniom_channel_post' : '') + (this.state.selectionMode ? ' o_uniom_row_selectable' : '')"
                                  t-on-dblclick="(ev) => this.onBubbleDblClick(ev, msg)"
                                  t-on-click="() => this.state.selectionMode &amp;&amp; !this.isServiceMessage(msg) &amp;&amp; this.toggleMessageSelection(msg)">
+                                <button t-if="this.state.selectionMode &amp;&amp; !this.isServiceMessage(msg)" type="button"
+                                        class="o_uniom_select_check"
+                                        t-att-class="{ o_checked: this.messageSelected(msg) }"
+                                        t-on-click.stop="() => this.toggleMessageSelection(msg)"
+                                        t-att-title="this.labels.select"
+                                        t-att-aria-label="this.labels.select">
+                                    <i t-if="this.messageSelected(msg)" class="oi" data-icon="check" aria-hidden="true"/>
+                                </button>
                                 <div t-att-class="'o_uniom_bubble ' + (msg.direction === 'in' ? 'in' : 'out') + ' o_side_' + this.bubbleSide(msg.direction) + (msg.optimistic ? ' o_uniom_bubble_pending' : '') + (msg.is_pinned ? ' o_uniom_bubble_is_pinned' : '') + (msg.groupStart ? ' o_group_start' : '') + (msg.groupEnd ? ' o_group_end' : '') + (this.isVisualMedia(msg) ? ' o_uniom_has_visual_media' : '') + (this.isVisualMedia(msg) &amp;&amp; !msg.showBody ? ' o_uniom_media_only' : '') + (this.messageSelected(msg) ? ' o_uniom_selected' : '')"
                                      t-att-data-uniom-message-id="msg.id"
                                      t-on-contextmenu="(ev) => this.openMessageMenu(ev, msg)">
@@ -1107,14 +1118,6 @@
                                             <i class="oi" data-icon="more_vert" aria-hidden="true"/>
                                         </button>
                                     </div>
-                                    <button t-if="this.state.selectionMode &amp;&amp; !this.isServiceMessage(msg)" type="button"
-                                            class="o_uniom_select_check"
-                                            t-att-class="{ o_checked: this.messageSelected(msg) }"
-                                            t-on-click.stop="() => this.toggleMessageSelection(msg)"
-                                            t-att-title="this.labels.select"
-                                            t-att-aria-label="this.labels.select">
-                                        <i t-if="this.messageSelected(msg)" class="oi" data-icon="check" aria-hidden="true"/>
-                                    </button>
                                     <div t-if="!msg.deleted" class="o_uniom_bubble_body">
                                         <div t-if="msg.forward_from_name &amp;&amp; !this.isServiceMessage(msg)"
                                              class="o_uniom_forward_header">
@@ -1174,7 +1177,7 @@
                                                         </div>
                                                         <div class="o_uniom_voice_sub">
                                                             <span class="o_uniom_voice_time" dir="ltr"
-                                                                  t-out="(this.state.voicePlayingId === att.id &amp;&amp; this.state.voiceCurrentTimes[att.id]) ? (this.state.voiceCurrentTimes[att.id] + ' / ' + (this.state.voiceDurations[att.id] || '0:00')) : (this.state.voiceDurations[att.id] || '0:00')"/>
+                                                                  t-out="(this.state.voicePlayingId === att.id &amp;&amp; this.state.voiceCurrentTimes[att.id]) ? (this.state.voiceCurrentTimes[att.id] + (this.state.voiceDurations[att.id] ? ' / ' + this.state.voiceDurations[att.id] : '')) : (this.state.voiceDurations[att.id] || this.zeroDurationLabel)"/>
                                                             <button t-if="this.state.voicePlayingId === att.id" type="button"
                                                                     class="o_uniom_speed_pill"
                                                                     t-on-click.stop="this.cycleAudioRate"
@@ -1334,7 +1337,7 @@
                                                 <span class="o_uniom_card_body">
                                                     <span class="o_uniom_card_title"
                                                           t-out="msg.extra.name || this.labels.contact"/>
-                                                    <a t-if="msg.extra.phoneUrl" class="o_uniom_card_text"
+                                                    <a t-if="msg.extra.phoneUrl" class="o_uniom_card_text" dir="ltr"
                                                        t-att-href="msg.extra.phoneUrl"
                                                        t-out="msg.extra.phone"/>
                                                 </span>
@@ -1342,10 +1345,10 @@
                                         </t>
                                         <t t-elif="msg.extra &amp;&amp; msg.extra.type === 'poll'">
                                             <div class="o_uniom_card o_uniom_card_poll">
-                                                <span class="o_uniom_card_title" t-out="msg.extra.question"/>
+                                                <span class="o_uniom_card_title" dir="auto" t-out="msg.extra.question"/>
                                                 <ul t-if="msg.extra.options.length" class="o_uniom_poll_options">
                                                     <li t-foreach="msg.extra.options" t-as="option"
-                                                        t-key="option_index" t-out="option"/>
+                                                        t-key="option_index" dir="auto" t-out="option"/>
                                                 </ul>
                                             </div>
                                         </t>
@@ -1360,10 +1363,11 @@
                                                             class="o_uniom_entity_mention o_uniom_entity_action"
                                                             t-on-click="() => this.openMention(token)"
                                                             t-out="token.text"/>
-                                                    <button t-elif="token.kind === 'hashtag'" type="button"
+                                                    <button t-elif="token.kind === 'hashtag'" type="button" dir="auto"
                                                             class="o_uniom_entity_hashtag o_uniom_entity_action"
-                                                            t-on-click="() => this.searchHashtag(token)"
-                                                            t-out="token.text"/>
+                                                            t-on-click="() => this.searchHashtag(token)">
+                                                        <bdi t-out="token.text"/>
+                                                    </button>
                                                     <button t-elif="token.kind === 'bot_command'" type="button" dir="ltr"
                                                             class="o_uniom_entity_mention o_uniom_entity_action"
                                                             t-on-click="() => this.onBotCommandClick(token)"
@@ -1393,7 +1397,7 @@
                                            data-icon="push_pin" role="img"
                                            t-att-aria-label="this.labels.pinnedMessages"
                                            t-att-title="this.labels.pinnedMessages"/>
-                                        <span t-if="msg.date_edited or msg.edit_count" class="o_uniom_edited"
+                                        <span t-if="!msg.deleted &amp;&amp; (msg.date_edited or msg.edit_count)" class="o_uniom_edited"
                                               t-att-title="this.labels.edited" t-out="this.labels.edited"/>
                                         <span class="o_uniom_time" t-out="msg.timeLabel"/>
                                         <t t-if="this.isChannelThread()">
@@ -1489,7 +1493,7 @@
                         <i class="oi" data-icon="close" aria-hidden="true"/>
                     </button>
                     <span class="o_uniom_selection_count"
-                          t-out="this.state.selectedMessageIds.length + ' ' + this.labels.selectedMessages"/>
+                          t-out="this.formatNum(this.state.selectedMessageIds.length) + ' ' + this.labels.selectedMessages"/>
                     <button type="button" class="btn btn-sm o_uniom_icon_btn"
                             t-on-click="this.openForwardSelection"
                             t-att-disabled="!this.state.selectedMessageIds.length"
@@ -1921,7 +1925,8 @@
                             t-out="tab.label"/>
                 </div>
 
-                <div t-if="this.state.profileTab === 'members' or this.profileItems().length" class="o_uniom_profile_items">
+                <div t-if="this.state.profileTab === 'members' or this.profileItems().length"
+                     t-att-class="'o_uniom_profile_items ' + (this.state.profileTab === 'media' ? 'o_is_grid' : 'o_is_list')">
                     <t t-if="this.state.profileTab === 'media'">
                         <button t-foreach="this.profileItems()" t-as="item" t-key="item.attachment.id"
                                 type="button" class="o_uniom_profile_media"
@@ -2236,7 +2241,7 @@
                     <span class="o_uniom_lightbox_head_title"
                           t-out="this.state.activeChat ? this.state.activeChat.display_name : ''"/>
                     <span class="o_uniom_lightbox_head_sub"
-                          t-out="this.lightboxItem().message.timeLabel + (this.state.lightbox.items.length > 1 ? ' · ' + (this.state.lightbox.index + 1) + ' / ' + this.state.lightbox.items.length : '')"/>
+                          t-out="this.lightboxItem().message.timeLabel + (this.state.lightbox.items.length > 1 ? ' · ' + this.formatNum(this.state.lightbox.index + 1) + ' / ' + this.formatNum(this.state.lightbox.items.length) : '')"/>
                 </div>
                 <div class="o_uniom_lightbox_actions">
                     <button t-if="!this.lightboxItem().attachment.isVideo" type="button"
@@ -2267,7 +2272,7 @@
                     </a>
                     <button type="button" class="o_uniom_lightbox_act o_uniom_lightbox_close_btn"
                             t-on-click="this.closeLightbox"
-                            t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
+                            t-att-title="this.labels.close" t-att-aria-label="this.labels.close">
                         <i class="oi" data-icon="close" aria-hidden="true"/>
                     </button>
                 </div>
@@ -2308,12 +2313,13 @@
              t-on-click="this.closeForward">
             <div class="o_uniom_modal o_uniom_forward_modal" role="dialog" aria-modal="true"
                  t-att-aria-label="this.labels.forwardTitle"
-                 t-on-click="(ev) => ev.stopPropagation()">
+                 t-on-click="(ev) => ev.stopPropagation()"
+                 t-on-keydown="this.onForwardKeydown">
                 <header class="o_uniom_modal_head">
                     <h6 t-out="this.labels.forwardTitle"/>
                     <button type="button" class="btn btn-sm o_uniom_icon_btn"
                             t-on-click="this.closeForward"
-                            t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
+                            t-att-title="this.labels.close" t-att-aria-label="this.labels.close">
                         <i class="oi" data-icon="close" aria-hidden="true"/>
                     </button>
                 </header>

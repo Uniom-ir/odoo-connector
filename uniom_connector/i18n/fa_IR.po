@@ -900,6 +900,8 @@ msgid "Clear search"
 msgstr "پاک کردن جستجو"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model_terms:ir.ui.view,arch_db:uniom_connector.uniom_template_preview_view_form
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "Close"
@@ -6648,3 +6650,21 @@ msgstr "گفتگوها همگام‌سازی شدند."
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "99+"
 msgstr "۹۹+"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Conversation actions"
+msgstr "اقدامات گفتگو"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Search contacts..."
+msgstr "جستجوی مخاطبین..."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_connection.py:0
+msgid "Could not reach the Uniom gateway right now. Please try again."
+msgstr "ارتباط با درگاه یونیوم در حال حاضر برقرار نشد. لطفاً دوباره تلاش کنید."

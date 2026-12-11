@@ -6333,6 +6333,119 @@
         }
     }
 
+    // ------------------------------------------------------------------
+    // QA User-Journey Fixes (mobile header, profile members, forward hdr,
+    // multi-select gutter, bottom tabs z-index, folder tabs, contrast,
+    // lightbox caption, settings bottom clearance, conn select chevron)
+    // ------------------------------------------------------------------
+    .o_uniom_chat_list {
+        position: relative;
+        z-index: 1;
+        isolation: isolate;
+        padding-block-end: 5.25rem !important;
+    }
+
+    .o_uniom_bottom_tabs {
+        z-index: 25 !important;
+    }
+
+    .o_uniom_settings_panel {
+        padding-block-end: 5.5rem !important;
+    }
+
+    // Fit all 4 folder tabs cleanly in 360px sidebar with smooth scroll
+    .o_uniom_tabs {
+        gap: 0.25rem !important;
+        padding-inline-end: 0.35rem;
+    }
+
+    .o_uniom_tab {
+        padding: 0.3rem 0.55rem !important;
+        font-size: 0.8125rem !important;
+        gap: 0.28rem !important;
+    }
+
+    // Active chat row "شما:" author contrast
+    .o_uniom_chat_item.active .o_uniom_preview_author {
+        color: rgba(255, 255, 255, 0.94) !important;
+    }
+
+    // Connection dropdown visual affordance
+    .o_uniom_conn_select {
+        appearance: auto !important;
+        -webkit-appearance: menulist !important;
+        padding: 0.25rem 0.6rem !important;
+        border: 1px solid var(--sp-border) !important;
+        border-radius: 0.625rem !important;
+        background-color: var(--sp-bg-secondary) !important;
+        color: var(--sp-text) !important;
+        font-size: 0.78rem !important;
+        cursor: pointer;
+    }
+
+    // Group Profile members / links / files / music / voice vertical list layout
+    .o_uniom_profile_items.o_is_list {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.375rem !important;
+        grid-template-columns: none !important;
+        inline-size: 100% !important;
+    }
+
+    .o_uniom_profile_items.o_is_list .o_uniom_member_search,
+    .o_uniom_profile_items.o_is_list .o_uniom_member,
+    .o_uniom_profile_items.o_is_list .o_uniom_profile_link,
+    .o_uniom_profile_items.o_is_list .o_uniom_profile_empty {
+        inline-size: 100% !important;
+    }
+
+    // Forwarded header always occupies its own block line above message body
+    .o_uniom_forward_header {
+        display: flex !important;
+        align-items: center;
+        gap: 0.3rem;
+        inline-size: 100%;
+        margin-block-end: 0.2rem;
+    }
+
+    // Multi-select checkbox sits cleanly in row gutter outside the bubble
+    .o_uniom_bubble_row.o_uniom_row_selectable {
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .o_uniom_bubble_row > .o_uniom_select_check {
+        position: static !important;
+        inset: auto !important;
+        flex: 0 0 auto;
+        align-self: center;
+        inline-size: 1.375rem;
+        block-size: 1.375rem;
+        border: 2px solid var(--sp-secondary);
+        background: var(--sp-bg);
+        color: #ffffff;
+
+        &.o_checked {
+            border-color: var(--sp-primary);
+            background: var(--sp-primary);
+        }
+    }
+
+    // High-contrast white ticks inside dark media-only timestamp pills
+    .o_uniom_bubble.o_uniom_media_only .o_uniom_bubble_meta,
+    .o_uniom_bubble.o_uniom_media_only .o_uniom_bubble_meta .o_uniom_ticks,
+    .o_uniom_bubble.o_uniom_media_only .o_uniom_bubble_meta .o_uniom_ticks .oi,
+    .o_uniom_bubble.o_uniom_media_only .o_uniom_bubble_meta .o_uniom_time {
+        color: #ffffff !important;
+    }
+
+    // Pinned bar text stays aligned to start under title
+    .o_uniom_pinned_summary_text {
+        text-align: start !important;
+        inline-size: 100%;
+    }
+
     // Back arrow mirrors properly in RTL
     &[dir="rtl"] .o_uniom_back_btn .oi[data-icon="arrow_back"],
     &[dir="rtl"] .o_uniom_search_back .oi[data-icon="arrow_back"],
@@ -6343,7 +6456,24 @@
     }
 }
 
-// Clean single Splus mobile/tablet breakpoint (<= 925px) with visible header actions
+// Lightbox viewport safety so portrait captions never clip off bottom
+.o_uniom_lightbox {
+    .o_uniom_lightbox_stage {
+        max-block-size: calc(100vh - 120px) !important;
+        gap: 0.5rem !important;
+    }
+
+    .o_uniom_lightbox_media {
+        max-block-size: calc(100vh - 210px) !important;
+    }
+
+    .o_uniom_lightbox_caption {
+        max-block-size: 6.5rem !important;
+        overflow-y: auto !important;
+    }
+}
+
+// Clean single Splus mobile/tablet breakpoint (<= 925px) with single-row pill header
 @media (max-width: 925px) {
     .o_uniom_chat {
         .o_uniom_sidebar {
@@ -6377,16 +6507,36 @@
 
             .o_uniom_back_btn {
                 display: inline-flex !important;
+                flex: 0 0 auto !important;
             }
 
             .o_uniom_thread_head {
                 top: 0.5rem !important;
                 inline-size: calc(100% - 1rem) !important;
+                flex-wrap: nowrap !important;
+                padding: 0.35rem 0.5rem !important;
+                gap: 0.25rem !important;
+            }
+
+            .o_uniom_header_info {
+                flex: 1 1 auto !important;
+                min-inline-size: 0 !important;
+                overflow: hidden !important;
+            }
+
+            .o_uniom_header_title,
+            .o_uniom_header_sub {
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                white-space: nowrap !important;
             }
         }
 
         .o_uniom_thread_actions {
             display: flex !important;
+            flex: 0 0 auto !important;
+            flex-wrap: nowrap !important;
+            gap: 0.125rem !important;
         }
 
         .o_uniom_profile {
