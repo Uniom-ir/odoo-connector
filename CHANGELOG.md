@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.21 (2026-12-11)
+
+* Live `@username` Mention Resolution: added `uniom.chat.action_resolve_username` backed by local lookup plus live gateway `getChat("@username")` resolution so clicking `@mention` links (such as `@Masaf`) resolves and hydrates existing conversations (opening the Profile card when mentioning the active chat) or opens newly resolved public channels/users directly instead of failing when local `messenger_username` was blank.
+
 ## 20.0.1.2.20 (2026-12-11)
 
 * Stability & RPC Pool Hardening: suppressed per-row `uniom.message/new` bus broadcasts during historical backfill (`uniom_backfill=True`) to eliminate the 40+ concurrent `action_mark_read` / `get_sidebar_snapshot` request storm that interrupted `get_thread_page` on heavy chats; debounced and deduplicated `markRead`, skipped redundant `action_mark_read` gateway calls when opening already-read chats, made bus-triggered thread/sidebar refreshes silent, added sequence guards and automatic retry on transient `ConnectionLostError` in `loadThread`, switched on-demand `action_download_media` to non-blocking silent RPC, and bounded `getFile` / download timeouts so slow upstream media never stalls workers for >60s.
