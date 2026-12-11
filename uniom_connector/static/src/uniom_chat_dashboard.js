@@ -2286,21 +2286,37 @@ export class UniomChatDashboard extends Component {
     }
 
     async openMention(token) {
-        const username = String(token.text || "").replace(/^@/, "");
+        const username = String(token.text || "").replace(/^@/, "").trim();
         if (!username) {
             return;
         }
         const chat = this.state.activeChat;
         const connectionId = chat && (Array.isArray(chat.connection_id) ? chat.connection_id[0] : chat.connection_id);
         try {
-            const rows = await this.orm.searchRead(
+            const res = await this.silentOrm.call(
                 "uniom.chat",
-                [["messenger_username", "=ilike", username], ...(connectionId ? [["connection_id", "=", connectionId]] : [])],
-                ["id"],
-                { limit: 1 }
+                "action_resolve_username",
+                [],
+                {
+                    connection_id: connectionId || false,
+                    username,
+                }
             );
-            if (rows.length) {
-                await this.openChatById(rows[0].id);
+            if (res && res.chat_id) {
+                if (res.chat_id === this.state.activeId) {
+                    if (this.state.activeChat && !this.state.activeChat.messenger_username) {
+                        this.state.activeChat = {
+                            ...this.state.activeChat,
+                            messenger_username: username,
+                        };
+                    }
+                    await this.openProfile();
+                } else {
+                    if (res.created) {
+                        await this.refreshSidebar(true);
+                    }
+                    await this.openChatById(res.chat_id);
+                }
             } else {
                 this.notificationService.add(
                     _t("No conversation found for this username") + ": @" + username,

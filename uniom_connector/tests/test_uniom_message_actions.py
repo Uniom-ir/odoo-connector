@@ -463,6 +463,58 @@ class TestMessageActions(UniomTestCase):
             )
             self.assertEqual(notified, [live.id])
 
+    def test_resolve_username_hydrates_existing_and_creates_new_via_getchat(self):
+        existing = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "-1000875393912",
+                "chat_type": "channel",
+                "messenger_title": "Masaf Channel",
+            }
+        )
+        script = [
+            FakeResponse(
+                ok_response(
+                    {
+                        "id": -1000875393912,
+                        "type": "channel",
+                        "title": "Masaf Channel",
+                        "username": "Masaf",
+                        "description": "Official channel",
+                    }
+                )
+            ),
+            FakeResponse(
+                ok_response(
+                    {
+                        "id": -1000999888777,
+                        "type": "channel",
+                        "title": "New Public Channel",
+                        "username": "new_public",
+                    }
+                )
+            ),
+        ]
+        with patched_transport(script):
+            res1 = self.env["uniom.chat"].action_resolve_username(
+                connection_id=self.connection.id, username="@Masaf"
+            )
+            res2 = self.env["uniom.chat"].action_resolve_username(
+                connection_id=self.connection.id, username="@new_public"
+            )
+        self.assertEqual(res1, {"chat_id": existing.id, "created": False})
+        existing.invalidate_recordset()
+        self.assertEqual(existing.messenger_username, "Masaf")
+        self.assertEqual(existing.messenger_bio, "Official channel")
+
+        self.assertTrue(res2["created"])
+        created = self.env["uniom.chat"].browse(res2["chat_id"])
+        self.assertEqual(created.chat_id, "-1000999888777")
+        self.assertEqual(created.chat_type, "channel")
+        self.assertEqual(created.messenger_username, "new_public")
+        self.assertFalse(created.can_post)
+
+
 
 
 

@@ -2127,6 +2127,122 @@ class UniomChat(models.Model):
         return {"chat_id": chat.id, "created": True}
 
     @api.model
+    def action_resolve_username(self, connection_id=False, username=""):
+        """Resolve an @username locally or live via getChat and open/create its chat."""
+        uname = str(username or "").lstrip("@").strip()
+        if not uname:
+            return {"chat_id": False, "created": False}
+
+        connection = self.env["uniom.connection"]
+        if connection_id:
+            try:
+                connection = self.env["uniom.connection"].browse(int(connection_id)).exists()
+            except (TypeError, ValueError):
+                connection = self.env["uniom.connection"]
+
+        # 1. Exact local match on the active connection first.
+        local_domain = [
+            "|",
+            ("messenger_username", "=ilike", uname),
+            ("messenger_username", "=ilike", "@" + uname),
+        ]
+        if connection:
+            existing = self.search(
+                [("connection_id", "=", connection.id), *local_domain], limit=1
+            )
+            if existing:
+                return {"chat_id": existing.id, "created": False}
+        else:
+            connection = self.env["uniom.connection"].search([("active", "=", True)], limit=1)
+
+        # 2. Live gateway resolution via getChat("@username") on the active connection.
+        if connection:
+            try:
+                info = connection.sudo()._call(
+                    "getChat", {"chat_id": "@" + uname}, timeout=(5, 10)
+                )
+            except Exception:  # noqa: BLE001 - best-effort lookup
+                info = None
+            if isinstance(info, dict) and info.get("id") not in (None, ""):
+                raw_id = str(info["id"]).strip()
+                resolved_chat_id = canonicalize_chat_id(raw_id) or raw_id
+                raw_type = (info.get("type") or "private").strip().lower()
+                chat_type = (
+                    raw_type
+                    if raw_type in ("private", "group", "supergroup", "channel")
+                    else "private"
+                )
+                title = (
+                    (info.get("title") or "").strip()
+                    or " ".join(
+                        p for p in [info.get("first_name"), info.get("last_name")] if p
+                    ).strip()
+                    or ("@" + uname)
+                )
+                resolved_uname = (info.get("username") or uname).lstrip("@").strip()
+                bio = (info.get("bio") or info.get("description") or "").strip()
+                invite_link = (info.get("invite_link") or "").strip()
+
+                existing = self.search(
+                    [
+                        ("connection_id", "=", connection.id),
+                        ("chat_id", "=", resolved_chat_id),
+                    ],
+                    limit=1,
+                )
+                if existing:
+                    updates = {}
+                    if resolved_uname and not existing.messenger_username:
+                        updates["messenger_username"] = resolved_uname
+                    if title and not existing.messenger_title:
+                        updates["messenger_title"] = title
+                    if bio and not existing.messenger_bio:
+                        updates["messenger_bio"] = bio
+                    if invite_link and not existing.invite_link:
+                        updates["invite_link"] = invite_link
+                    if updates:
+                        existing.sudo().write(updates)
+                    return {"chat_id": existing.id, "created": False}
+
+                vals = {
+                    "connection_id": connection.id,
+                    "chat_id": resolved_chat_id,
+                    "chat_type": chat_type,
+                    "messenger_title": title,
+                    "messenger_username": resolved_uname or False,
+                    "messenger_bio": bio or False,
+                    "invite_link": invite_link or False,
+                    "company_id": (connection.company_id or self.env.company).id,
+                }
+                if chat_type == "channel":
+                    vals["can_post"] = False
+                if chat_type == "private":
+                    partner = connection.sudo()._match_partner_for_dialog(
+                        resolved_chat_id, resolved_uname
+                    )
+                    if partner:
+                        vals["partner_id"] = partner.id
+                try:
+                    with self.env.cr.savepoint():
+                        created = self.create(vals)
+                except IntegrityError:
+                    created = self.search(
+                        [
+                            ("connection_id", "=", connection.id),
+                            ("chat_id", "=", resolved_chat_id),
+                        ],
+                        limit=1,
+                    )
+                if created:
+                    return {"chat_id": created.id, "created": True}
+
+        # 3. Cross-connection local fallback if the active gateway couldn't resolve it.
+        fallback = self.search(local_domain, limit=1)
+        if fallback:
+            return {"chat_id": fallback.id, "created": False}
+        return {"chat_id": False, "created": False}
+
+    @api.model
     def _cron_warm_chat_previews(self, limit=30):
         """Warm last-message previews for conversations seeded from getDialogs."""
         return self.action_warm_previews(limit=limit)
