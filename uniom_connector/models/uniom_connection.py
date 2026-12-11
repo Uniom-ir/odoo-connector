@@ -1501,7 +1501,12 @@ class UniomConnection(models.Model):
         self.ensure_one()
         if not file_id:
             return False
-        file_info = self._call("getFile", {"file_id": file_id}, timeout=timeout) or {}
+        file_info_timeout = timeout
+        if isinstance(timeout, tuple) and len(timeout) == 2:
+            file_info_timeout = (min(timeout[0], 5), min(timeout[1], 10))
+        elif isinstance(timeout, (int, float)):
+            file_info_timeout = min(timeout, 10)
+        file_info = self._call("getFile", {"file_id": file_id}, timeout=file_info_timeout) or {}
         file_path = file_info.get("file_path")
         if not file_path:
             return False
@@ -1548,7 +1553,12 @@ class UniomConnection(models.Model):
         file_id = descriptor.get("file_id")
         if not file_id:
             return False
-        file_info = self._call("getFile", {"file_id": file_id}, timeout=timeout) or {}
+        file_info_timeout = timeout
+        if isinstance(timeout, tuple) and len(timeout) == 2:
+            file_info_timeout = (min(timeout[0], 5), min(timeout[1], 10))
+        elif isinstance(timeout, (int, float)):
+            file_info_timeout = min(timeout, 10)
+        file_info = self._call("getFile", {"file_id": file_id}, timeout=file_info_timeout) or {}
         file_path = file_info.get("file_path")
         if not file_path:
             return False

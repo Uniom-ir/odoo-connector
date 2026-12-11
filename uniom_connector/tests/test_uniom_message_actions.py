@@ -2,6 +2,8 @@
 # copyright and licensing details.
 """Message context-menu actions: forward, local delete and mark unread."""
 
+from unittest.mock import patch
+
 from odoo.exceptions import UserError
 
 from .common import (
@@ -428,6 +430,39 @@ class TestMessageActions(UniomTestCase):
         self.assertFalse(chan._should_auto_download_media("photo", 3_000_000, rules))
         self.assertFalse(chan._should_auto_download_media("video", 500_000, rules))
         self.assertFalse(cold._should_auto_download_media("document", 100_000, rules))
+
+    def test_backfill_suppresses_bus_notification_storm(self):
+        notified = []
+        orig_notify = type(self.env["uniom.message"])._notify_bus
+
+        def spy_notify(rec):
+            notified.append(rec.id)
+            return orig_notify(rec)
+
+        with patch.object(type(self.env["uniom.message"]), "_notify_bus", spy_notify):
+            self.env["uniom.message"].with_context(uniom_backfill=True).create(
+                {
+                    "connection_id": self.connection.id,
+                    "chat_id": self.source.chat_id,
+                    "chat_session_id": self.source.id,
+                    "direction": "in",
+                    "state": "sent",
+                    "body": "historical backfill message",
+                }
+            )
+            self.assertEqual(notified, [])
+            live = self.env["uniom.message"].create(
+                {
+                    "connection_id": self.connection.id,
+                    "chat_id": self.source.chat_id,
+                    "chat_session_id": self.source.id,
+                    "direction": "in",
+                    "state": "sent",
+                    "body": "live incoming message",
+                }
+            )
+            self.assertEqual(notified, [live.id])
+
 
 
 
