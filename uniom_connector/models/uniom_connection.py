@@ -829,6 +829,12 @@ class UniomConnection(models.Model):
                 # a changed remote avatar must not keep serving the old cache
                 values["messenger_photo"] = False
                 values["messenger_photo_updated_at"] = False
+            if chat_type in ("group", "supergroup", "channel") and chat.partner_id:
+                partner_cid = canonicalize_chat_id(chat.partner_id.uniom_chat_id or "") or (
+                    chat.partner_id.uniom_chat_id or ""
+                )
+                if partner_cid != chat_id:
+                    values["partner_id"] = False
             chat.write(values)
             return chat
         values.update(
@@ -1102,8 +1108,12 @@ class UniomConnection(models.Model):
         partner = self._find_partner_for_chat(chat_id, sender, chat)
         if not partner:
             return False
+        chat_session = self.env["uniom.chat"]._get_or_create_from_payload(
+            self, chat_id, chat, partner=partner
+        )
         values = {
             "connection_id": self.id,
+            "chat_session_id": chat_session.id if chat_session else False,
             "direction": self._direction_for_sender(message),
             "state": "sent",
             "chat_id": chat_id,

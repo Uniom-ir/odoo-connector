@@ -514,6 +514,73 @@ class TestMessageActions(UniomTestCase):
         self.assertEqual(created.messenger_username, "new_public")
         self.assertFalse(created.can_post)
 
+    def test_group_detection_from_inbound_update_and_sync_pinned(self):
+        # 1. Inbound update for a group creates uniom.chat with chat_type='group',
+        # real group title, and never binds an individual sender's partner_id.
+        self.connection.write({"inbound_create_partner": True})
+        update = {
+            "update_id": 991001,
+            "message": {
+                "message_id": 88001,
+                "date": 1797017564,
+                "from": {"id": 179605971, "first_name": "Hasan"},
+                "chat": {
+                    "id": 277611266,
+                    "type": "group",
+                    "title": "Sales Ops Group",
+                },
+                "text": "Hello group!",
+            },
+        }
+        self.assertTrue(self.connection._process_inbound_update(update))
+        grp = self.env["uniom.chat"].search(
+            [("connection_id", "=", self.connection.id), ("chat_id", "=", "277611266")],
+            limit=1,
+        )
+        self.assertTrue(grp)
+        self.assertEqual(grp.chat_type, "group")
+        self.assertEqual(grp.messenger_title, "Sales Ops Group")
+        self.assertEqual(grp.display_name, "Sales Ops Group")
+        self.assertFalse(grp.partner_id)
+
+        # 2. Legacy chat stuck at chat_type='unknown' with wrong sender partner
+        # is automatically repaired by action_sync_pinned (getChat).
+        sender_partner = self.env["res.partner"].create(
+            {"name": "Individual Sender", "uniom_chat_id": "179605971"}
+        )
+        legacy = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "277611267",
+                "chat_type": "unknown",
+                "partner_id": sender_partner.id,
+            }
+        )
+        script = [
+            FakeResponse(
+                ok_response(
+                    {
+                        "id": 277611267,
+                        "type": "group",
+                        "title": "Recovered Group",
+                        "description": "Group bio",
+                        "invite_link": "https://ble.ir/join/test",
+                        "member_count": 7,
+                    }
+                )
+            )
+        ]
+        with patched_transport(script):
+            res = legacy.action_sync_pinned()
+        legacy.invalidate_recordset()
+        self.assertEqual(legacy.chat_type, "group")
+        self.assertEqual(legacy.messenger_title, "Recovered Group")
+        self.assertEqual(legacy.display_name, "Recovered Group")
+        self.assertFalse(legacy.partner_id)
+        self.assertTrue(res["meta_changed"])
+        self.assertEqual(res["chat_type"], "group")
+
+
 
 
 
