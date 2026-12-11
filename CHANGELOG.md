@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.20 (2026-12-11)
+
+* Stability & RPC Pool Hardening: suppressed per-row `uniom.message/new` bus broadcasts during historical backfill (`uniom_backfill=True`) to eliminate the 40+ concurrent `action_mark_read` / `get_sidebar_snapshot` request storm that interrupted `get_thread_page` on heavy chats; debounced and deduplicated `markRead`, skipped redundant `action_mark_read` gateway calls when opening already-read chats, made bus-triggered thread/sidebar refreshes silent, added sequence guards and automatic retry on transient `ConnectionLostError` in `loadThread`, switched on-demand `action_download_media` to non-blocking silent RPC, and bounded `getFile` / download timeouts so slow upstream media never stalls workers for >60s.
+
 ## 20.0.1.2.19 (2026-12-11)
 
 * Splus 2026 Floating-Island UI & Media Parity: restored Splus 2026 floating rounded islands (`24px` sidebar & profile islands, `32px` floating pill header, floating white pill date dividers, floating soft-blue pill folder tabs, floating white pill bottom bar), full-bleed edge-to-edge visual media cards for photos/videos & undownloaded media (frosted blurred dark backdrop, centered 56px circular download/play button, localized Persian file-size & duration pills, clean block-padded captions), hierarchical Splus Settings (`Chat Settings`, `Animations and Performance`, `Notifications and Sounds`, `Data and Storage` with per-media × per-chat-type auto-download checkboxes + max size + auto-load history, `Folders and Display`, `Accounts and Connections`), vibrant solid colored Profile cards with zero raw Chat ID noise, dark-mode wallpaper CSS variable fix (`--sp-canvas-bg`), stacked Voice Mini-Player & Pinned Bar placement with 100% waveform span, and full Persian/Arabic PO + POT synchronization (all 301 JS and 250 Python strings loaded cleanly).

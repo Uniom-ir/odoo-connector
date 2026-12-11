@@ -507,8 +507,9 @@ class UniomMessage(models.Model):
             if message.chat_session_id != chat:
                 message.chat_session_id = chat.id
             chat._touch_from(message)
-        for message in messages:
-            message._notify_bus()
+        if not backfill:
+            for message in messages:
+                message._notify_bus()
         ctx = self.env.context
         skip_mirror = (
             backfill
@@ -1189,7 +1190,7 @@ class UniomMessage(models.Model):
             self._backend_write({"media_download_state": "failed", "media_download_error": msg[:255]})
             return {"ok": False, "error": msg}
         try:
-            att = connection._download_inbound_media(self, descriptor, timeout=(8, 40))
+            att = connection._download_inbound_media(self, descriptor, timeout=(6, 20))
         except Exception as err:  # noqa: BLE001
             friendly = connection._friendly_gateway_error(err) if isinstance(err, UniomAPIError) else str(err)
             self._backend_write({"media_download_state": "failed", "media_download_error": friendly[:255]})

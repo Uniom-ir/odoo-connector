@@ -278,6 +278,9 @@ export class UniomChatDashboard extends Component {
         this._timers = {};
         this._destroyed = false;
         this._chatsSeq = 0;
+        this._threadSeq = 0;
+        this._syncingThread = false;
+        this._markReadInFlight = new Set();
         this._chatsLoadedOnce = false;
         this._pendingSeq = 0;
         this._polling = false;
@@ -1111,9 +1114,15 @@ export class UniomChatDashboard extends Component {
             this.restoreDraft(chatId);
         }
         // clicking the conversation clears a manual "mark unread", exactly
-        // like opening a chat in Telegram does
-        this._manualUnread.delete(chatId);
-        this.markRead(chatId);
+        // like opening a chat in Telegram does — only hit the gateway when
+        // there are unread messages or a manual unread flag.
+        const hadManualUnread = this._manualUnread.delete(chatId);
+        const activeUnread = Number(
+            (this.state.activeChat && this.state.activeChat.unread_count) || 0
+        );
+        if (hadManualUnread || activeUnread > 0) {
+            this.markRead(chatId);
+        }
         this.syncPinned();
         this.syncThreadStates();
         this.focusComposer();
@@ -1181,25 +1190,40 @@ export class UniomChatDashboard extends Component {
         return (pinnedRows || []).map((row) => this.decorateMessage(row, this._attachmentCache));
     }
 
+    async _fetchThreadPage(chatId, kwargs, { silent = false } = {}) {
+        const client = silent ? this.silentOrm : this.orm;
+        try {
+            return await client.call("uniom.chat", "get_thread_page", [[chatId]], kwargs);
+        } catch (error) {
+            if (!this._destroyed && this.state.activeId === chatId && this.isConnectionInterrupted(error)) {
+                await new Promise((resolve) => window.setTimeout(resolve, 450));
+                if (this._destroyed || this.state.activeId !== chatId) {
+                    return null;
+                }
+                return await this.silentOrm.call("uniom.chat", "get_thread_page", [[chatId]], kwargs);
+            }
+            throw error;
+        }
+    }
+
     async loadThread(seed = true, aroundMessageId = null) {
         const chatId = this.state.activeId;
         if (!chatId) {
             return;
         }
+        const seq = ++this._threadSeq;
         this.state.loadingMessages = true;
         const savedScroll = aroundMessageId ? undefined : this._savedScroll.get(chatId);
         this._stickToBottom = !aroundMessageId && savedScroll === undefined;
         this._userScrolling = false;
         try {
-            let page = await this.orm.call(
-                "uniom.chat",
-                "get_thread_page",
-                [[chatId]],
-                {
-                    limit: THREAD_PAGE_SIZE,
-                    around_message_id: aroundMessageId || false,
-                }
-            );
+            let page = await this._fetchThreadPage(chatId, {
+                limit: THREAD_PAGE_SIZE,
+                around_message_id: aroundMessageId || false,
+            });
+            if (!page || this._destroyed || this.state.activeId !== chatId || seq !== this._threadSeq) {
+                return;
+            }
             let rows = (page && page.messages) || [];
             this.state.historyError = "";
             if (!rows.length && seed && !aroundMessageId) {
@@ -1207,7 +1231,7 @@ export class UniomChatDashboard extends Component {
                 // yet; seed the thread from the gateway before showing the
                 // empty state. Use a fast page size (40) so media never times out.
                 const outcome = await this.fetchGatewayHistory(chatId, 40);
-                if (this._destroyed || this.state.activeId !== chatId) {
+                if (this._destroyed || this.state.activeId !== chatId || seq !== this._threadSeq) {
                     return;
                 }
                 if (outcome && outcome.error) {
@@ -1215,18 +1239,20 @@ export class UniomChatDashboard extends Component {
                 } else if (outcome && outcome.timeout) {
                     this.state.historyError = this.labels.historyLoadTimeout;
                 }
-                page = await this.orm.call(
-                    "uniom.chat",
-                    "get_thread_page",
-                    [[chatId]],
-                    { limit: THREAD_PAGE_SIZE }
+                page = await this._fetchThreadPage(
+                    chatId,
+                    { limit: THREAD_PAGE_SIZE },
+                    { silent: true }
                 );
+                if (!page || this._destroyed || this.state.activeId !== chatId || seq !== this._threadSeq) {
+                    return;
+                }
                 rows = (page && page.messages) || [];
                 if (rows.length) {
                     this.state.historyError = "";
                 }
             }
-            if (this._destroyed || this.state.activeId !== chatId) {
+            if (this._destroyed || this.state.activeId !== chatId || seq !== this._threadSeq) {
                 return;
             }
             this.ingestInlineAttachments(page && page.attachments);
@@ -1303,9 +1329,11 @@ export class UniomChatDashboard extends Component {
                 }
             }
         } catch (error) {
-            this.notifyError(error);
+            if (!this._destroyed && this.state.activeId === chatId && seq === this._threadSeq) {
+                this.notifyError(error);
+            }
         } finally {
-            if (this.state.activeId === chatId) {
+            if (this.state.activeId === chatId && seq === this._threadSeq) {
                 this.state.loadingMessages = false;
             }
         }
@@ -1317,9 +1345,10 @@ export class UniomChatDashboard extends Component {
      */
     async syncThread(silent = false) {
         const chatId = this.state.activeId;
-        if (!chatId) {
+        if (!chatId || this._syncingThread) {
             return;
         }
+        this._syncingThread = true;
         const threadEl = this.threadRef();
         const wasPinned = threadEl ? this.isPinnedToBottom() : true;
         const previousTop = threadEl ? threadEl.scrollTop : 0;
@@ -1406,9 +1435,11 @@ export class UniomChatDashboard extends Component {
                 this.threadRef().scrollTop = previousTop;
             }
         } catch (error) {
-            if (!silent) {
+            if (!silent && !this._destroyed && this.state.activeId === chatId) {
                 this.notifyError(error);
             }
+        } finally {
+            this._syncingThread = false;
         }
     }
 
@@ -1707,14 +1738,29 @@ export class UniomChatDashboard extends Component {
         }
     }
 
-    async markRead(chatId) {
-        if (this._manualUnread.has(chatId)) {
+    scheduleMarkRead(chatId) {
+        if (!chatId || this._manualUnread.has(chatId)) {
             return;
         }
+        this.clearTimer("markRead");
+        this._timers.markRead = window.setTimeout(() => {
+            if (!this._destroyed && this.state.activeId === chatId) {
+                this.markRead(chatId);
+            }
+        }, 450);
+    }
+
+    async markRead(chatId) {
+        if (!chatId || this._manualUnread.has(chatId) || this._markReadInFlight.has(chatId)) {
+            return;
+        }
+        this._markReadInFlight.add(chatId);
         try {
             await this.silentOrm.call("uniom.chat", "action_mark_read", [[chatId]]);
         } catch {
             return;
+        } finally {
+            this._markReadInFlight.delete(chatId);
         }
         const listed = this.state.chats.find((chat) => chat.id === chatId);
         if (listed) {
@@ -1723,7 +1769,7 @@ export class UniomChatDashboard extends Component {
         if (this.state.activeChat && this.state.activeChat.id === chatId) {
             this.state.activeChat = { ...this.state.activeChat, unread_count: 0 };
         }
-        this.refreshSidebar(true).catch(() => {});
+        this.scheduleSidebarRefresh();
     }
 
     backgroundPresence() {
@@ -3054,7 +3100,7 @@ export class UniomChatDashboard extends Component {
         if (chatId && chatId === this.state.activeId) {
             this.scheduleThreadSync();
             if (payload.direction === "in" && payload.state !== "outgoing" && !document.hidden) {
-                this.markRead(chatId);
+                this.scheduleMarkRead(chatId);
             }
         }
     }
@@ -3112,15 +3158,15 @@ export class UniomChatDashboard extends Component {
     scheduleSidebarRefresh() {
         this.clearTimer("sidebarRefresh");
         this._timers.sidebarRefresh = window.setTimeout(() => {
-            this.refreshSidebar();
-        }, 250);
+            this.refreshSidebar(true);
+        }, 300);
     }
 
     scheduleThreadSync() {
         this.clearTimer("threadSync");
         this._timers.threadSync = window.setTimeout(() => {
-            this.syncThread();
-        }, 120);
+            this.syncThread(true);
+        }, 180);
     }
 
     startPolling() {
@@ -6046,7 +6092,7 @@ export class UniomChatDashboard extends Component {
         }
         this.state.downloadingMediaIds = [...this.state.downloadingMediaIds, msg.id];
         try {
-            const res = await this.orm.call("uniom.message", "action_download_media", [[msg.id]]);
+            const res = await this.silentOrm.call("uniom.message", "action_download_media", [[msg.id]]);
             if (res && res.ok && res.attachment) {
                 this.putAttachmentCache(res.attachment.id, res.attachment);
                 await this.syncThread(true);
@@ -7522,6 +7568,17 @@ export class UniomChatDashboard extends Component {
     // ------------------------------------------------------------------
     // Errors
     // ------------------------------------------------------------------
+    isConnectionInterrupted(error) {
+        if (!error) {
+            return false;
+        }
+        if (error.name === "ConnectionLostError" || error.name === "AbortError") {
+            return true;
+        }
+        const msg = String(error.message || (error.data && error.data.message) || "");
+        return /couldn't be established|was interrupted|networkerror|failed to fetch/i.test(msg);
+    }
+
     errorMessage(error) {
         if (error && error.data && error.data.message) {
             return error.data.message;
@@ -7533,6 +7590,9 @@ export class UniomChatDashboard extends Component {
     }
 
     notifyError(error, { throttle = false } = {}) {
+        if (this._destroyed) {
+            return;
+        }
         // Only throttle background poll errors; interactive user actions always
         // surface their error toast immediately.
         if (throttle) {
