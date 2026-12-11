@@ -56,13 +56,13 @@ msgid ""
 "* Multi-company connections, user/manager groups, works out of the box\n"
 msgstr ""
 "\n"
-"دروازه پیام‌رسانی یونیوم برای اودو\n"
+"درگاه پیام‌رسانی یونیوم برای اودو\n"
 "================================\n"
 "\n"
-"اودو را به دروازه پیام‌رسانی یونیوم (https://uniom.ir) متصل کنید و\n"
+"اودو را به درگاه پیام‌رسانی یونیوم (https://uniom.ir) متصل کنید و\n"
 "مشتریان را در پیام‌رسان‌هایی که واقعاً استفاده می‌کنند — بله، روبیکا، ایتا،\n"
 "سروش‌پلاس و تلگرام — از دل سفارش‌فروش، فاکتور، پرداخت، تحویل و تغییر\n"
-"قیمت محصولات در اختیار بگیرید. در پیام‌رسان داخلی با ظاهر واتساپ گفتگو\n"
+"قیمت محصولات در اختیار بگیرید. در پیام‌رسان داخلی یکپارچه گفتگو\n"
 "کنید: رشته‌ها، نشان‌های خوانده‌نشده، حضور آخرین بازدید، عکس‌ها و فایل‌ها،\n"
 "بازیابی سابقه و به‌روزرسانی زنده.\n"
 "\n"
@@ -83,7 +83,7 @@ msgstr ""
 "  PDF)، دریافت پرداخت، انجام تحویل، انتشار محصول و تغییر قیمت با\n"
 "  *ویرایش* پیام در کانال شما\n"
 "\n"
-"* ویرایشگر قالب به سبک واتساپ: سرصفحه، متن، پانویس، متغیرها و دکمه‌ها،\n"
+"* ویرایشگر قالب حرفه‌ای: سرصفحه، متن، پانویس، متغیرها و دکمه‌ها،\n"
 "  با قالب‌های جداگانه برای هر زبان (سازگار با راست‌به‌چپ)\n"
 "\n"
 "* هر پیام در صف قرار می‌گیرد، با تأخیر فزاینده دوباره تلاش می‌شود و\n"
@@ -336,7 +336,7 @@ msgstr "جزئیات حساب"
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__account_display
 msgid "Account identity reported by the gateway (getMe)."
-msgstr "هویت حساب گزارش‌شده توسط دروازه (getMe)."
+msgstr "هویت حساب گزارش‌شده توسط درگاه (getMe)."
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__active
@@ -1399,7 +1399,7 @@ msgid ""
 "Delivery outcome unknown (gateway timeout). Not retried to avoid duplicates,"
 " please verify on the messenger."
 msgstr ""
-"نتیجه تحویل نامشخص است (تایم‌اوت دروازه). برای جلوگیری از تکرار، دوباره "
+"نتیجه تحویل نامشخص است (تایم‌اوت درگاه). برای جلوگیری از تکرار، دوباره "
 "ارسال نشد؛ لطفاً در پیام‌رسان بررسی کنید."
 
 #. module: uniom_connector
@@ -1918,7 +1918,7 @@ msgstr "متن آزاد"
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_connection_form
 msgid "Gateway"
-msgstr "دروازه"
+msgstr "درگاه"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_connection__base_url
@@ -1926,12 +1926,12 @@ msgstr "دروازه"
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_setup_wizard__base_url
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
 msgid "Gateway URL"
-msgstr "نشانی دروازه پیام"
+msgstr "نشانی درگاه پیام"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__reply_to_uniom_id
 msgid "Gateway id of the message this one replies to."
-msgstr "شناسه دروازه پیامی که این پیام به آن پاسخ می‌دهد."
+msgstr "شناسه درگاه پیامی که این پیام به آن پاسخ می‌دهد."
 
 #. module: uniom_connector
 #. odoo-python
@@ -1942,7 +1942,7 @@ msgstr "مهلت خواندن درگاه در %s به پایان رسید (نت�
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__uniom_update_id
 msgid "Gateway update id, used to ignore re-deliveries."
-msgstr "شناسه به‌روزرسانی دروازه؛ برای نادیده گرفتن ارسال‌های تکراری."
+msgstr "شناسه به‌روزرسانی درگاه؛ برای نادیده گرفتن ارسال‌های تکراری."
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2050,7 +2050,7 @@ msgid ""
 "How this connection should be listed in Odoo. Leave empty to use the account"
 " name reported by the gateway."
 msgstr ""
-"نام این اتصال در اودو. خالی بگذارید تا نام حساب گزارش‌شده توسط دروازه "
+"نام این اتصال در اودو. خالی بگذارید تا نام حساب گزارش‌شده توسط درگاه "
 "استفاده شود."
 
 #. module: uniom_connector
@@ -2180,7 +2180,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "Invalid gateway URL"
-msgstr "نشانی دروازه نامعتبر"
+msgstr "نشانی درگاه نامعتبر"
 
 #. module: uniom_connector
 #. odoo-python
@@ -2651,7 +2651,7 @@ msgstr "روش ورود"
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_link_wizard__link_auth_type
 msgid "Login methods offered by the gateway for this platform."
-msgstr "روش‌های ورودی که دروازه برای این پیام‌رسان ارائه می‌دهد."
+msgstr "روش‌های ورودی که درگاه برای این پیام‌رسان ارائه می‌دهد."
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2809,7 +2809,7 @@ msgid ""
 "gateway ids exceed the 32-bit integer range."
 msgstr ""
 "شناسه پیام تخصیص‌یافته توسط پیام‌رسان، لازم برای ویرایش بعدی. به‌صورت متن "
-"ذخیره می‌شود: شناسه‌های دروازه از بازه عدد صحیح ۳۲ بیتی بیشترند."
+"ذخیره می‌شود: شناسه‌های درگاه از بازه عدد صحیح ۳۲ بیتی بیشترند."
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -2880,7 +2880,7 @@ msgstr "درباره در پیام‌رسان"
 #. module: uniom_connector
 #: model:ir.module.module,shortdesc:base.module_uniom_connector
 msgid "Messenger Gateway"
-msgstr "دروازه پیام‌رسان"
+msgstr "درگاه پیام‌رسان"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__link_phone
@@ -2934,7 +2934,7 @@ msgid ""
 "Messenger credential id on the Uniom management API, when this connection "
 "was created by the Link Messenger Account wizard."
 msgstr ""
-"شناسه اعتبار پیام‌رسان در API مدیریتی یونیوم، وقتی این اتصال با جادوگر پیوند"
+"شناسه اعتبار پیام‌رسان در API مدیریتی یونیوم، وقتی این اتصال با دستیار پیوند"
 " حساب پیام‌رسان ساخته شده باشد."
 
 #. module: uniom_connector
@@ -3126,7 +3126,7 @@ msgstr "تلاش بعدی"
 #: model:ir.model.fields,help:uniom_connector.field_uniom_connection__poll_offset
 msgid "Next getUpdates offset: the first update id the gateway may return."
 msgstr ""
-"آفست بعدی getUpdates: اولین شناسه به‌روزرسانی که دروازه ممکن است برگرداند."
+"آفست بعدی getUpdates: اولین شناسه به‌روزرسانی که درگاه ممکن است برگرداند."
 
 #. module: uniom_connector
 #: model:res.groups.privilege,placeholder:uniom_connector.res_groups_privilege_uniom
@@ -3293,7 +3293,7 @@ msgid ""
 "Only HTTPS gateway URLs are accepted (credentials and message content travel"
 " in the clear over HTTP)."
 msgstr ""
-"فقط نشانی‌های HTTPS برای دروازه پذیرفته می‌شود (روی HTTP اعتبارنامه و متن "
+"فقط نشانی‌های HTTPS برای درگاه پذیرفته می‌شود (روی HTTP اعتبارنامه و متن "
 "پیام آشکارا منتقل می‌شود)."
 
 #. module: uniom_connector
@@ -3852,7 +3852,7 @@ msgid ""
 "Polling is paused until this moment (e.g. while a webhook is still "
 "registered on the gateway)."
 msgstr ""
-"دریافت دوره‌ای تا این لحظه متوقف است (مثلاً تا وقتی وب‌هوکی روی دروازه ثبت "
+"دریافت دوره‌ای تا این لحظه متوقف است (مثلاً تا وقتی وب‌هوکی روی درگاه ثبت "
 "است)."
 
 #. module: uniom_connector
@@ -4260,7 +4260,7 @@ msgid ""
 "Right (WhatsApp style) or left for your outgoing bubbles; incoming takes the"
 " other side."
 msgstr ""
-"راست (به سبک واتساپ) یا چپ برای حباب‌های خروجی شما؛ ورودی سمت دیگر را "
+"راست (حرفه‌ای) یا چپ برای حباب‌های خروجی شما؛ ورودی سمت دیگر را "
 "می‌گیرد."
 
 #. module: uniom_connector
@@ -4468,7 +4468,7 @@ msgid ""
 "gateway."
 msgstr ""
 "ارسال اطلاع‌رسانی سفارش، فاکتور، پرداخت و تحویل به مشتریان و کانال‌ها در "
-"بله، روبیکا، ایتا، سروش‌پلاس و تلگرام از طریق دروازهٔ یونیوم."
+"بله، روبیکا، ایتا، سروش‌پلاس و تلگرام از طریق درگاه یونیوم."
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_message__disable_notification
@@ -4554,7 +4554,7 @@ msgid ""
 "Serialized requests.Session cookie jar (HttpOnly gateway cookies included). "
 "Transient only: never copied to a connection."
 msgstr ""
-"جار کوکی requests.Session سریال‌شده (شامل کوکی‌های HttpOnly دروازه). فقط "
+"جار کوکی requests.Session سریال‌شده (شامل کوکی‌های HttpOnly درگاه). فقط "
 "موقت: هرگز به اتصال کپی نمی‌شود."
 
 #. module: uniom_connector
@@ -4595,7 +4595,7 @@ msgid ""
 "Set once in Settings → Uniom → Gateway URL; every wizard and connection uses"
 " that value."
 msgstr ""
-"یک بار در تنظیمات ← یونیوم ← نشانی دروازه تنظیم کنید؛ همه جادوگرها و "
+"یک بار در تنظیمات ← یونیوم ← نشانی درگاه تنظیم کنید؛ همه دستیارها و "
 "اتصال‌ها از همان مقدار استفاده می‌کنند."
 
 #. module: uniom_connector
@@ -4960,7 +4960,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "The Uniom gateway did not answer."
-msgstr "دروازه یونیوم پاسخ نداد."
+msgstr "درگاه یونیوم پاسخ نداد."
 
 #. module: uniom_connector
 #. odoo-python
@@ -4968,7 +4968,7 @@ msgstr "دروازه یونیوم پاسخ نداد."
 msgid ""
 "The Uniom gateway is having trouble (HTTP %s). Try again in a few minutes."
 msgstr ""
-"دروازه یونیوم دچار مشکل است (HTTP %s). چند دقیقه دیگر دوباره تلاش کنید."
+"درگاه یونیوم دچار مشکل است (HTTP %s). چند دقیقه دیگر دوباره تلاش کنید."
 
 #. module: uniom_connector
 #. odoo-python
@@ -5133,7 +5133,7 @@ msgstr "مقصد این گفتگو نامعتبر است: %s"
 #. module: uniom_connector
 #: model:ir.model.constraint,message:uniom_connector.constraint_uniom_message_connection_update_uniq
 msgid "This gateway update was already stored for this connection."
-msgstr "این به‌روزرسانی دروازه قبلاً برای این اتصال ذخیره شده است."
+msgstr "این به‌روزرسانی درگاه قبلاً برای این اتصال ذخیره شده است."
 
 #. module: uniom_connector
 #. odoo-python
@@ -5391,7 +5391,7 @@ msgstr "گفتگوهای یونیوم"
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_res_config_settings__uniom_default_base_url
 msgid "Uniom Gateway URL"
-msgstr "نشانی دروازه یونیوم"
+msgstr "نشانی درگاه یونیوم"
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -5432,7 +5432,7 @@ msgstr "پیام‌رسانی یونیوم"
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
 msgid "Uniom Messaging Gateway"
-msgstr "دروازه پیام‌رسانی یونیوم"
+msgstr "درگاه پیام‌رسانی یونیوم"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.res_config_settings_view_form_uniom
@@ -5503,7 +5503,7 @@ msgid ""
 "Uniom asked for a '%(mode)s' verification, which this wizard does not "
 "support. Link this account in the Uniom dashboard instead."
 msgstr ""
-"یونیوم تأیید «%(mode)s» خواست که این جادوگر پشتیبانی نمی‌کند. در عوض این "
+"یونیوم تأیید «%(mode)s» خواست که این دستیار پشتیبانی نمی‌کند. در عوض این "
 "حساب را در داشبورد یونیوم پیوند کنید."
 
 #. module: uniom_connector
@@ -5543,8 +5543,8 @@ msgid ""
 "Uniom did not report a messenger account this wizard can link. Enable Bale, "
 "Rubika, Eitaa, Soroush+ or Telegram on the gateway and try again."
 msgstr ""
-"یونیوم حساب پیام‌رسانی که این جادوگر بتواند پیوند کند گزارش نکرد. بله، "
-"روبیکا، ایتا، سروش‌پلاس یا تلگرام را روی دروازه فعال کنید و دوباره تلاش "
+"یونیوم حساب پیام‌رسانی که این دستیار بتواند پیوند کند گزارش نکرد. بله، "
+"روبیکا، ایتا، سروش‌پلاس یا تلگرام را روی درگاه فعال کنید و دوباره تلاش "
 "کنید."
 
 #. module: uniom_connector
@@ -5566,7 +5566,7 @@ msgid ""
 "Uniom did not return an API key. Create one in the Uniom dashboard and "
 "connect it with the API-key wizard."
 msgstr ""
-"یونیوم کلید API برنگرداند. در داشبورد یونیوم یکی بسازید و با جادوگر کلید API"
+"یونیوم کلید API برنگرداند. در داشبورد یونیوم یکی بسازید و با دستیار کلید API"
 " متصلش کنید."
 
 #. module: uniom_connector
@@ -5594,7 +5594,7 @@ msgid ""
 "Uniom signed you in but did not set an access-token cookie. Check that the "
 "gateway allows cookie sessions and try again."
 msgstr ""
-"یونیوم شما را وارد کرد اما کوکی access-token تنظیم نکرد. بررسی کنید دروازه "
+"یونیوم شما را وارد کرد اما کوکی access-token تنظیم نکرد. بررسی کنید درگاه "
 "نشست‌های کوکی را مجاز می‌داند و دوباره تلاش کنید."
 
 #. module: uniom_connector
@@ -5874,7 +5874,7 @@ msgstr "متغیرها"
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_chat__last_seen_label
 msgid "Verbatim last-activity label from the gateway."
-msgstr "برچسب آخرین فعالیت از دروازه، بدون تغییر."
+msgstr "برچسب آخرین فعالیت از درگاه، بدون تغییر."
 
 #. module: uniom_connector
 #: model:ir.model.fields.selection,name:uniom_connector.selection__uniom_link_wizard__step__otp
@@ -6091,7 +6091,7 @@ msgid ""
 "Which messenger this API key belongs to (pick it when you connect: the "
 "gateway does not report it via getMe)."
 msgstr ""
-"این کلید API متعلق به کدام پیام‌رسان است (هنگام اتصال انتخاب کنید: دروازه آن"
+"این کلید API متعلق به کدام پیام‌رسان است (هنگام اتصال انتخاب کنید: درگاه آن"
 " را از طریق getMe گزارش نمی‌دهد)."
 
 #. module: uniom_connector
@@ -6116,7 +6116,7 @@ msgstr "دارای خطا"
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_recipient__wizard_id
 msgid "Wizard"
-msgstr "جادوگر"
+msgstr "دستیار"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_link_wizard__wizard_step_index
@@ -6212,7 +6212,7 @@ msgid ""
 "Your Odoo URL is not publicly reachable, so the gateway cannot push messages"
 " to it. Polling is recommended here."
 msgstr ""
-"نشانی اودوی شما عمومی نیست، پس دروازه نمی‌تواند پیام‌ها را به آن ارسال کند. "
+"نشانی اودوی شما عمومی نیست، پس درگاه نمی‌تواند پیام‌ها را به آن ارسال کند. "
 "دریافت دوره‌ای اینجا توصیه می‌شود."
 
 #. module: uniom_connector

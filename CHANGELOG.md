@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.24 (2026-12-11)
+
+* Public Documentation & Persian Localization Polish: rewrote Persian and English READMEs, App Store description (`index.html`), manifest description, and changelog for end users; replaced unnatural Persian terms across `fa_IR.po` and docs (`دروازه` → `درگاه`, `جادوگر` → `دستیار`, `نظرسنجی` for polling → `دریافت دوره‌ای`) with natural Persian copy.
+
 ## 20.0.1.2.23 (2026-12-11)
 
 * Live QA User-Journey Polish & Bug Fixes: fixed `loadOlder()` scroll-position preservation using DOM element-anchor offset + `_stickToBottom` guard, fixed Mobile (`<= 925px`) thread header action wrapping so all actions stay inside the single-row floating pill, fixed Group Profile `Members` / `Links` / `Files` / `Music` / `Voice` vertical list layout (separating `.o_is_grid` vs `.o_is_list`), fixed `.o_uniom_forward_header` inline collision, moved multi-select checkboxes cleanly into the row gutter with zero bubble overlap, fixed Forward modal `Escape` closing, auto-dismissed formatting toolbar when opening Emoji picker, upgraded Emoji search to match individual emojis by Persian & English keywords instead of dumping full categories, kept Contacts search inside the Contacts tab, eliminated sidebar platform-badge bleed over the floating bottom nav bar, improved active-row preview author & dark media checkmark contrast, prevented Lightbox portrait caption clipping, fixed deleted-message edited badge, fixed Bidi punctuation on Contact phones / Polls / Hashtags, localized Persian digits across counters and voice durations, added connection dropdown affordance, added Settings bottom clearance, replaced raw Python network exception reprs with friendly localized messages, and updated PO/POT catalogs.
@@ -18,13 +22,13 @@
 
 ## 20.0.1.2.19 (2026-12-11)
 
-* Splus 2026 Floating-Island UI & Media Parity: restored Splus 2026 floating rounded islands (`24px` sidebar & profile islands, `32px` floating pill header, floating white pill date dividers, floating soft-blue pill folder tabs, floating white pill bottom bar), full-bleed edge-to-edge visual media cards for photos/videos & undownloaded media (frosted blurred dark backdrop, centered 56px circular download/play button, localized Persian file-size & duration pills, clean block-padded captions), hierarchical Splus Settings (`Chat Settings`, `Animations and Performance`, `Notifications and Sounds`, `Data and Storage` with per-media × per-chat-type auto-download checkboxes + max size + auto-load history, `Folders and Display`, `Accounts and Connections`), vibrant solid colored Profile cards with zero raw Chat ID noise, dark-mode wallpaper CSS variable fix (`--sp-canvas-bg`), stacked Voice Mini-Player & Pinned Bar placement with 100% waveform span, and full Persian/Arabic PO + POT synchronization (all 301 JS and 250 Python strings loaded cleanly).
+* Floating-Island Messenger UI & Media Cards: refined floating rounded sidebar and profile panels (`24px`), pill thread header (`32px`), white pill date dividers, soft-blue folder tabs, floating bottom nav bar, full-bleed edge-to-edge visual media cards for photos/videos and undownloaded media (frosted blurred backdrop, centered 56px circular download/play button, localized Persian file-size and duration pills, clean block-padded captions), hierarchical Settings (`Chat Settings`, `Animations and Performance`, `Notifications and Sounds`, `Data and Storage` with per-media × per-chat-type auto-download checkboxes + max size + auto-load history, `Folders and Display`, `Accounts and Connections`), vibrant solid colored Profile cards with zero raw Chat ID noise, dark-mode wallpaper CSS variable fix (`--sp-canvas-bg`), stacked Voice Mini-Player & Pinned Bar placement with 100% waveform span, and full Persian/Arabic PO + POT synchronization (all 301 JS and 250 Python strings loaded cleanly).
 * History, Media & Preview Reliability: fixed one-sided Rubika history messages via lazy `_ensure_own_user_id()` (`getMe`) and direction reconciliation, fixed empty chat history & `loadOlder()` pagination lockouts across all chats, added automatic sidebar last-message preview warming (`action_warm_previews` + cron + background UI warming) for cold dialogs returned without top messages by `getDialogs`, persisted `media_file_id`/metadata with on-demand `action_download_media()` & retryable media cards for upstream storage errors, fixed Odoo 20 `tools.config["test_enable"]` commit guard, and patched Odoo core `Attachment.generateVideoThumbnail` against non-finite video durations in Firefox/Chromium.
 * Actions & API Fixes: fixed Bale/Rubika `action_toggle_pin` friendly error + multi-pin preservation, `action_edit_body` duplicate-send bug + `editMessageCaption`, `action_delete_message` gateway error preservation + attachment/Discuss cleanup, `action_sync_chat_states` list argument handling, `action_send_dashboard_album` group/channel scoping & Discuss mirror, `action_sync_dialogs` pagination, multi-connection Contacts chat creation, server-backed Profile tabs, Global Search on focus, and refreshed sanitized demo screenshots.
 
 ## 20.0.1.2.18 (2026-12-11)
 
-* Splus UI full parity pass: two-piece composer + floating Send/Mic FAB, floating rich-text selection toolbar + right-click formatting menu + inline link URL input (`parse_mode="HTML"` / `entities`), `@mention`/`/command` autocomplete, upgraded 24rem Emoji picker (Persian + English search), in-place Voice recorder with live waveform, interactive scrubbable Voice/Audio player + `1x/1.5x/2x` speed + sticky header mini-player, color-coded Document cards + in-app PDF.js Document previewer, Splus channel view (edge-to-edge cards, Quick-Forward button, read-only Mute/Unmute bar, admin Silent Broadcast toggle), Global Sidebar Search (`Chats/Messages/Media/Files/Links`) + In-Chat Search (`1/N` cycling & `<mark>` highlights), Forward modal with selected recipient chips & caption, 2-line segmented Pinned bar, push-layout Right Profile panel, full-height In-Chat Settings drawer (Light/Dark/Auto theme, 12 light & 12 dark wallpapers, font size, bubble side, send shortcut, density, animations, sound/desktop notifications), per-chat drafts, Pin/Mute/Archive conversations, and Splus motion curves & LIFO Escape cascade.
+* Built-in Messenger UI upgrade: two-piece composer + floating Send/Mic button, floating rich-text selection toolbar + right-click formatting menu + inline link URL input (`parse_mode="HTML"` / `entities`), `@mention`/`/command` autocomplete, upgraded 24rem Emoji picker (Persian + English search), in-place Voice recorder with live waveform, interactive scrubbable Voice/Audio player + `1x/1.5x/2x` speed + sticky header mini-player, color-coded Document cards + in-app PDF.js Document previewer, channel post view (edge-to-edge cards, Quick-Forward button, read-only Mute/Unmute bar, admin Silent Broadcast toggle), Global Sidebar Search (`Chats/Messages/Media/Files/Links`) + In-Chat Search (`1/N` cycling & `<mark>` highlights), Forward modal with selected recipient chips & caption, 2-line segmented Pinned bar, push-layout Right Profile panel, full-height In-Chat Settings drawer (Light/Dark/Auto theme, 12 light & 12 dark wallpapers, font size, bubble side, send shortcut, density, animations, sound/desktop notifications), per-chat drafts, Pin/Mute/Archive conversations, and smooth motion curves & LIFO Escape cascade.
 * Performance & chat loading buffer: stored `last_message_attachment_id`, single-RPC `get_sidebar_snapshot` & `get_thread_page` (60-message page + inline attachments + off-page `around_message_id` jump + live return on Scroll-to-Bottom), silent background polling (no stuck Odoo `Loading...` spinner), and fixed live delete UI pruning & `action_edit_body` preview preservation.
 * Backend, APIs & Security: fixed Odoo 20 webhook `SUPERUSER_ID`/company context for Discuss mirror & chatter, bot-token linking `api_body_field`, SSTI shielding in template rendering, non-admin Discuss mirror ACLs & reverse-bridge permission checks, `action_sync_pinned` dead logic, `action_forward` attachment copy & cross-connection handling, `ReadTimeout` 504 no-retry guard, channel/group identity preservation (no partner name/avatar overwrite), and avatar controller socket cleanup & SVG rejection.
 * Templates, Automation & Account Onboarding: template `Approve` action, 0-record preview demo fallback, header media/button dispatch wiring, automation master-switch & empty-template warning banners, visible off-by-default rules list (`active_test=False`), 5-step Link Messenger wizard with `GET /platforms/credentials` 1-click reuse & OTP resend & QR rendering, visual platform picker in Connect wizard, `Received` badge in Messages log, and refreshed sanitized demo screenshots.
@@ -77,7 +81,7 @@
 
 ## 20.0.1.2.7 (2026-12-07)
 
-* Rewrite the forward picker to match the Splus layout: message preview,
+* Rewrite the forward picker layout: message preview,
   real avatars, empty state and a proper selection footer.
 * Show single/double/read chat-list ticks and sender prefixes in group
   previews; keep bubble ticks aligned with delivered/read states.
@@ -110,19 +114,19 @@
 * Keep the last visited thread and scroll position in memory so switching
   conversations is instant instead of re-fetching the whole thread.
 * Fix poll modal option initialization and move the Create action into the
-  Splus-style modal header.
+  modal header.
 * Group/channel Members tab, in-conversation message search, channel view
   counts, historical media repair, and custom voice playback are included.
 * Release workflow now publishes tagged versions to GitHub Releases.
 
 ## 20.0.1.2.2 (2026-12-07)
 
-Splus parity, channel and delivery fixes:
+UI polish, channel and delivery fixes:
 
 * Full-screen media lightbox and forward/selection/dialog overlays moved to a
   body portal so they are never clipped by the chat pane.
-* Inline message editing in the composer with the Splus embedded preview.
-* Splus-matched context menu (176x32, 14px), copy-message deep link that
+* Inline message editing in the composer with an embedded edit preview.
+* Refined context menu (176x32, 14px), copy-message deep link that
   opens and highlights the target bubble, message selection with confirmed
   bulk delete and multi-message forwarding.
 * Expanded searchable emoji picker with recent emojis and eight categories.

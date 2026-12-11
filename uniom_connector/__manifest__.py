@@ -6,25 +6,24 @@
     "customers and channels on Bale, Rubika, Eitaa, Soroush+ and Telegram "
     "through the Uniom gateway.",
     "description": """
-Uniom Messaging Gateway for Odoo
-================================
+Uniom Messaging Connector for Odoo
+==================================
 
-Connect Odoo to the Uniom messaging gateway (https://uniom.ir) and reach
-your customers on the messengers they actually use -- Bale, Rubika, Eitaa,
-Soroush+ and Telegram -- straight from sale orders, invoices, payments,
-deliveries and product price changes. Chat with them in a built-in
-WhatsApp-style messenger: threads, unread badges, last-seen presence,
-photos and files, history backfill and live updates.
+Connect Odoo to the messengers your customers actually use -- Bale, Rubika,
+Eitaa, Soroush+ and Telegram -- through the Uniom gateway (https://uniom.ir),
+straight from sale orders, invoices, payments, deliveries and product price
+changes. Chat with customers in a built-in messenger workspace with unread
+badges, presence, media cards, history pagination and live updates.
 
 Highlights
 ----------
 
-* Login-style setup: Connect Uniom Account -- one API key, one click,
+* Quick setup: Link Messenger Account or Connect Uniom Account with one API key,
   webhook or polling inbound, conversations seeded automatically
 
-* Conversations: messenger UI with unread counters, presence, media
-  bubbles, day dividers, history backfill and a composer that sends
-  text, photos and documents through Uniom
+* Conversations: built-in messenger UI with unread counters, presence, media
+  bubbles, day dividers, history loading, in-app PDF & voice players, and a
+  rich composer for text, photos and documents
 
 * Inbound that works everywhere: webhook for public servers, getUpdates
   polling behind NAT -- photos, files, voice, locations and polls
@@ -34,8 +33,8 @@ Highlights
   PDF), payment received, delivery done, product published, price change
   with message *editing* in your channel
 
-* WhatsApp-style template editor: header, body, footer, variables and
-  buttons, with per-language templates (RTL friendly)
+* Flexible template editor: header, body, footer, variables and buttons,
+  with per-language templates (RTL friendly)
 
 * Every message is queued, retried with backoff and fully logged per record
 
@@ -45,7 +44,7 @@ Highlights
     "support": "support@uniom.ir",
     "website": "https://uniom.ir",
     "category": "Discuss",
-    "version": "20.0.1.2.23",
+    "version": "20.0.1.2.24",
     "license": "LGPL-3",
     "development_status": "Production/Stable",
     "depends": [

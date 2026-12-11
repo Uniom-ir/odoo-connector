@@ -1,13 +1,8 @@
-# Connect your messengers with Uniom
+# Uniom Messaging Connector for Odoo
 
 **[فارسی](README.md) | English**
 
-Connect Odoo to the messengers your customers actually use — **Bale,
-Rubika, Eitaa, Soroush+ and Telegram** — through the
-[Uniom](https://uniom.ir) gateway. When an order is confirmed, an invoice
-is issued, a payment lands or a delivery ships, the customer gets a
-message on their phone; your channel stays in sync with product news and
-price updates — including **editing the price post in place**.
+Connect Odoo to the messengers your customers actually use — **Bale, Rubika, Eitaa, Soroush+, and Telegram** — through the [Uniom](https://uniom.ir) messaging gateway. When a sale order is confirmed, an invoice is posted, a payment arrives, or a delivery ships, customers receive updates right on their phone; your channel stays in sync with product launches and price updates — including **editing existing price posts in place**.
 
 ```mermaid
 flowchart LR
@@ -36,101 +31,77 @@ flowchart LR
 
 ![Connect Uniom account](uniom_connector/static/description/uniom_connect_wizard_screenshot.png)
 
-![Discuss mirror](uniom_connector/static/description/uniom_discuss_screenshot.png)
+![Discuss sync](uniom_connector/static/description/uniom_discuss_screenshot.png)
 
 ![Uniom messages in Odoo](uniom_connector/static/description/uniom_messages_screenshot.png)
 
 ![Uniom messages — Persian RTL](uniom_connector/static/description/uniom_messages_rtl_screenshot.png)
 
-## Zero Setup
+## Quick Start
 
-After install you get **Conversations** (the Splus-style messenger UI),
-seven ready-made automation rules (all **off by default** so nothing is
-ever sent automatically until you explicitly enable a rule and the master
-switch), the template designer with field mapping & preview, and the
-message log. The only remaining step is connecting:
+Out of the box you get a built-in **Conversations** workspace, seven ready-made automation rules (all **off by default** so nothing is sent automatically until you explicitly enable a rule and the master switch), a template designer with field mapping & live preview, and a complete message log. Just connect your account:
 
-1. Install the module, then link a messenger account from inside Odoo
-   with **Uniom ← Link Messenger Account** (Uniom phone+OTP sign-in,
-   then messenger phone+code/two-step/bot-token — the Uniom panel flow;
-   the API key is minted and the connection created for you).
-   Prefer a key? Paste a `uniom_...` key from your Uniom dashboard
-   (account ← API keys) with **Uniom ← Connect Uniom Account**.
-2. Pick the messenger and the inbound mode (webhook/polling) and press
-   **Connect** — the gateway answers with the account name and the
-   connection is live.
+1. Install the module, then link a messenger account directly inside Odoo via **Uniom → Link Messenger Account** (sign in with your Uniom phone & OTP, then link your messenger account via OTP, two-step password, or bot token — the API key and connection are created automatically).
+   Already have an API key? Use **Uniom → Connect Uniom Account** and paste your `uniom_...` key from your Uniom dashboard.
+2. Choose the messenger platform and inbound delivery mode (**Webhook** for public HTTPS servers or **Polling** behind NAT), then click **Connect** — the gateway verifies your account and loads your conversations.
 
-Rules only fire when a connection exists, so installing the module never
-surprises anyone with a send. Nothing else is needed: customer mobile
-numbers are canonicalized automatically (`09123456789` ←
-`+989123456789`).
+Automation rules never run until enabled. Customer phone numbers are normalized automatically (e.g. `09123456789` → `+989123456789`).
 
 ## Features
 
 | Area | What you get |
 | --- | --- |
-| Conversations | Splus-style messenger UI: unread & pinned/muted/archived chats, per-chat drafts, presence/last-seen, per-messenger icons (Bale/Rubika/Eitaa/Soroush+/Telegram), media bubbles (photo/video/file/voice/location/poll), sticky day dividers, history loading, optimistic sends with retry/cancel, **per-message menu (reply, edit, copy, forward, pin, select, delete)**, right info panel (profile, bio, shared media/files/links, members), in-chat settings drawer (Light/Dark/Auto theme, wallpapers, font size, animations, sound/desktop notifications), live bus updates with polling fallback |
-| Setup | **Link Messenger Account** wizard — Uniom phone+code sign-in then messenger phone+code/two-step/bot-token linking (the panel flow, inside Odoo); or **Connect Uniom Account** by pasting an API key. Both: messenger + inbound mode (webhook/polling), gateway-verified account, conversations seeded from getDialogs |
-| Events | Quotation sent · sale confirmed · invoice posted (with PDF attached) · payment received · delivery done · product published · **product price change (edits the earlier channel post)** |
-| Recipients | Customer mobile / explicit chat id, per-contact opt-out, plus manual destinations (`@channel`, mobiles, numeric ids) |
-| Templates | WhatsApp-style positional (`{{1}}`) and named (`{{ partner_id.name }}`) variables plus Odoo `{{ object.field }}` expressions, live preview, per-language template picked by the customer's language |
-| Queue | Immediate send with retry cron (every 5 min), exponential backoff, honors `retry_after`, 5xx retries, **no retry on 504 "outcome unknown"** (Uniom API policy), full per-message error log, failure reminder on business records |
-| Inbound | Webhook (`/uniom/webhook/<connection>` with secret-token verification) **or** getUpdates polling (1-minute cron, durable offset, conflict backoff) — media downloads to attachments, contact matching, chatter posts with deep links into the thread |
-| Discuss | Every conversation mirrors into a native Discuss channel (direct messages); replies typed in Discuss go out through the Uniom queue with a loop guard |
-| Manual send | **Send via Uniom** button on contacts, sale orders, invoices and deliveries (composer with recipient list + optional PDF) |
-| Access | *Uniom user* and *Uniom manager* groups, multi-company connections and record rules |
-| Languages | UI translated to Persian (fa_IR) and Arabic (ar_001); RTL follows the Odoo-native direction when the user switches to Persian/Arabic |
+| **Conversations** | Modern built-in messenger UI inside Odoo: pin/mute/archive conversations, per-chat drafts, unread badges & online/last-seen status, per-platform icons (Bale, Rubika, Eitaa, Soroush+, Telegram), rich media cards (photos, videos, in-app PDF previewer, interactive waveform voice/audio player, locations, polls), date dividers, history pagination, **per-message actions (reply, edit, copy, forward, pin, multi-select, delete)**, profile drawer (info, bio, shared media/files/links, group members), in-chat settings (Light/Dark/Auto themes, 12 wallpapers, font size, auto-download controls, notifications), global & in-chat search, and live real-time updates |
+| **Easy Setup** | Guided **Link Messenger Account** flow inside Odoo or 1-click **Connect Uniom Account** with an API key; automatic account verification and dialog sync |
+| **Automated Events** | Quotation sent · sale confirmed · invoice posted (with PDF attached) · payment received · delivery done · product published · **product price change (edits the earlier channel post in place)** |
+| **Recipients** | Customer mobile or explicit chat ID, per-contact opt-out, plus manual destinations (`@channel`, phone numbers, numeric IDs) |
+| **Templates** | Positional (`{{1}}`) and named (`{{ partner_id.name }}`) placeholders plus Odoo `{{ object.field }}` expressions, live preview, and automatic language selection per customer |
+| **Reliable Queue** | Immediate delivery with scheduled retries (every 5 min), exponential backoff, `retry_after` support, 5xx retries, **no duplicate retry on 504 "outcome unknown"**, full per-message error logging, and failure alerts on business records |
+| **Inbound Traffic** | **Webhook** (`/uniom/webhook/<connection>` with secret-token verification) **or** `getUpdates` **polling** (1-minute cron, durable offset, conflict backoff) — downloads attachments, matches contacts, and logs chatter notes with deep links into the conversation |
+| **Discuss Integration** | Every conversation syncs with a native Odoo Discuss channel; replies typed in Discuss are delivered through the Uniom queue with loop protection |
+| **Manual Send** | **Send via Uniom** action on contacts, sale orders, invoices, and deliveries with recipient selection and optional PDF attachment |
+| **Access Control** | *Uniom User* and *Uniom Manager* security groups, multi-company connections, and record rules |
+| **Localization** | Full English, Persian (`fa_IR` with Jalali dates), and Arabic (`ar_001`) translations with native RTL support |
 
 ## Configuration Notes
 
-* **Gateway address**: inside Iran `https://api.uniom.ir`, outside Iran
-  `https://api.uniomi.ir`. Only public HTTPS hosts are accepted
-* **Webhook (inbound)**: your Odoo must be reachable on a public HTTPS
-  URL. Press *Register Webhook* on the connection form — the module
-  calls `setWebhook` with a generated `secret_token`, and Uniom later
-  pushes updates with the `X-Telegram-Bot-Api-Secret-Token` header,
-  verified on every call.
+* **Gateway URL**: inside Iran `https://api.uniom.ir`, outside Iran `https://api.uniomi.ir`. Only public HTTPS hosts are accepted.
+* **Webhook (inbound)**: your Odoo instance must be reachable over public HTTPS. Click *Register Webhook* on the connection form — the module registers `setWebhook` with a generated `secret_token` and validates the `X-Telegram-Bot-Api-Secret-Token` header on every inbound request.
 
-## Install
+## Installation
 
 ```bash
-git clone https://github.com/Uniom-ir/odoo-connector   # or your mirror
+git clone https://github.com/Uniom-ir/odoo-connector
 cd odoo-connector
-# symlink or copy uniom_connector/ into your addons path, then:
+# symlink or copy uniom_connector/ into your Odoo addons path, then:
 odoo-bin -d mydb -i uniom_connector
 ```
 
-No Python package beyond `requests` is needed (shipped with Odoo).
+No external Python packages beyond `requests` (bundled with Odoo) are required.
 
-## Development & Tests
+## Development & Testing
 
 ```bash
-# unit tests inside Odoo 20.0
+# Run unit tests in Odoo 20.0
 odoo-bin -d test --test-enable --stop-after-init \
     -i uniom_connector --test-tags /uniom_connector --without-demo=all \
     --load-language en_US,fa_IR,ar_001
 
-# regenerate translation templates
+# Regenerate translation files
 python3 scripts/gen_i18n.py
 ```
 
-CI (`.github/workflows/ci.yml`) tests each branch on its own Odoo series
-(20.0 on Odoo 20, 19.0 on 19, 18.0 on 18) with `fa_IR`/`ar_001` loaded. `screenshots.yml` (via workflow_dispatch)
-boots Odoo with demo data and captures the store screenshots with
-Playwright.
+CI (`.github/workflows/ci.yml`) tests each branch against its matching Odoo series (`20.0`, `19.0`, `18.0`) with `fa_IR` and `ar_001` loaded.
 
-## Supported versions and dependencies
+## Supported Versions & Security
 
-Branches `18.0`, `19.0` and `20.0` carry the same features. The only Python dependency is `requests`:
+Branches `18.0`, `19.0`, and `20.0` share the same feature set. Recommended dependency minimums:
 
-* `requests >= 2.32.4` (CVE-2024-47081: older releases can leak `~/.netrc`
-  credentials; the module builds its own session with `trust_env = False`)
-* `urllib3 >= 2.8.0` (GHSA-gh4c-6fx4-qh6g: CPU loop on chunked-deflate replies)
+* `requests >= 2.32.4` (sessions are created with `trust_env = False`)
+* `urllib3 >= 2.8.0`
 
-The gateway is HTTPS-only; account credentials are encrypted at rest on the
-Uniom side, and the gateway keeps request logs for at least one month for the
-dashboard and legal traceability.
+Gateway communication is HTTPS-only; account credentials are stored encrypted on the Uniom side, and request logs are retained for at least one month for dashboard visibility and traceability.
 
 ## License
 
-LGPL-3 (see the `LICENSE` file). © Uniom — https://uniom.ir
+LGPL-3 (see `LICENSE`). © Uniom — https://uniom.ir
