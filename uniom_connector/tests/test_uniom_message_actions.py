@@ -213,3 +213,221 @@ class TestMessageActions(UniomTestCase):
         res_links = self.env["uniom.chat"].search_global(query="uniom.ir", tab="links")
         self.assertIn(m2.id, [item["id"] for item in res_links["items"]])
 
+    def test_pin_missing_remote_message_raises_friendly_user_error(self):
+        message = self._message(
+            self.source, state="sent", uniom_message_id="3131107253311694", is_pinned=False
+        )
+        with patched_transport(
+            [
+                FakeResponse(
+                    error_response(400, "Bad Request: message 3131107253311694 not found in this chat"),
+                    status_code=400,
+                )
+            ]
+        ):
+            with self.assertRaises(UserError):
+                message.action_toggle_pin()
+        self.assertFalse(message.is_pinned)
+
+    def test_multi_pin_preserves_sibling_pins(self):
+        first = self._message(
+            self.source, state="sent", uniom_message_id="501", is_pinned=True
+        )
+        second = self._message(
+            self.source, state="sent", uniom_message_id="502", is_pinned=False
+        )
+        with patched_transport([FakeResponse(ok_response(True))]):
+            self.assertTrue(second.action_toggle_pin())
+        self.assertTrue(first.is_pinned)
+        self.assertTrue(second.is_pinned)
+
+    def test_dashboard_edit_never_sends_duplicate_and_supports_caption(self):
+        msg = self._message(self.source, state="sent", body="orig", uniom_message_id="601")
+        with patched_transport(
+            [FakeResponse(error_response(400, "Bad Request: message can't be edited"), status_code=400)]
+        ) as transport:
+            with self.assertRaises(UserError):
+                msg.action_edit_body("edited")
+        # Only editMessageText was attempted — NO duplicate sendMessage!
+        self.assertEqual(len(transport.calls), 1)
+        self.assertEqual(msg.body, "orig")
+
+        att = self.env["ir.attachment"].create(
+            {"name": "p.jpg", "raw": b"\xff\xd8\xff", "mimetype": "image/jpeg"}
+        )
+        photo = self._message(
+            self.source,
+            state="sent",
+            body="old caption",
+            message_kind="photo",
+            uniom_message_id="602",
+            attachment_id=att.id,
+        )
+        with patched_transport([FakeResponse(ok_response(True))]) as transport:
+            photo.action_edit_body("new caption")
+        self.assertIn("editMessageCaption", transport.calls[0]["url"])
+        self.assertEqual(transport.calls[0]["json"]["caption"], "new caption")
+        self.assertEqual(photo.body, "new caption")
+
+    def test_delete_outgoing_keeps_row_when_gateway_fails(self):
+        msg = self._message(self.source, state="sent", body="keep me", uniom_message_id="701")
+        with patched_transport(
+            [FakeResponse(error_response(500, "Internal Server Error"), status_code=500)]
+        ):
+            with self.assertRaises(UserError):
+                msg.action_delete_message()
+        self.assertTrue(msg.exists())
+
+    def test_delete_incoming_unlinks_attachments(self):
+        msg = self._message(
+            self.source, direction="in", state="sent", body="inbound doc", message_kind="document"
+        )
+        att = self.env["ir.attachment"].create(
+            {
+                "name": "doc.pdf",
+                "raw": b"%PDF-1.4",
+                "mimetype": "application/pdf",
+                "res_model": "uniom.message",
+                "res_id": msg.id,
+            }
+        )
+        msg._backend_write({"attachment_id": att.id})
+        msg.action_delete_message()
+        self.assertTrue(msg.deleted_on_messenger)
+        self.assertFalse(att.exists())
+
+    def test_history_lazy_getme_sets_self_direction_and_skips_unknown(self):
+        # Connection starts with empty account_details (like Live Dev Rubika)
+        self.connection.write({"account_details": False, "account_display": False})
+        chat = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "134254194",
+                "chat_type": "private",
+            }
+        )
+        script = [
+            FakeResponse(
+                ok_response(
+                    [
+                        {
+                            "message_id": 8003,
+                            "date": 1794180003,
+                            "chat": {"id": 134254194, "type": "private"},
+                            "from": {"id": 667667612, "first_name": "Me"},
+                        },  # unknown envelope -> must be skipped
+                        {
+                            "message_id": 8002,
+                            "date": 1794180002,
+                            "text": "my own message",
+                            "chat": {"id": 134254194, "type": "private"},
+                            "from": {"id": 667667612, "first_name": "Me"},
+                        },
+                        {
+                            "message_id": 8001,
+                            "date": 1794180001,
+                            "text": "peer message",
+                            "chat": {"id": 134254194, "type": "private"},
+                            "from": {"id": 134254194, "first_name": "Peer"},
+                        },
+                    ]
+                )
+            ),
+            FakeResponse(ok_response({"id": 667667612, "first_name": "Mahdi"})),  # lazy getMe
+        ]
+        with patched_transport(script):
+            res = chat.action_load_history(limit=20)
+        self.assertEqual(res["loaded"], 2)
+        by_id = {m.uniom_message_id: m for m in chat.message_ids}
+        self.assertEqual(by_id["8002"].direction, "out")
+        self.assertEqual(by_id["8001"].direction, "in")
+        self.assertNotIn("8003", by_id)
+        self.assertEqual(self.connection._own_user_id(), "667667612")
+        # Changing api_key must invalidate stale cached account_details
+        self.connection.write({"api_key": "uniom_live_other_key_9999999999"})
+        self.assertFalse(self.connection.account_details)
+
+    def test_sync_chat_states_accepts_int_or_list_and_profile_items(self):
+        msg = self._message(
+            self.source, state="sent", uniom_message_id="901", body="https://example.com/a"
+        )
+        with patched_transport(
+            [
+                FakeResponse(
+                    ok_response(
+                        {"items": [{"request_index": 0, "status": "ok", "seen_state": "read"}]}
+                    )
+                )
+            ]
+        ):
+            res = self.env["uniom.message"].action_sync_chat_states([self.source.id])
+        self.assertTrue(res["changed"])
+        self.assertEqual(msg.seen_state, "read")
+
+        links = self.source.get_profile_items(tab="links")
+        self.assertIn(msg.id, [row["id"] for row in links["items"]])
+
+        created = self.env["uniom.chat"].action_open_or_create_contact_chat(
+            self.connection.id, "777888", name="New Contact", username="newuser"
+        )
+        self.assertTrue(created["chat_id"])
+        self.assertTrue(created["created"])
+        again = self.env["uniom.chat"].action_open_or_create_contact_chat(
+            self.connection.id, "777888"
+        )
+        self.assertEqual(again["chat_id"], created["chat_id"])
+        self.assertFalse(again["created"])
+
+    def test_warm_previews_and_auto_download_rules(self):
+        cold = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "99887766",
+                "chat_type": "private",
+                "messenger_title": "Cold Dialog",
+            }
+        )
+        self.assertFalse(cold.last_message_preview)
+        script = [
+            FakeResponse(
+                ok_response(
+                    [
+                        {
+                            "message_id": 4401,
+                            "date": 1794180500,
+                            "text": "Latest preview text",
+                            "chat": {"id": 99887766, "type": "private"},
+                            "from": {"id": 99887766, "first_name": "Cold"},
+                        }
+                    ]
+                )
+            )
+        ]
+        with patched_transport(script):
+            res = self.env["uniom.chat"].action_warm_previews(chat_ids=[cold.id], limit=5)
+        self.assertEqual(res["warmed"], 1)
+        cold.invalidate_recordset()
+        self.assertEqual(cold.last_message_preview, "Latest preview text")
+        self.assertTrue(cold.preview_synced_at)
+
+        chan = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "-1000555444",
+                "chat_type": "channel",
+                "messenger_title": "News",
+            }
+        )
+        rules = {
+            "photos": {"contacts": True, "private": True, "groups": True, "channels": True},
+            "videos": {"contacts": True, "private": False, "groups": False, "channels": False},
+            "files": {"contacts": False, "private": False, "groups": False, "channels": False},
+            "max_size_mb": 2,
+        }
+        self.assertTrue(chan._should_auto_download_media("photo", 500_000, rules))
+        self.assertFalse(chan._should_auto_download_media("photo", 3_000_000, rules))
+        self.assertFalse(chan._should_auto_download_media("video", 500_000, rules))
+        self.assertFalse(cold._should_auto_download_media("document", 100_000, rules))
+
+
+

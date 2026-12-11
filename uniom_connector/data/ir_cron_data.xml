@@ -39,6 +39,15 @@
             <field name="interval_type">minutes</field>
             <field name="active" eval="True"/>
         </record>
+        <record id="ir_cron_uniom_warm_previews" model="ir.cron">
+            <field name="name">Uniom: warm conversation last-message previews</field>
+            <field name="model_id" ref="model_uniom_chat"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_warm_chat_previews(limit=30)</field>
+            <field name="interval_number">10</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
         <record id="ir_cron_uniom_sync_states" model="ir.cron">
             <field name="name">Uniom: sync message states</field>
             <field name="model_id" ref="model_uniom_message"/>

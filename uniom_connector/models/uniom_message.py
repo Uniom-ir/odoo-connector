@@ -239,6 +239,24 @@ class UniomMessage(models.Model):
         "e.g. account.account_invoices.",
     )
     attachment_id = fields.Many2one("ir.attachment", ondelete="set null")
+    media_file_id = fields.Char(
+        copy=False,
+        help="Gateway file_id kept so missing or large attachments can be downloaded on demand.",
+    )
+    media_file_name = fields.Char(copy=False)
+    media_file_size = fields.Integer(copy=False)
+    media_mime_type = fields.Char(copy=False)
+    media_download_state = fields.Selection(
+        [
+            ("none", "None"),
+            ("pending", "Pending"),
+            ("ready", "Ready"),
+            ("failed", "Failed"),
+        ],
+        default="none",
+        copy=False,
+    )
+    media_download_error = fields.Char(copy=False)
     approved_uid = fields.Many2one(
         "res.users",
         readonly=True,
@@ -659,7 +677,14 @@ class UniomMessage(models.Model):
         elif message_kind == "voice" and attachment:
             voice_payload = {"chat_id": self.chat_id, **reply_payload, **extra_no_parse}
             if self.body:
-                voice_payload["caption"] = self.body
+                voice_caption = (self.body or "")[:1024]
+                if self.parse_mode:
+                    voice_payload["parse_mode"] = self.parse_mode
+                    if self.parse_mode == "HTML" and self.entities_json:
+                        voice_caption = self._render_html_from_entities(
+                            voice_caption, self.entities_json
+                        )
+                voice_payload["caption"] = voice_caption
             result = connection._call(
                 "sendVoice",
                 payload=voice_payload,
@@ -938,9 +963,16 @@ class UniomMessage(models.Model):
     # ------------------------------------------------------------------
     # Editing sent messages (channel price updates, ...)
     # ------------------------------------------------------------------
-    def _edit_message(self, new_body, parse_mode=None, entities=None):
-        """Edit an already-sent message in place; fall back to a fresh send
-        when the messenger refuses the edit (too old, deleted, ...)."""
+    def _edit_message(
+        self, new_body, parse_mode=None, entities=None, allow_fresh_copy=True
+    ):
+        """Edit an already-sent message in place.
+
+        When ``allow_fresh_copy`` is True (automated channel updates), a
+        non-transient refusal falls back to sending a fresh copy. Interactive
+        dashboard edits set ``allow_fresh_copy=False`` so a rejected edit
+        raises a clear error instead of duplicating messages to customers.
+        """
         self.ensure_one()
         entities_json = False
         if entities:
@@ -950,37 +982,50 @@ class UniomMessage(models.Model):
                 else json.dumps(entities, ensure_ascii=False, default=str)[:16000]
             )
         if self.state != "sent" or not self.uniom_message_id:
-            return self._send_fresh_copy(new_body)
+            if allow_fresh_copy:
+                return self._send_fresh_copy(new_body)
+            raise UserError(_("This message cannot be edited because it was not delivered yet."))
+        is_caption = self.message_kind in ("photo", "video", "document", "audio", "voice")
+        method = "editMessageCaption" if is_caption else "editMessageText"
+        text_field = "caption" if is_caption else "text"
         payload = {
             "chat_id": self.chat_id,
             "message_id": self.uniom_message_id,
-            "text": new_body,
+            text_field: new_body,
         }
         if parse_mode:
             payload["parse_mode"] = parse_mode
             if parse_mode == "HTML" and entities_json:
-                payload["text"] = self._render_html_from_entities(new_body, entities_json)
+                payload[text_field] = self._render_html_from_entities(new_body, entities_json)
         try:
-            self.connection_id.sudo()._call("editMessageText", payload=payload)
+            self.connection_id.sudo()._call(method, payload=payload)
         except UniomAPIError as error:
             if error.transient:
                 raise
             if parse_mode and getattr(error, "error_code", None) == 400:
                 try:
                     self.connection_id.sudo()._call(
-                        "editMessageText",
+                        method,
                         payload={
                             "chat_id": self.chat_id,
                             "message_id": self.uniom_message_id,
-                            "text": new_body,
+                            text_field: new_body,
                         },
                     )
                 except UniomAPIError as fallback_error:
                     if fallback_error.transient:
                         raise
-                    return self._send_fresh_copy(new_body)
-            else:
+                    if allow_fresh_copy:
+                        return self._send_fresh_copy(new_body)
+                    raise UserError(
+                        self.connection_id.sudo()._friendly_gateway_error(fallback_error)
+                    ) from fallback_error
+            elif allow_fresh_copy:
                 return self._send_fresh_copy(new_body)
+            else:
+                raise UserError(
+                    self.connection_id.sudo()._friendly_gateway_error(error)
+                ) from error
         write_vals = {
             "body": new_body,
             "edit_count": self.edit_count + 1,
@@ -1004,17 +1049,23 @@ class UniomMessage(models.Model):
         return True
 
     def action_edit_body(self, new_body, parse_mode=None, entities=None):
-        """Edit one outgoing text message from the dashboard (client RPC)."""
+        """Edit one outgoing text or media caption from the dashboard (client RPC)."""
         self.ensure_one()
         new_body = (new_body or "").strip()
         if not new_body:
             raise UserError(_("Write the edited text first."))
-        if self.direction != "out" or self.message_kind != "text":
-            raise UserError(_("Only outgoing text messages can be edited."))
+        editable_kinds = ("text", "photo", "video", "document", "audio", "voice")
+        if self.direction != "out" or self.message_kind not in editable_kinds:
+            raise UserError(_("Only outgoing text or captioned media messages can be edited."))
         is_manager = self.env.user.has_group("uniom_connector.group_uniom_manager")
         if not is_manager and self.create_uid != self.env.user:
             raise UserError(_("Only the author can edit this message."))
-        self._edit_message(new_body, parse_mode=parse_mode, entities=entities)
+        self._edit_message(
+            new_body,
+            parse_mode=parse_mode,
+            entities=entities,
+            allow_fresh_copy=False,
+        )
         if self.chat_session_id:
             self.chat_session_id.sudo()._recompute_last_message()
         return self.read(["state", "body", "edit_count", "entities_json"])[0]
@@ -1048,8 +1099,9 @@ class UniomMessage(models.Model):
         Outgoing messages are removed on the messenger side first and then
         locally, so the bubble disappears for good instead of lingering as a
         tombstone. Incoming messages cannot be recalled from the gateway, so
-        they are hidden locally. Only the author may delete their own
-        outgoing messages; managers may delete any.
+        they are hidden locally (and their attachments + Discuss mirror are
+        cleaned up). Only the author may delete their own outgoing messages;
+        managers may delete any.
         """
         self.ensure_one()
         if self.direction == "out":
@@ -1058,21 +1110,100 @@ class UniomMessage(models.Model):
             )
             if not is_manager and self.create_uid != self.env.user:
                 raise UserError(_("Only the author can delete this message."))
-            self.action_delete_from_messenger()
+            self.action_delete_from_messenger(raise_on_error=True)
             self._delete_locally()
             return True
         chat = self.chat_session_id
+        self._remove_discuss_mirror()
+        if self.attachment_ids:
+            self.attachment_ids.sudo().unlink()
         self._backend_write(
             {
                 "deleted_on_messenger": True,
                 "body": "",
                 "attachment_id": False,
+                "media_file_id": False,
+                "media_file_name": False,
+                "media_file_size": 0,
+                "media_mime_type": False,
+                "media_download_state": "none",
+                "media_download_error": False,
                 "message_kind": "text",
             }
         )
         if chat and chat.exists():
             chat.sudo()._recompute_last_message()
         return True
+
+    def action_download_media(self):
+        """Download (or retry downloading) this message's attachment on demand."""
+        self.ensure_one()
+        existing = self.attachment_id or self.attachment_ids[:1]
+        if existing:
+            if not self.attachment_id:
+                self._backend_write(
+                    {"attachment_id": existing.id, "media_download_state": "ready", "media_download_error": False}
+                )
+            return {
+                "ok": True,
+                "attachment": existing.sudo().read(["name", "mimetype", "file_size"])[0],
+            }
+        connection = self.connection_id.sudo()
+        descriptor = None
+        if self.media_file_id:
+            descriptor = {
+                "file_id": self.media_file_id,
+                "file_size": self.media_file_size or None,
+                "name": self.media_file_name or ("file-%s" % self.id),
+                "mimetype": self.media_mime_type or "application/octet-stream",
+            }
+        elif self.uniom_message_id and self.chat_session_id:
+            # Legacy rows stored before media_file_id existed: ask getChatHistory
+            # for a small recent window to rediscover the descriptor.
+            try:
+                history = connection._call(
+                    "getChatHistory",
+                    {"chat_id": self.chat_id, "limit": 50},
+                    timeout=(5, 15),
+                ) or []
+            except Exception as err:  # noqa: BLE001
+                friendly = connection._friendly_gateway_error(err) if isinstance(err, UniomAPIError) else str(err)
+                self._backend_write({"media_download_state": "failed", "media_download_error": friendly[:255]})
+                return {"ok": False, "error": friendly}
+            for item in history if isinstance(history, list) else []:
+                if isinstance(item, dict) and str(item.get("message_id")) == str(self.uniom_message_id):
+                    kind = connection._detect_message_kind(item)
+                    descriptor = connection._get_media_descriptor(item, kind)
+                    if descriptor:
+                        self._backend_write(
+                            {
+                                "media_file_id": descriptor.get("file_id") or False,
+                                "media_file_name": (descriptor.get("name") or "")[:255] or False,
+                                "media_file_size": int(descriptor.get("file_size") or 0),
+                                "media_mime_type": descriptor.get("mimetype") or False,
+                            }
+                        )
+                    break
+        if not descriptor or not descriptor.get("file_id"):
+            msg = _("Media is no longer available on the messenger.")
+            self._backend_write({"media_download_state": "failed", "media_download_error": msg[:255]})
+            return {"ok": False, "error": msg}
+        try:
+            att = connection._download_inbound_media(self, descriptor, timeout=(8, 40))
+        except Exception as err:  # noqa: BLE001
+            friendly = connection._friendly_gateway_error(err) if isinstance(err, UniomAPIError) else str(err)
+            self._backend_write({"media_download_state": "failed", "media_download_error": friendly[:255]})
+            return {"ok": False, "error": friendly}
+        if not att:
+            msg = _("Media file could not be downloaded from the messenger.")
+            self._backend_write({"media_download_state": "failed", "media_download_error": msg[:255]})
+            return {"ok": False, "error": msg}
+        if isinstance(att, bool):
+            att = self.attachment_id or self.attachment_ids[:1]
+        return {
+            "ok": True,
+            "attachment": att.sudo().read(["name", "mimetype", "file_size"])[0],
+        }
 
     def action_forward(self, chat_ids, comment=None):
         """Copy this message into one or more conversations (client RPC)."""
@@ -1085,6 +1216,12 @@ class UniomMessage(models.Model):
         created = self.env["uniom.message"]
         gateway_forwarded = 0
         source_attachment = self.attachment_id or self.attachment_ids[:1]
+        if not source_attachment and self.media_file_id and self.message_kind in (
+            "photo", "video", "document", "audio", "voice", "sticker"
+        ):
+            dl = self.action_download_media()
+            if dl.get("ok"):
+                source_attachment = self.attachment_id or self.attachment_ids[:1]
         comment_text = (comment or "").strip()
         forward_origin_label = (
             self.forward_from_name
@@ -1143,6 +1280,13 @@ class UniomMessage(models.Model):
                     chat._touch_from(message)
                     gateway_forwarded += 1
             if not message:
+                if (
+                    self.message_kind in ("photo", "video", "document", "audio", "voice", "sticker")
+                    and not source_attachment
+                ):
+                    raise UserError(
+                        _("The media attachment is not available to forward right now.")
+                    )
                 copied_att = (
                     source_attachment.sudo().copy(
                         {"res_model": "uniom.chat", "res_id": chat.id}
@@ -1192,26 +1336,30 @@ class UniomMessage(models.Model):
             )
         except UniomAPIError as error:
             # A message can disappear on the platform (deleted, imported from
-            # history, or pruned) while the local pin flag survives. Unpinning
-            # is idempotent locally: if the gateway no longer knows the
-            # message, clear our flag instead of surfacing a raw 400 in the
-            # dashboard. Pinning still requires the message to exist.
+            # history, or pruned) while the local row survives. Unpinning is
+            # idempotent locally; pinning raises a clear localized UserError
+            # instead of a raw 400 gateway string.
+            err_lower = str(error).lower()
             message_missing = (
-                not pin
-                and "not found" in str(error).lower()
-                and "this chat" in str(error).lower()
+                "not found" in err_lower
+                and ("this chat" in err_lower or "message" in err_lower)
             )
-            if not message_missing:
+            if message_missing:
+                if not pin:
+                    _logger.info(
+                        "Uniom: message %s is gone on the gateway; clearing local pin",
+                        self.uniom_message_id,
+                    )
+                else:
+                    raise UserError(
+                        _(
+                            "This message is no longer available on the messenger and cannot be pinned."
+                        )
+                    ) from error
+            else:
                 raise
-            _logger.info(
-                "Uniom: message %s is gone on the gateway; clearing local pin",
-                self.uniom_message_id,
-            )
-        siblings = self.search(
-            [("chat_session_id", "=", self.chat_session_id.id), ("is_pinned", "=", True)]
-        )
-        if siblings:
-            siblings._backend_write({"is_pinned": False, "pinned_at": False})
+        # Preserve multi-pin: only toggle this message's pin flag instead of
+        # wiping sibling pinned messages in the same conversation.
         self._backend_write(
             {"is_pinned": pin, "pinned_at": fields.Datetime.now() if pin else False}
         )
@@ -1220,6 +1368,8 @@ class UniomMessage(models.Model):
     @api.model
     def action_sync_chat_states(self, chat_id):
         """Refresh ticks for the visible thread (client polling)."""
+        if isinstance(chat_id, (list, tuple)) and len(chat_id) == 1:
+            chat_id = chat_id[0]
         try:
             chat_id = int(chat_id)
         except (TypeError, ValueError):
@@ -1407,8 +1557,8 @@ class UniomMessage(models.Model):
                     chat._touch_from(latest)
         return any_changed
 
-    def action_delete_from_messenger(self):
-        """Delete sent messages via deleteMessage (best effort each)."""
+    def action_delete_from_messenger(self, raise_on_error=False):
+        """Delete sent messages via deleteMessage."""
         # direction guard: inbound rows carry gateway ids too, but only our
         # own messages may ever be deleted from the messenger
         targets = self.filtered(
@@ -1421,7 +1571,28 @@ class UniomMessage(models.Model):
                     {"chat_id": message.chat_id, "message_id": message.uniom_message_id},
                 )
                 message._backend_write({"deleted_on_messenger": True})
-            except Exception:  # noqa: BLE001 - per-message best effort
+            except UniomAPIError as error:
+                err_lower = str(error).lower()
+                already_gone = (
+                    "not found" in err_lower
+                    or "already deleted" in err_lower
+                    or "message to delete not found" in err_lower
+                )
+                if already_gone:
+                    message._backend_write({"deleted_on_messenger": True})
+                    continue
+                if raise_on_error:
+                    raise UserError(
+                        message.connection_id.sudo()._friendly_gateway_error(error)
+                    ) from error
+                _logger.info(
+                    "Uniom: deleteMessage failed for %s", message.id, exc_info=True
+                )
+            except Exception as error:  # noqa: BLE001 - per-message best effort unless interactive
+                if raise_on_error:
+                    raise UserError(
+                        _("Could not delete this message on the messenger: %s", error)
+                    ) from error
                 _logger.info(
                     "Uniom: deleteMessage failed for %s", message.id, exc_info=True
                 )

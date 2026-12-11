@@ -505,10 +505,10 @@
         }
 
         &.o_uniom_presence_recent {
-            color: $o-warning;
+            color: var(--sp-secondary, $o-gray-600);
 
             .o_uniom_presence_dot {
-                color: $o-warning;
+                color: var(--sp-secondary, $o-gray-600);
             }
         }
 
@@ -1249,8 +1249,7 @@
 
 @media (max-width: 767.98px) {
     .o_uniom_chat .o_uniom_thread_actions {
-        // back + name is the whole mobile header, like the messenger apps
-        display: none !important;
+        gap: 0.125rem;
     }
 }
 

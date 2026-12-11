@@ -1058,7 +1058,7 @@ msgstr "مخاطب: %(name)s %(phone)s"
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Contacts"
-msgstr "تماس‌ها"
+msgstr "مخاطبین"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
@@ -3375,9 +3375,11 @@ msgid "Open contact"
 msgstr "باز کردن مخاطب"
 
 #. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
 msgid "Open in Discuss"
-msgstr "باز کردن در Discuss"
+msgstr "باز کردن در گفتگوها"
 
 #. module: uniom_connector
 #. odoo-python
@@ -6460,3 +6462,189 @@ msgstr "پاک کردن قالب‌بندی"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Formatting"
 msgstr "قالب‌بندی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Downloading..."
+msgstr "در حال دانلود..."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Retry download"
+msgstr "تلاش مجدد برای دانلود"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Invite Link"
+msgstr "لینک دعوت"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Info"
+msgstr "اطلاعات"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Could not load conversation history right now."
+msgstr "بارگذاری تاریخچه گفتگو در حال حاضر ممکن نیست."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Loading history took longer than expected. Click to retry."
+msgstr "بارگذاری تاریخچه بیش از حد انتظار طول کشید. برای تلاش مجدد کلیک کنید."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Start chat"
+msgstr "شروع گفتگو"
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "This message is no longer available on the messenger and cannot be pinned."
+msgstr "این پیام دیگر در پیام‌رسان موجود نیست و امکان سنجاق کردن آن وجود ندارد."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "The media attachment is not available to forward right now."
+msgstr "فایل رسانه این پیام در حال حاضر برای هدایت (فوروارد) در دسترس نیست."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "Media is no longer available on the messenger."
+msgstr "فایل رسانه دیگر در پیام‌رسان در دسترس نیست."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "Media file could not be downloaded from the messenger."
+msgstr "دانلود فایل رسانه از پیام‌رسان ناموفق بود."
+
+#. module: uniom_connector
+#. odoo-python
+#: code:addons/uniom_connector/models/uniom_message.py:0
+msgid "Only outgoing text or captioned media messages can be edited."
+msgstr "فقط پیام‌های متنی یا رسانه‌ای ارسالی قابل ویرایش هستند."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Chat Settings"
+msgstr "تنظیمات گفتگو"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Animations and Performance"
+msgstr "انیمیشن‌ها و عملکرد"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Notifications and Sounds"
+msgstr "اعلان‌ها و صداها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Data and Storage"
+msgstr "داده‌ها و ذخیره‌سازی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Folders and Display"
+msgstr "پوشه‌ها و نمایش"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Accounts and Connections"
+msgstr "حساب‌ها و اتصال‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Photos"
+msgstr "عکس‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Videos and GIFs"
+msgstr "ویدیوها و گیف‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Files and Music"
+msgstr "فایل‌ها و موسیقی‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Private chats"
+msgstr "گفتگوهای خصوصی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Group chats"
+msgstr "گفتگوهای گروهی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Max auto-download file size"
+msgstr "حداکثر حجم دانلود خودکار"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Auto-load conversation history"
+msgstr "بارگذاری خودکار تاریخچه گفتگو"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Auto-play videos and GIFs"
+msgstr "پخش خودکار ویدیوها و گیف‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Show message preview in chat list"
+msgstr "نمایش پیش‌نمایش پیام در فهرست گفتگوها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Show unread counts on tabs"
+msgstr "نمایش شمارشگر روی تب‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Sync conversations from messengers"
+msgstr "همگام‌سازی گفتگوها از پیام‌رسان‌ها"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Conversations synchronized."
+msgstr "گفتگوها همگام‌سازی شدند."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "99+"
+msgstr "۹۹+"
