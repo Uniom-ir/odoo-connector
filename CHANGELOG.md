@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.22 (2026-12-11)
+
+* Group & Channel Detection Fix: added `_normalize_chat_type()`, `_sync_identity_from_payload()`, and `_get_or_create_from_payload()` on `uniom.chat` so inbound webhook/polling updates (`_process_inbound_update`), `action_sync_pinned` (`getChat`), `action_sync_presence`, `action_load_history`, and `_upsert_dialog` always detect and sync `group` / `supergroup` / `channel` types and titles immediately (never leaving inbound groups/channels stuck at `unknown` or bound to an individual sender's contact), and push updated metadata live to the open thread header and sidebar folders.
+
 ## 20.0.1.2.21 (2026-12-11)
 
 * Live `@username` Mention Resolution: added `uniom.chat.action_resolve_username` backed by local lookup plus live gateway `getChat("@username")` resolution so clicking `@mention` links (such as `@Masaf`) resolves and hydrates existing conversations (opening the Profile card when mentioning the active chat) or opens newly resolved public channels/users directly instead of failing when local `messenger_username` was blank.

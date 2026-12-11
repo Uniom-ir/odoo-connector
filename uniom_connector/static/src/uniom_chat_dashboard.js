@@ -1830,11 +1830,31 @@ export class UniomChatDashboard extends Component {
                 if (this._destroyed || this.state.activeId !== chatId) {
                     return;
                 }
-                if (res && typeof res === "object" && "can_post" in res && this.state.activeChat) {
-                    this.state.activeChat = {
-                        ...this.state.activeChat,
-                        can_post: Boolean(res.can_post),
-                    };
+                if (res && typeof res === "object" && this.state.activeChat) {
+                    const patch = {};
+                    for (const key of [
+                        "can_post",
+                        "chat_type",
+                        "display_name",
+                        "messenger_title",
+                        "messenger_username",
+                        "messenger_bio",
+                        "invite_link",
+                        "member_count",
+                    ]) {
+                        if (key in res && res[key] !== undefined) {
+                            patch[key] = key === "can_post" ? Boolean(res[key]) : res[key];
+                        }
+                    }
+                    if (Object.keys(patch).length) {
+                        this.state.activeChat = {
+                            ...this.state.activeChat,
+                            ...patch,
+                        };
+                    }
+                }
+                if (res && res.meta_changed) {
+                    this.scheduleSidebarRefresh();
                 }
                 if (res && res.changed) {
                     this.syncThread(true);

@@ -190,6 +190,121 @@ class UniomChat(models.Model):
     # Session maintenance (called from uniom.message create)
     # ------------------------------------------------------------------
     @api.model
+    def _normalize_chat_type(self, raw_type):
+        text = str(raw_type or "").strip().lower()
+        if text in ("private", "user", "bot"):
+            return "private"
+        if text in ("group", "basic_group"):
+            return "group"
+        if text in ("supergroup", "super_group", "megagroup"):
+            return "supergroup"
+        if text in ("channel", "broadcast"):
+            return "channel"
+        return ""
+
+    def _sync_identity_from_payload(self, chat_payload):
+        """Hydrate chat_type, title, username, bio and invite_link from a Chat dict.
+
+        Returns True when any identity field changed.
+        """
+        self.ensure_one()
+        if not isinstance(chat_payload, dict):
+            return False
+        updates = {}
+        new_type = self._normalize_chat_type(chat_payload.get("type"))
+        effective_type = new_type or self.chat_type
+        if new_type and new_type != self.chat_type:
+            # Never downgrade a known group/channel to private on partial envelopes,
+            # but always upgrade unknown or group <-> supergroup/channel.
+            if self.chat_type == "unknown" or new_type in ("group", "supergroup", "channel"):
+                updates["chat_type"] = new_type
+                effective_type = new_type
+        title = (chat_payload.get("title") or "").strip()
+        if not title:
+            title = " ".join(
+                part
+                for part in (chat_payload.get("first_name"), chat_payload.get("last_name"))
+                if part
+            ).strip()
+        if title and title != (self.messenger_title or ""):
+            updates["messenger_title"] = title
+        username = (chat_payload.get("username") or "").lstrip("@").strip()
+        if username and username != (self.messenger_username or ""):
+            updates["messenger_username"] = username
+        bio = (chat_payload.get("description") or chat_payload.get("bio") or "").strip()
+        if bio and bio != (self.messenger_bio or ""):
+            updates["messenger_bio"] = bio
+        invite_link = (chat_payload.get("invite_link") or "").strip()
+        if invite_link and invite_link != (self.invite_link or ""):
+            updates["invite_link"] = invite_link
+        # Groups and channels must never stay bound to an individual sender's
+        # res.partner row (which hijacks their display_name and avatar).
+        if effective_type in ("group", "supergroup", "channel") and self.partner_id:
+            partner_cid = canonicalize_chat_id(self.partner_id.uniom_chat_id or "") or (
+                self.partner_id.uniom_chat_id or ""
+            )
+            if partner_cid != self.chat_id:
+                updates["partner_id"] = False
+        if updates:
+            self.sudo().write(updates)
+            return True
+        return False
+
+    @api.model
+    def _get_or_create_from_payload(self, connection, chat_id, chat_payload=None, partner=None):
+        """Find or create a uniom.chat from an inbound update's chat object."""
+        chat_payload = chat_payload if isinstance(chat_payload, dict) else {}
+        chat_type = self._normalize_chat_type(chat_payload.get("type")) or "unknown"
+        is_multi = chat_type in ("group", "supergroup", "channel")
+        chat = self.search(
+            [
+                ("connection_id", "=", connection.id),
+                ("chat_id", "=", chat_id),
+            ],
+            limit=1,
+        )
+        if not chat:
+            title = (chat_payload.get("title") or "").strip()
+            if not title:
+                title = " ".join(
+                    part
+                    for part in (chat_payload.get("first_name"), chat_payload.get("last_name"))
+                    if part
+                ).strip()
+            username = (chat_payload.get("username") or "").lstrip("@").strip()
+            values = {
+                "connection_id": connection.id,
+                "chat_id": chat_id,
+                "chat_type": chat_type,
+                "messenger_title": title or False,
+                "messenger_username": username or False,
+                "partner_id": False if is_multi else (partner.id if partner else False),
+                "company_id": (connection.company_id or self.env.company).id,
+            }
+            if chat_type == "channel":
+                values["can_post"] = False
+            try:
+                with self.env.cr.savepoint():
+                    chat = self.create(values)
+            except IntegrityError:
+                chat = self.search(
+                    [
+                        ("connection_id", "=", connection.id),
+                        ("chat_id", "=", chat_id),
+                    ],
+                    limit=1,
+                )
+        if chat:
+            chat._sync_identity_from_payload(chat_payload)
+            if (
+                partner
+                and not chat.partner_id
+                and chat.chat_type not in ("group", "supergroup", "channel")
+            ):
+                chat.sudo().write({"partner_id": partner.id})
+        return chat
+
+    @api.model
     def _get_or_create_for(self, message):
         chat = self.search(
             [
@@ -1290,6 +1405,10 @@ class UniomChat(models.Model):
         if last_seen_at:
             values["last_seen_at"] = last_seen_at
         nested_chat = activity.get("chat") if isinstance(activity.get("chat"), dict) else {}
+        if nested_chat:
+            self._sync_identity_from_payload(nested_chat)
+        elif activity.get("type") or activity.get("title"):
+            self._sync_identity_from_payload(activity)
         count = (
             activity.get("member_count")
             or activity.get("members_count")
@@ -1434,17 +1553,10 @@ class UniomChat(models.Model):
             _logger.info("Uniom: pinned sync failed for chat %s", self.id, exc_info=True)
             return {"changed": False, "can_post": self.can_post}
         changed = False
+        meta_changed = False
         if isinstance(chat, dict):
+            meta_changed = self._sync_identity_from_payload(chat)
             meta_updates = {}
-            bio = chat.get("description") or chat.get("bio") or ""
-            if bio and bio != (self.messenger_bio or ""):
-                meta_updates["messenger_bio"] = bio
-            username = chat.get("username") or ""
-            if username and username != (self.messenger_username or ""):
-                meta_updates["messenger_username"] = username
-            invite_link = chat.get("invite_link") or ""
-            if invite_link and invite_link != (self.invite_link or ""):
-                meta_updates["invite_link"] = invite_link
             count = (
                 chat.get("member_count")
                 or chat.get("members_count")
@@ -1460,7 +1572,7 @@ class UniomChat(models.Model):
                 new_can_post = bool(chat.get("can_post"))
             elif "can_send_messages" in perms:
                 new_can_post = bool(perms.get("can_send_messages"))
-            elif self.chat_type == "channel" and chat.get("type") == "channel":
+            elif self.chat_type == "channel":
                 if chat.get("invite_link"):
                     new_can_post = True
                 else:
@@ -1494,15 +1606,30 @@ class UniomChat(models.Model):
                 meta_updates["can_post"] = new_can_post
             if meta_updates:
                 self.write(meta_updates)
+                meta_changed = True
+                changed = True
+            elif meta_changed:
                 changed = True
         pinned = chat.get("pinned_message") if isinstance(chat, dict) else None
         pinned_id = pinned.get("message_id") if isinstance(pinned, dict) else None
         pinned_id = str(pinned_id) if pinned_id is not None else False
         currently_pinned = self.message_ids.filtered(lambda message: message.is_pinned)
+        base_result = {
+            "changed": changed,
+            "meta_changed": meta_changed,
+            "can_post": self.can_post,
+            "chat_type": self.chat_type,
+            "display_name": self.display_name,
+            "messenger_title": self.messenger_title or "",
+            "messenger_username": self.messenger_username or "",
+            "messenger_bio": self.messenger_bio or "",
+            "invite_link": self.invite_link or "",
+            "member_count": self.member_count,
+        }
         if not pinned_id:
             # platforms that do not report pinned_message keep the local
             # pin set by action_toggle_pin instead of clearing it silently
-            return {"changed": changed, "can_post": self.can_post}
+            return base_result
         target = self.message_ids.filtered(
             lambda message: message.uniom_message_id == pinned_id
         )[:1]
@@ -1515,11 +1642,9 @@ class UniomChat(models.Model):
                 {"is_pinned": True, "pinned_at": fields.Datetime.now()}
             )
             changed = True
-        return {
-            "changed": changed,
-            "can_post": self.can_post,
-            "pinned_message_id": target.id if target else False,
-        }
+        base_result["changed"] = changed
+        base_result["pinned_message_id"] = target.id if target else False
+        return base_result
 
     # ------------------------------------------------------------------
     # Single-RPC dashboard snapshots & global search
@@ -2390,9 +2515,13 @@ class UniomChat(models.Model):
         fixed = 0
         direction_fixed = False
         pending_downloads = []
+        identity_synced = self.chat_type != "unknown" and bool(self.messenger_title)
         for item in history:
             if not isinstance(item, dict):
                 continue
+            if not identity_synced and isinstance(item.get("chat"), dict):
+                self._sync_identity_from_payload(item["chat"])
+                identity_synced = True
             raw_id = item.get("message_id")
             if raw_id is None:
                 continue
