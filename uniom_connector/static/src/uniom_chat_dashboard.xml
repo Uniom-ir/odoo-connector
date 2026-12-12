@@ -1333,41 +1333,76 @@
                                         </div>
                                         <div t-elif="msg.pendingMedia" class="o_uniom_attachments">
                                             <div t-if="msg.pendingMedia.isImage || msg.pendingMedia.isVideo"
-                                                 t-att-class="'o_uniom_media_preview_card ' + (msg.pendingMedia.isVideo ? 'o_is_video' : 'o_is_photo') + (msg.media_thumbnail ? ' o_has_thumb' : '') + (msg.pendingMedia.state === 'failed' ? ' o_failed' : '') + (this.isDownloadingMedia(msg.id) ? ' o_downloading' : '')"
+                                                 t-att-data-thumb-msg-id="!msg.media_thumbnail ? msg.id : undefined"
+                                                 t-att-class="'o_uniom_media_preview_card ' + (msg.pendingMedia.isVideo ? 'o_is_video' : 'o_is_photo') + (this.mediaThumbUrl(msg, true) ? ' o_has_thumb' : '') + (msg.pendingMedia.state === 'failed' ? ' o_failed' : '') + (this.isDownloadingMedia(msg.id) ? ' o_downloading' : '')"
                                                  t-att-style="this.mediaAspectStyle(msg)"
-                                                 t-on-click.stop="() => msg.pendingMedia.canDownload &amp;&amp; !this.isDownloadingMedia(msg.id) &amp;&amp; this.downloadMessageMedia(msg)"
+                                                 t-on-click.stop="() => this.openPendingMediaInLightbox(msg)"
                                                  role="button" tabindex="0"
                                                  t-att-title="msg.pendingMedia.error || msg.pendingMedia.name">
-                                                <img t-if="msg.media_thumbnail" class="o_uniom_media_preview_thumb"
-                                                     t-att-src="msg.media_thumbnail" alt="" decoding="async"/>
-                                                <div t-else="" class="o_uniom_media_preview_backdrop" aria-hidden="true"/>
+                                                <div class="o_uniom_media_preview_backdrop" aria-hidden="true"/>
+                                                <img t-if="this.mediaThumbUrl(msg, true)" class="o_uniom_media_preview_thumb o_is_clear"
+                                                     t-att-src="this.mediaThumbUrl(msg, true)" alt="" decoding="async"
+                                                     t-on-error="(ev) => this.onPendingThumbError(msg, ev)"/>
                                                 <span t-if="msg.media_duration || msg.pendingMedia.sizeLabel" class="o_uniom_media_badge">
                                                     <i class="oi" t-att-data-icon="msg.pendingMedia.isVideo ? 'videocam' : 'photo_camera'" aria-hidden="true"/>
                                                     <span t-if="msg.media_duration" dir="ltr" t-out="this.formatMediaDuration(msg.media_duration)"/>
                                                     <span t-if="msg.media_duration &amp;&amp; msg.pendingMedia.sizeLabel">·</span>
                                                     <span t-if="msg.pendingMedia.sizeLabel" t-out="msg.pendingMedia.sizeLabel"/>
                                                 </span>
-                                                <button t-if="msg.pendingMedia.canDownload" type="button"
-                                                        class="o_uniom_media_dl_circle"
-                                                        t-on-click.stop="() => this.downloadMessageMedia(msg)"
-                                                        t-att-disabled="this.isDownloadingMedia(msg.id)"
-                                                        t-att-title="msg.pendingMedia.state === 'failed' ? this.labels.retryDownload : this.labels.downloadMedia"
-                                                        t-att-aria-label="msg.pendingMedia.state === 'failed' ? this.labels.retryDownload : this.labels.downloadMedia">
-                                                    <i class="oi" t-att-class="this.isDownloadingMedia(msg.id) ? 'oi-spin' : ''"
-                                                       t-att-data-icon="this.isDownloadingMedia(msg.id) ? 'progress_activity' : (msg.pendingMedia.state === 'failed' ? 'refresh' : 'download')"
-                                                       aria-hidden="true"/>
+                                                <a t-if="msg.pendingMedia.canDownload"
+                                                   class="o_uniom_media_dl_corner"
+                                                   t-att-href="this.mediaStreamUrl(msg, true)"
+                                                   t-att-download="msg.pendingMedia.name || 'media'"
+                                                   t-on-click.stop=""
+                                                   t-att-title="this.labels.saveToDevice"
+                                                   t-att-aria-label="this.labels.saveToDevice">
+                                                    <i class="oi" data-icon="download" aria-hidden="true"/>
+                                                </a>
+                                                <button t-if="msg.pendingMedia.isVideo" type="button"
+                                                        class="o_uniom_video_play_center o_is_stream"
+                                                        t-on-click.stop="() => this.openPendingMediaInLightbox(msg)"
+                                                        t-att-title="this.labels.streamPlay"
+                                                        t-att-aria-label="this.labels.streamPlay">
+                                                    <i class="oi" data-icon="play_arrow" aria-hidden="true"/>
                                                 </button>
                                                 <span t-if="msg.pendingMedia.error" class="o_uniom_media_err_pill"
+                                                      t-on-click.stop="() => this.downloadMessageMedia(msg)"
                                                       t-out="this.labels.retryDownload"/>
+                                            </div>
+                                            <div t-elif="msg.pendingMedia.isVoice || msg.pendingMedia.isAudio"
+                                                 class="o_uniom_music_card o_uniom_pending_audio">
+                                                <button type="button" class="o_uniom_voice_play"
+                                                        t-on-click.stop="() => this.playPendingAudio(msg)"
+                                                        t-att-title="this.labels.streamPlay"
+                                                        t-att-aria-label="this.labels.streamPlay">
+                                                    <i class="oi" t-att-data-icon="this.state.voicePlayingId === ('stream-' + msg.id) ? 'pause' : 'play_arrow'" aria-hidden="true"/>
+                                                </button>
+                                                <div class="o_uniom_music_meta">
+                                                    <div class="o_uniom_music_title"><bdi dir="ltr" t-out="msg.pendingMedia.name"/></div>
+                                                    <div class="o_uniom_music_bar">
+                                                        <div class="o_uniom_music_bar_fill"
+                                                             t-att-style="'width:' + Math.round(((this.state.voiceProgress['stream-' + msg.id] || 0) * 100)) + '%'"/>
+                                                    </div>
+                                                    <div class="o_uniom_music_sub">
+                                                        <span dir="ltr" t-out="(msg.media_duration ? this.formatMediaDuration(msg.media_duration) : '') + (msg.media_duration &amp;&amp; msg.pendingMedia.sizeLabel ? ' · ' : '') + (msg.pendingMedia.sizeLabel || '')"/>
+                                                    </div>
+                                                </div>
+                                                <a t-if="msg.pendingMedia.canDownload" class="o_uniom_file_dl_btn"
+                                                   t-att-href="this.mediaStreamUrl(msg, true)"
+                                                   t-att-download="msg.pendingMedia.name || 'audio'"
+                                                   t-on-click.stop=""
+                                                   t-att-title="this.labels.saveToDevice"
+                                                   t-att-aria-label="this.labels.saveToDevice">
+                                                    <i class="oi" data-icon="download" aria-hidden="true"/>
+                                                </a>
                                             </div>
                                             <div t-else="" class="o_uniom_file o_uniom_pending_media"
                                                  t-att-class="{ o_failed: msg.pendingMedia.state === 'failed' }"
                                                  t-on-click.stop="() => msg.pendingMedia.canDownload &amp;&amp; this.downloadMessageMedia(msg)"
                                                  role="button" tabindex="0"
                                                  t-att-title="msg.pendingMedia.error || msg.pendingMedia.name">
-                                                <span t-att-class="'o_uniom_file_icon o_uniom_ext_badge ' + (msg.pendingMedia.extClass || 'o_ext_slate')">
+                                                <span t-att-class="'o_uniom_file_icon o_uniom_ext_badge o_sp_folded ' + (msg.pendingMedia.extClass || 'o_ext_slate')">
                                                     <i t-if="this.isDownloadingMedia(msg.id)" class="oi oi-spin" data-icon="progress_activity" aria-hidden="true"/>
-                                                    <i t-elif="msg.pendingMedia.isVoice || msg.pendingMedia.isAudio" class="oi" data-icon="mic" aria-hidden="true"/>
                                                     <span t-else="" class="o_uniom_ext_text" t-out="msg.pendingMedia.ext || 'FILE'"/>
                                                 </span>
                                                 <span class="o_uniom_file_meta">
@@ -1378,16 +1413,15 @@
                                                         <span t-if="msg.pendingMedia.error" class="o_uniom_media_err_hint" t-out="this.labels.retryDownload"/>
                                                     </span>
                                                 </span>
-                                                <button t-if="msg.pendingMedia.canDownload" type="button"
-                                                        class="o_uniom_file_dl_btn o_uniom_pending_dl_btn"
-                                                        t-on-click.stop="() => this.downloadMessageMedia(msg)"
-                                                        t-att-disabled="this.isDownloadingMedia(msg.id)"
-                                                        t-att-title="msg.pendingMedia.state === 'failed' ? this.labels.retryDownload : this.labels.downloadMedia"
-                                                        t-att-aria-label="msg.pendingMedia.state === 'failed' ? this.labels.retryDownload : this.labels.downloadMedia">
-                                                    <i class="oi" t-att-class="this.isDownloadingMedia(msg.id) ? 'oi-spin' : ''"
-                                                       t-att-data-icon="this.isDownloadingMedia(msg.id) ? 'progress_activity' : (msg.pendingMedia.state === 'failed' ? 'refresh' : 'download')"
-                                                       aria-hidden="true"/>
-                                                </button>
+                                                <a t-if="msg.pendingMedia.canDownload"
+                                                   class="o_uniom_file_dl_btn o_uniom_pending_dl_btn"
+                                                   t-att-href="this.mediaStreamUrl(msg, true)"
+                                                   t-att-download="msg.pendingMedia.name || 'file'"
+                                                   t-on-click.stop=""
+                                                   t-att-title="this.labels.saveToDevice"
+                                                   t-att-aria-label="this.labels.saveToDevice">
+                                                    <i class="oi" data-icon="download" aria-hidden="true"/>
+                                                </a>
                                             </div>
                                         </div>
 
@@ -1419,12 +1453,36 @@
                                             </div>
                                         </t>
                                         <t t-elif="msg.extra &amp;&amp; msg.extra.type === 'poll'">
-                                            <div class="o_uniom_card o_uniom_card_poll">
+                                            <div t-att-class="'o_uniom_card o_uniom_card_poll' + (msg.extra.isClosed ? ' o_closed' : '')">
                                                 <span class="o_uniom_card_title" dir="auto" t-out="msg.extra.question"/>
-                                                <ul t-if="msg.extra.options.length" class="o_uniom_poll_options">
-                                                    <li t-foreach="msg.extra.options" t-as="option"
-                                                        t-key="option_index" dir="auto" t-out="option"/>
-                                                </ul>
+                                                <div t-if="msg.extra.options.length" class="o_uniom_poll_options_list">
+                                                    <button t-foreach="msg.extra.options" t-as="option"
+                                                            t-key="option.idx" type="button"
+                                                            t-att-class="'o_uniom_poll_opt' + (option.chosen ? ' o_chosen' : '')"
+                                                            t-att-disabled="msg.extra.isClosed || !this.hasGatewayCap('polls_vote')"
+                                                            t-on-click.stop="() => this.hasGatewayCap('polls_vote') &amp;&amp; this.votePoll(msg, option.idx)">
+                                                        <span t-if="msg.extra.hasVoted" class="o_uniom_poll_opt_bar"
+                                                              t-att-style="'width:' + option.percent + '%'"/>
+                                                        <span class="o_uniom_poll_opt_row">
+                                                            <i t-if="option.chosen" class="oi o_uniom_poll_check" data-icon="check_circle" aria-hidden="true"/>
+                                                            <span t-else="" class="o_uniom_poll_radio" aria-hidden="true"/>
+                                                            <span class="o_uniom_poll_opt_text" dir="auto" t-out="option.text"/>
+                                                            <span t-if="msg.extra.hasVoted" class="o_uniom_poll_opt_pct" dir="ltr"
+                                                                  t-out="this.formatCountLabel(option.percent) + '%'"/>
+                                                        </span>
+                                                    </button>
+                                                </div>
+                                                <div class="o_uniom_poll_foot">
+                                                    <span class="o_uniom_poll_voters">
+                                                        <t t-if="msg.extra.isClosed" t-out="this.labels.pollClosed"/>
+                                                        <t t-if="msg.extra.isClosed &amp;&amp; msg.extra.totalVoters"> · </t>
+                                                        <t t-if="msg.extra.totalVoters" t-out="this.formatCountLabel(msg.extra.totalVoters) + ' ' + this.labels.votesLabel"/>
+                                                    </span>
+                                                    <button t-if="msg.extra.canStop &amp;&amp; this.hasGatewayCap('polls_stop')" type="button"
+                                                            class="o_uniom_poll_stop_btn"
+                                                            t-on-click.stop="() => this.stopPoll(msg)"
+                                                            t-out="this.labels.stopPoll"/>
+                                                </div>
                                             </div>
                                         </t>
                                         <t t-if="msg.showBody">
@@ -1529,6 +1587,17 @@
                                     <div t-else="" class="o_uniom_bubble_deleted">
                                         <i class="oi" data-icon="block" aria-hidden="true"/>
                                         <span t-out="this.labels.deletedMessage"/>
+                                    </div>
+
+                                    <div t-if="!msg.deleted &amp;&amp; msg.reactions &amp;&amp; msg.reactions.length" class="o_uniom_reactions_row">
+                                        <button t-foreach="msg.reactions" t-as="rx" t-key="rx.emoji"
+                                                type="button"
+                                                t-att-class="'o_uniom_reaction_pill' + (rx.chosen ? ' o_chosen' : '')"
+                                                t-on-click.stop="() => this.reactToMessage(msg, rx.emoji)">
+                                            <span class="o_uniom_rx_emoji" t-out="rx.emoji"/>
+                                            <span t-if="rx.count > 0" class="o_uniom_rx_count" dir="ltr"
+                                                  t-out="this.formatCountLabel(rx.count)"/>
+                                        </button>
                                     </div>
 
                                     <div t-if="!this.isServiceMessage(msg)" class="o_uniom_bubble_meta">
@@ -2128,14 +2197,13 @@
                                 </span>
                             </t>
                             <t t-else="">
-                                <img t-if="item.message.media_thumbnail"
-                                     class="o_is_blurred"
-                                     t-att-src="item.message.media_thumbnail"
-                                     alt="" loading="lazy" decoding="async"/>
+                                <img t-if="this.mediaThumbUrl(item.message)"
+                                     t-att-src="this.mediaThumbUrl(item.message)"
+                                     alt="" loading="lazy" decoding="async"
+                                     t-on-error="(ev) => this.onPendingThumbError(item.message, ev)"/>
                                 <span class="o_uniom_profile_media_pending">
                                     <i class="oi"
-                                       t-att-class="this.isDownloadingMedia(item.message.id) ? 'oi-spin' : ''"
-                                       t-att-data-icon="this.isDownloadingMedia(item.message.id) ? 'progress_activity' : 'download'"
+                                       t-att-data-icon="(item.pendingMedia &amp;&amp; item.pendingMedia.isVideo) ? 'play_arrow' : 'fullscreen'"
                                        aria-hidden="true"/>
                                 </span>
                                 <span t-if="item.pendingMedia &amp;&amp; item.pendingMedia.isVideo"
@@ -2291,6 +2359,13 @@
         <div t-if="this.state.menu" class="o_uniom_msg_menu" t-att-style="this.menuStyle()"
              role="menu" t-att-aria-label="this.labels.messageMenu"
              t-on-click="(ev) => ev.stopPropagation()">
+            <div t-if="this.hasGatewayCap('reactions') &amp;&amp; this.state.menu.message &amp;&amp; !this.state.menu.message.deleted &amp;&amp; this.state.menu.message.uniom_message_id"
+                 class="o_uniom_menu_reactions">
+                <button t-foreach="this.quickReactions" t-as="em" t-key="em"
+                        type="button" class="o_uniom_menu_rx_btn"
+                        t-on-click="() => this.reactToMessage(this.state.menu.message, em)"
+                        t-out="em"/>
+            </div>
             <button t-if="this.state.menu.canReply" type="button" class="o_uniom_msg_menu_item"
                     role="menuitem" t-on-click="this.replyFromMenu">
                 <i class="oi" data-icon="reply" aria-hidden="true"/>
@@ -2706,6 +2781,12 @@
                            t-att-value="this.state.forward.comment || ''"
                            t-on-input="this.onForwardComment"
                            t-att-placeholder="this.labels.forwardCommentPlaceholder"/>
+                    <label t-if="this.hasGatewayCap('copy_message')" class="o_uniom_forward_hide_sender">
+                        <input type="checkbox"
+                               t-att-checked="!!this.state.forward.hideSender"
+                               t-on-change="this.toggleForwardHideSender"/>
+                        <span t-out="this.labels.hideSenderName"/>
+                    </label>
                 </div>
                 <div class="o_uniom_forward_footer">
                     <span t-if="this.state.forward.selected.length"

@@ -6763,3 +6763,33 @@ msgstr "ارسال %s فایل"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Cancel upload"
 msgstr "لغو بارگذاری"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Hide sender name"
+msgstr "مخفی کردن نام فرستنده"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Stop poll"
+msgstr "بستن نظرسنجی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Final results"
+msgstr "نتیجه نهایی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "votes"
+msgstr "رأی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Save to device"
+msgstr "ذخیره در دستگاه"

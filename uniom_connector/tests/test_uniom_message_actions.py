@@ -775,6 +775,143 @@ class TestMessageActions(UniomTestCase):
         row = next(r for r in page["messages"] if r["id"] == msg.id)
         self.assertEqual(row["parse_mode"], "HTML")
 
+    def test_wave3a_reactions_polls_copy_batch_delete_and_caps(self):
+        """Wave 3A endpoints (reactions, polls, copyMessage, deleteMessages, invite links, caps) work & degrade safely."""
+        from ..controllers.media import _parse_single_range
+
+        self.assertEqual(_parse_single_range("bytes=0-99", 500), (0, 99))
+        self.assertEqual(_parse_single_range("bytes=450-", 500), (450, 499))
+        self.assertEqual(_parse_single_range("bytes=-50", 500), (450, 499))
+        self.assertEqual(_parse_single_range("bytes=600-700", 500), "invalid")
+
+        # Default capabilities in test mode stay conservative (safe for older public Uniom)
+        caps = self.connection._get_gateway_capabilities()
+        self.assertFalse(caps["reactions"])
+        self.assertFalse(caps["range_streaming"])
+
+        chat = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "wave3a-chat-1",
+                "messenger_title": "Wave3A Group",
+                "chat_type": "group",
+            }
+        )
+        msg1 = self.env["uniom.message"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": chat.chat_id,
+                "chat_session_id": chat.id,
+                "direction": "out",
+                "state": "sent",
+                "message_kind": "poll",
+                "uniom_message_id": "9101",
+                "poll_id": "poll-9101",
+                "poll_question": "Best messenger?",
+                "poll_options_json": json.dumps(["Bale", "Rubika"]),
+            }
+        )
+        msg2 = self.env["uniom.message"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": chat.chat_id,
+                "chat_session_id": chat.id,
+                "direction": "out",
+                "state": "sent",
+                "message_kind": "text",
+                "uniom_message_id": "9102",
+                "body": "Second message",
+            }
+        )
+
+        calls = []
+
+        def fake_call(method, payload=None, files=None, timeout=None, idempotency_key=None):
+            calls.append((method, payload or {}, idempotency_key))
+            if method == "setMessageReaction":
+                return True
+            if method == "votePoll":
+                return {
+                    "options": [
+                        {"text": "Bale", "voter_count": 1},
+                        {"text": "Rubika", "voter_count": 0},
+                    ],
+                    "total_voter_count": 1,
+                }
+            if method == "stopPoll":
+                return {"is_closed": True}
+            if method == "copyMessage":
+                return {"message_id": 9201}
+            if method == "deleteMessages":
+                return True
+            if method == "deleteChatPhoto":
+                return True
+            if method == "revokeChatInviteLink":
+                return {"invite_link": "https://t.me/+revoked"}
+            return {}
+
+        with patch.object(type(self.connection), "_call", side_effect=fake_call):
+            rx = msg1.action_set_reaction("❤️")
+            self.assertEqual(rx["reactions"], [{"emoji": "❤️", "count": 1, "chosen": True}])
+            # Toggle off clears reaction
+            rx2 = msg1.action_set_reaction("❤️")
+            self.assertEqual(rx2["reactions"], [])
+
+            voted = msg1.action_vote_poll(0)
+            self.assertEqual(voted["total_voters"], 1)
+            self.assertTrue(voted["options"][0]["chosen"])
+
+            stopped = msg1.action_stop_poll()
+            self.assertTrue(stopped["is_closed"])
+            self.assertTrue(msg1.poll_is_closed)
+
+            # Copy without sender attribution uses copyMessage
+            msg2.action_forward([chat.id], hide_sender=True)
+            self.assertTrue(any(m == "copyMessage" for m, _, _ in calls))
+
+            # Batch delete (>=2 messages) uses deleteMessages in 1 gateway call
+            (msg1 | msg2).action_delete_from_messenger()
+            self.assertTrue(any(m == "deleteMessages" for m, _, _ in calls))
+            self.assertTrue(msg1.deleted_on_messenger and msg2.deleted_on_messenger)
+
+            # deleteChatPhoto & revokeChatInviteLink
+            chat.action_delete_chat_photo()
+            chat.sudo().write({"invite_link": "https://t.me/+old"})
+            rev = chat.action_manage_invite_link("revoke")
+            self.assertTrue(rev["ok"])
+            self.assertFalse(chat.invite_link)
+
+        # Inbound message_reaction & poll updates
+        self.connection._process_inbound_update(
+            {
+                "update_id": 99001,
+                "message_reaction": {
+                    "chat": {"id": chat.chat_id},
+                    "message_id": 9102,
+                    "old_reaction": [],
+                    "new_reaction": [{"type": "emoji", "emoji": "🔥"}],
+                },
+            }
+        )
+        self.assertIn("🔥", msg2.reactions_json or "")
+        self.connection._process_inbound_update(
+            {
+                "update_id": 99002,
+                "poll": {
+                    "id": "poll-9101",
+                    "question": "Best messenger?",
+                    "total_voter_count": 3,
+                    "is_closed": True,
+                    "options": [
+                        {"text": "Bale", "voter_count": 2},
+                        {"text": "Rubika", "voter_count": 1},
+                    ],
+                },
+            }
+        )
+        self.assertEqual(msg1.poll_total_voters, 3)
+
+
 
 
 

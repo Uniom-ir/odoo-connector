@@ -228,6 +228,13 @@ class UniomMessage(models.Model):
     contact_phone = fields.Char(copy=False)
     poll_question = fields.Char(copy=False)
     poll_options_json = fields.Text(copy=False)
+    poll_id = fields.Char(copy=False)
+    poll_is_closed = fields.Boolean(default=False, copy=False)
+    poll_total_voters = fields.Integer(default=0, copy=False)
+    reactions_json = fields.Text(
+        copy=False,
+        help="JSON list of emoji reactions on this message: [{emoji, count, chosen}].",
+    )
     error_message = fields.Text(copy=False)
     retry_count = fields.Integer(default=0, copy=False)
     next_attempt = fields.Datetime(
@@ -243,6 +250,11 @@ class UniomMessage(models.Model):
         copy=False,
         help="Gateway file_id kept so missing or large attachments can be downloaded on demand.",
     )
+    media_file_path = fields.Char(
+        copy=False,
+        help="Cached gateway file_path from getFile for fast HTTP Range streaming.",
+    )
+    media_file_path_at = fields.Datetime(copy=False)
     media_file_name = fields.Char(copy=False)
     media_file_size = fields.Integer(copy=False)
     media_mime_type = fields.Char(copy=False)
@@ -651,6 +663,7 @@ class UniomMessage(models.Model):
                 reply_payload["reply_to_message_id"] = reply_id
         extra_no_parse = self._extra_send_payload(allow_parse_mode=False)
         extra_with_parse = self._extra_send_payload(allow_parse_mode=True)
+        idem_key = f"odoo-uniom-msg-{self.id}"
         message_kind = self.message_kind or "text"
         if message_kind == "location":
             result = connection._call(
@@ -662,6 +675,7 @@ class UniomMessage(models.Model):
                     **reply_payload,
                     **extra_no_parse,
                 },
+                idempotency_key=idem_key,
             )
         elif message_kind == "contact":
             result = connection._call(
@@ -673,6 +687,7 @@ class UniomMessage(models.Model):
                     **reply_payload,
                     **extra_no_parse,
                 },
+                idempotency_key=idem_key,
             )
         elif message_kind == "poll":
             try:
@@ -688,6 +703,7 @@ class UniomMessage(models.Model):
                     **reply_payload,
                     **extra_no_parse,
                 },
+                idempotency_key=idem_key,
             )
         elif message_kind == "voice" and attachment:
             voice_payload = {"chat_id": self.chat_id, **reply_payload, **extra_no_parse}
@@ -710,6 +726,7 @@ class UniomMessage(models.Model):
                         attachment.mimetype or "audio/webm",
                     )
                 },
+                idempotency_key=idem_key,
             )
         elif message_kind == "sticker" and attachment:
             result = connection._call(
@@ -722,6 +739,7 @@ class UniomMessage(models.Model):
                         attachment.mimetype or "image/webp",
                     )
                 },
+                idempotency_key=idem_key,
             )
         elif attachment:
             mimetype = (attachment.mimetype or "").lower().split(";")[0].strip()
@@ -760,6 +778,7 @@ class UniomMessage(models.Model):
                         attachment.mimetype or "application/octet-stream",
                     )
                 },
+                idempotency_key=idem_key,
             )
         else:
             send_text = self.body or ""
@@ -774,7 +793,9 @@ class UniomMessage(models.Model):
                     send_text, self.entities_json
                 )
             try:
-                result = connection._call("sendMessage", payload=text_payload)
+                result = connection._call(
+                    "sendMessage", payload=text_payload, idempotency_key=idem_key
+                )
             except UniomAPIError as error:
                 if (
                     self.parse_mode
@@ -787,7 +808,11 @@ class UniomMessage(models.Model):
                         **reply_payload,
                         **extra_no_parse,
                     }
-                    result = connection._call("sendMessage", payload=fallback_payload)
+                    result = connection._call(
+                        "sendMessage",
+                        payload=fallback_payload,
+                        idempotency_key=f"{idem_key}-plain",
+                    )
                 else:
                     raise
         gateway_message_id = (result or {}).get("message_id")
@@ -1296,8 +1321,8 @@ class UniomMessage(models.Model):
             "media_duration": self.media_duration or 0,
         }
 
-    def action_forward(self, chat_ids, comment=None):
-        """Copy this message into one or more conversations (client RPC)."""
+    def action_forward(self, chat_ids, comment=None, hide_sender=False):
+        """Forward (or copy without sender attribution) this message into one or more conversations."""
         self.ensure_one()
         if self.deleted_on_messenger:
             raise UserError(_("This message was deleted."))
@@ -1315,10 +1340,14 @@ class UniomMessage(models.Model):
                 source_attachment = self.attachment_id or self.attachment_ids[:1]
         comment_text = (comment or "").strip()
         forward_origin_label = (
-            self.forward_from_name
-            or self.sender_name
-            or (self.chat_session_id.display_name if self.direction == "in" else self.env.user.name)
-            or False
+            False
+            if hide_sender
+            else (
+                self.forward_from_name
+                or self.sender_name
+                or (self.chat_session_id.display_name if self.direction == "in" else self.env.user.name)
+                or False
+            )
         )
         for chat in targets:
             if not chat.connection_id or not chat.chat_id:
@@ -1330,9 +1359,10 @@ class UniomMessage(models.Model):
                     msg_id_val = int(self.uniom_message_id)
                 except (TypeError, ValueError):
                     msg_id_val = self.uniom_message_id
+                gw_method = "copyMessage" if hide_sender else "forwardMessage"
                 try:
                     result = chat.connection_id.sudo()._call(
-                        "forwardMessage",
+                        gw_method,
                         {
                             "chat_id": chat.chat_id,
                             "from_chat_id": self.chat_id,
@@ -1649,13 +1679,38 @@ class UniomMessage(models.Model):
         return any_changed
 
     def action_delete_from_messenger(self, raise_on_error=False):
-        """Delete sent messages via deleteMessage."""
-        # direction guard: inbound rows carry gateway ids too, but only our
-        # own messages may ever be deleted from the messenger
+        """Delete sent messages via batch deleteMessages (fallback: per-message deleteMessage)."""
         targets = self.filtered(
             lambda m: m.direction == "out" and m.uniom_message_id and m.state == "sent"
         )
+        groups = {}
         for message in targets:
+            key = (message.connection_id.id, message.chat_id)
+            groups.setdefault(key, []).append(message)
+
+        remaining = self.env["uniom.message"]
+        for (_conn_id, chat_id), group in groups.items():
+            if len(group) >= 2:
+                msg_ids = []
+                for m in group:
+                    try:
+                        msg_ids.append(int(m.uniom_message_id))
+                    except (TypeError, ValueError):
+                        msg_ids.append(m.uniom_message_id)
+                try:
+                    group[0].connection_id.sudo()._call(
+                        "deleteMessages",
+                        {"chat_id": chat_id, "message_ids": msg_ids},
+                    )
+                    for m in group:
+                        m._backend_write({"deleted_on_messenger": True})
+                    continue
+                except Exception:  # noqa: BLE001 - fall back to per-message deleteMessage
+                    pass
+            for m in group:
+                remaining |= m
+
+        for message in remaining:
             try:
                 message.connection_id.sudo()._call(
                     "deleteMessage",
@@ -1688,3 +1743,163 @@ class UniomMessage(models.Model):
                     "Uniom: deleteMessage failed for %s", message.id, exc_info=True
                 )
         return True
+
+    def action_set_reaction(self, emoji=""):
+        """Set or toggle an emoji reaction via Wave 3A setMessageReaction."""
+        self.ensure_one()
+        if not self.connection_id or not self.chat_id or not self.uniom_message_id:
+            raise UserError(_("This message cannot receive reactions yet."))
+        try:
+            msg_id_val = int(self.uniom_message_id)
+        except (TypeError, ValueError):
+            msg_id_val = self.uniom_message_id
+        existing = []
+        try:
+            existing = json.loads(self.reactions_json or "[]")
+        except (TypeError, ValueError):
+            existing = []
+        emoji = (emoji or "").strip()
+        already_chosen = any(
+            isinstance(r, dict) and r.get("emoji") == emoji and r.get("chosen")
+            for r in existing
+        )
+        clear = not emoji or already_chosen
+        payload = {
+            "chat_id": self.chat_id,
+            "message_id": msg_id_val,
+            "reaction": [] if clear else [{"type": "emoji", "emoji": emoji}],
+        }
+        try:
+            self.connection_id.sudo()._call("setMessageReaction", payload, timeout=(5, 12))
+        except UniomAPIError as error:
+            raise UserError(
+                self.connection_id.sudo()._friendly_gateway_error(error)
+            ) from error
+
+        updated = []
+        found = False
+        for item in existing:
+            if not isinstance(item, dict) or not item.get("emoji"):
+                continue
+            em = item["emoji"]
+            cnt = int(item.get("count") or 1)
+            was_chosen = bool(item.get("chosen"))
+            if was_chosen and (clear or em != emoji):
+                cnt = max(0, cnt - 1)
+                was_chosen = False
+            if not clear and em == emoji:
+                found = True
+                if not was_chosen:
+                    cnt += 1
+                    was_chosen = True
+            if cnt > 0:
+                updated.append({"emoji": em, "count": cnt, "chosen": was_chosen})
+        if not clear and not found:
+            updated.append({"emoji": emoji, "count": 1, "chosen": True})
+        self._backend_write({"reactions_json": json.dumps(updated, ensure_ascii=False)})
+        return {"ok": True, "reactions": updated}
+
+    def action_vote_poll(self, option_index):
+        """Cast a vote on a poll message via Wave 3A votePoll."""
+        self.ensure_one()
+        if not self.connection_id or not self.chat_id or not self.uniom_message_id:
+            raise UserError(_("This poll cannot be voted on right now."))
+        if self.poll_is_closed:
+            raise UserError(_("This poll is already closed."))
+        try:
+            idx = int(option_index)
+        except (TypeError, ValueError) as exc:
+            raise UserError(_("Invalid poll option.")) from exc
+        try:
+            msg_id_val = int(self.uniom_message_id)
+        except (TypeError, ValueError):
+            msg_id_val = self.uniom_message_id
+        payload = {
+            "chat_id": self.chat_id,
+            "message_id": msg_id_val,
+            "option_ids": [idx],
+        }
+        if self.poll_id:
+            payload["poll_id"] = self.poll_id
+        try:
+            res = self.connection_id.sudo()._call("votePoll", payload, timeout=(5, 15)) or {}
+        except UniomAPIError as error:
+            raise UserError(
+                self.connection_id.sudo()._friendly_gateway_error(error)
+            ) from error
+
+        poll_obj = (
+            res.get("poll")
+            if isinstance(res, dict) and isinstance(res.get("poll"), dict)
+            else (res if isinstance(res, dict) and res.get("options") else None)
+        )
+        if poll_obj and isinstance(poll_obj.get("options"), list):
+            new_opts = [
+                {
+                    "text": str(o.get("text") or ""),
+                    "voter_count": int(o.get("voter_count") or 0),
+                    "chosen": i == idx,
+                }
+                for i, o in enumerate(poll_obj["options"])
+                if isinstance(o, dict)
+            ]
+            total_v = int(
+                poll_obj.get("total_voter_count")
+                or sum(o["voter_count"] for o in new_opts)
+            )
+            self._backend_write(
+                {
+                    "poll_options_json": json.dumps(new_opts, ensure_ascii=False),
+                    "poll_total_voters": total_v,
+                    "poll_is_closed": bool(poll_obj.get("is_closed")),
+                }
+            )
+            return {"ok": True, "options": new_opts, "total_voters": total_v}
+
+        try:
+            raw_opts = json.loads(self.poll_options_json or "[]")
+        except (TypeError, ValueError):
+            raw_opts = []
+        new_opts = []
+        for i, opt in enumerate(raw_opts):
+            if isinstance(opt, dict):
+                item = {
+                    "text": str(opt.get("text") or ""),
+                    "voter_count": int(opt.get("voter_count") or 0),
+                    "chosen": bool(opt.get("chosen")),
+                }
+            else:
+                item = {"text": str(opt), "voter_count": 0, "chosen": False}
+            if i == idx and not item["chosen"]:
+                item["voter_count"] += 1
+                item["chosen"] = True
+            new_opts.append(item)
+        total_v = max(self.poll_total_voters or 0, sum(o["voter_count"] for o in new_opts))
+        self._backend_write(
+            {
+                "poll_options_json": json.dumps(new_opts, ensure_ascii=False),
+                "poll_total_voters": total_v,
+            }
+        )
+        return {"ok": True, "options": new_opts, "total_voters": total_v}
+
+    def action_stop_poll(self):
+        """Close an active poll via Wave 3A stopPoll."""
+        self.ensure_one()
+        if not self.connection_id or not self.chat_id or not self.uniom_message_id:
+            raise UserError(_("This poll cannot be stopped right now."))
+        try:
+            msg_id_val = int(self.uniom_message_id)
+        except (TypeError, ValueError):
+            msg_id_val = self.uniom_message_id
+        payload = {"chat_id": self.chat_id, "message_id": msg_id_val}
+        if self.poll_id:
+            payload["poll_id"] = self.poll_id
+        try:
+            self.connection_id.sudo()._call("stopPoll", payload, timeout=(5, 15))
+        except UniomAPIError as error:
+            raise UserError(
+                self.connection_id.sudo()._friendly_gateway_error(error)
+            ) from error
+        self._backend_write({"poll_is_closed": True})
+        return {"ok": True, "is_closed": True}

@@ -15,7 +15,7 @@ import secrets
 import shutil
 import subprocess
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 from psycopg2 import IntegrityError
@@ -193,6 +193,17 @@ class UniomConnection(models.Model):
         copy=False,
         help="State reported for the linked messenger credential.",
     )
+    gateway_version = fields.Char(
+        readonly=True,
+        copy=False,
+        help="Detected Uniom gateway version from /openapi.json.",
+    )
+    gateway_capabilities_json = fields.Text(
+        readonly=True,
+        copy=False,
+        help="Cached JSON capability flags detected from the connected Uniom gateway.",
+    )
+    gateway_caps_checked_at = fields.Datetime(readonly=True, copy=False)
     webhook_secret = fields.Char(
         copy=False,
         default=lambda self: secrets.token_hex(16),
@@ -337,7 +348,7 @@ class UniomConnection(models.Model):
             text = text.replace("bot" + self.api_key, "bot***")
         return text
 
-    def _call(self, method, payload=None, files=None, timeout=None):
+    def _call(self, method, payload=None, files=None, timeout=None, idempotency_key=None):
         """POST one Bot API method and return its ``result``.
 
         The full target URL is validated right before the request (scheme,
@@ -352,6 +363,7 @@ class UniomConnection(models.Model):
             raise UserError(_("The connection '%s' has no API key.", self.name))
         url = self._build_endpoint(method)
         req_timeout = timeout or REQUEST_TIMEOUT
+        req_headers = {"Idempotency-Key": str(idempotency_key)} if idempotency_key else None
         try:
             validate_public_http_url(url)
         except ValidationError as error:
@@ -359,6 +371,7 @@ class UniomConnection(models.Model):
             # redact before it reaches toasts/logs visible to non-managers
             raise ValidationError(self._safe_error(error)) from None
         try:
+            extra_kw = {"headers": req_headers} if req_headers else {}
             if files:
                 # multipart fields are strings; structured fields (album
                 # media arrays, poll options) must be JSON-encoded
@@ -373,12 +386,21 @@ class UniomConnection(models.Model):
                 }
                 response = _request(
                     "POST",
-                    url, data=form, files=files, timeout=req_timeout, allow_redirects=False
+                    url,
+                    data=form,
+                    files=files,
+                    timeout=req_timeout,
+                    allow_redirects=False,
+                    **extra_kw,
                 )
             else:
                 response = _request(
                     "POST",
-                    url, json=payload or {}, timeout=req_timeout, allow_redirects=False
+                    url,
+                    json=payload or {},
+                    timeout=req_timeout,
+                    allow_redirects=False,
+                    **extra_kw,
                 )
         except requests.ReadTimeout as error:
             _logger.warning(
@@ -1048,6 +1070,102 @@ class UniomConnection(models.Model):
                     row.chat_session_id._recompute_last_message()
             return bool(rows)
 
+        # Wave 3A: inbound message_reaction updates
+        reaction_payload = update.get("message_reaction")
+        if isinstance(reaction_payload, dict):
+            rx_chat_obj = reaction_payload.get("chat") or {}
+            rx_chat_raw = str(
+                (rx_chat_obj.get("id") if isinstance(rx_chat_obj, dict) else None)
+                or reaction_payload.get("chat_id")
+                or ""
+            )
+            rx_chat = canonicalize_chat_id(rx_chat_raw) or rx_chat_raw
+            rx_msg_id = reaction_payload.get("message_id")
+            if rx_chat and rx_msg_id is not None:
+                row = self.env["uniom.message"].search(
+                    [
+                        ("connection_id", "=", self.id),
+                        ("chat_id", "=", rx_chat),
+                        ("uniom_message_id", "=", str(rx_msg_id)),
+                    ],
+                    limit=1,
+                )
+                if row:
+                    new_rx = reaction_payload.get("new_reaction") or []
+                    old_rx = reaction_payload.get("old_reaction") or []
+                    existing = []
+                    try:
+                        existing = json.loads(row.reactions_json or "[]")
+                    except (TypeError, ValueError):
+                        existing = []
+                    counts = {
+                        item["emoji"]: {
+                            "emoji": item["emoji"],
+                            "count": int(item.get("count") or 1),
+                            "chosen": bool(item.get("chosen")),
+                        }
+                        for item in existing
+                        if isinstance(item, dict) and item.get("emoji")
+                    }
+                    def _rx_emojis(arr):
+                        out = []
+                        for r in arr if isinstance(arr, list) else []:
+                            if isinstance(r, str) and r:
+                                out.append(r)
+                            elif isinstance(r, dict) and r.get("emoji"):
+                                out.append(str(r["emoji"]))
+                        return out
+                    for em in _rx_emojis(old_rx):
+                        if em in counts:
+                            counts[em]["count"] = max(0, counts[em]["count"] - 1)
+                            if counts[em]["count"] == 0:
+                                counts.pop(em, None)
+                    for em in _rx_emojis(new_rx):
+                        if em in counts:
+                            counts[em]["count"] += 1
+                        else:
+                            counts[em] = {"emoji": em, "count": 1, "chosen": False}
+                    row._backend_write(
+                        {"reactions_json": json.dumps(list(counts.values()), ensure_ascii=False)}
+                    )
+                    row._notify_bus()
+                    return True
+            return False
+
+        # Wave 3A: inbound poll state updates
+        poll_payload = update.get("poll")
+        if isinstance(poll_payload, dict) and poll_payload.get("id"):
+            row = self.env["uniom.message"].search(
+                [
+                    ("connection_id", "=", self.id),
+                    ("poll_id", "=", str(poll_payload["id"])),
+                ],
+                limit=1,
+            )
+            if row:
+                upd = {
+                    "poll_is_closed": bool(poll_payload.get("is_closed")),
+                    "poll_total_voters": int(poll_payload.get("total_voter_count") or 0),
+                }
+                if poll_payload.get("question"):
+                    upd["poll_question"] = str(poll_payload["question"])
+                opts = poll_payload.get("options") or []
+                if isinstance(opts, list) and opts:
+                    cleaned_opts = [
+                        {
+                            "text": str(o.get("text") or ""),
+                            "voter_count": int(o.get("voter_count") or 0),
+                        }
+                        if isinstance(o, dict)
+                        else {"text": str(o), "voter_count": 0}
+                        for o in opts
+                    ]
+                    upd["poll_options_json"] = json.dumps(cleaned_opts, ensure_ascii=False)
+                row._backend_write(upd)
+                row._notify_bus()
+                return True
+            return False
+
         edited, message = self._extract_update_message(update)
         if not message:
             return False
@@ -1421,17 +1539,62 @@ class UniomConnection(models.Model):
         elif kind == "poll":
             poll = message.get("poll") or {}
             if isinstance(poll, dict):
+                if poll.get("id"):
+                    values["poll_id"] = str(poll["id"])
+                if "is_closed" in poll:
+                    values["poll_is_closed"] = bool(poll.get("is_closed"))
+                if poll.get("total_voter_count") is not None:
+                    try:
+                        values["poll_total_voters"] = int(poll.get("total_voter_count") or 0)
+                    except (TypeError, ValueError):
+                        pass
                 if poll.get("question"):
                     values["poll_question"] = str(poll["question"])
                 options = poll.get("options") or []
                 if isinstance(options, list) and options:
-                    cleaned = [
-                        (opt.get("text") if isinstance(opt, dict) else str(opt))
+                    has_counts = any(
+                        isinstance(opt, dict) and opt.get("voter_count") is not None
                         for opt in options
-                    ]
-                    cleaned = [c for c in cleaned if c]
+                    )
+                    if has_counts:
+                        cleaned = [
+                            {
+                                "text": str(opt.get("text") or ""),
+                                "voter_count": int(opt.get("voter_count") or 0),
+                            }
+                            for opt in options
+                            if isinstance(opt, dict) and opt.get("text")
+                        ]
+                    else:
+                        cleaned = [
+                            (opt.get("text") if isinstance(opt, dict) else str(opt))
+                            for opt in options
+                        ]
+                        cleaned = [c for c in cleaned if c]
                     if cleaned:
                         values["poll_options_json"] = json.dumps(cleaned, ensure_ascii=False)
+        raw_reactions = message.get("reactions") or message.get("reaction")
+        if isinstance(raw_reactions, list) and raw_reactions:
+            rx_list = []
+            for item in raw_reactions:
+                if isinstance(item, dict):
+                    em = item.get("emoji") or (
+                        item.get("type", {}).get("emoji")
+                        if isinstance(item.get("type"), dict)
+                        else None
+                    )
+                    if em:
+                        rx_list.append(
+                            {
+                                "emoji": str(em),
+                                "count": int(item.get("count") or item.get("total_count") or 1),
+                                "chosen": bool(item.get("chosen") or item.get("is_chosen")),
+                            }
+                        )
+                elif isinstance(item, str) and item:
+                    rx_list.append({"emoji": item, "count": 1, "chosen": False})
+            if rx_list:
+                values["reactions_json"] = json.dumps(rx_list, ensure_ascii=False)
 
     @staticmethod
     def _normalize_inline_thumbnail(raw_value):
@@ -1709,6 +1872,94 @@ class UniomConnection(models.Model):
         if base.endswith("/bot"):
             base = base[:-4].rstrip("/")
         return base
+
+    def _get_gateway_capabilities(self, force=False):
+        """Auto-detect Wave 3A / Bot API capabilities from the connected gateway.
+
+        Cached in ``gateway_capabilities_json`` for 6 hours so older public
+        Uniom servers (e.g. 0.41.294) and newer Wave 3A servers (0.41.305+)
+        both work seamlessly without broken controls or 404s.
+        """
+        self.ensure_one()
+        defaults = {
+            "version": self.gateway_version or "",
+            "range_streaming": False,
+            "reactions": False,
+            "polls_vote": False,
+            "polls_stop": False,
+            "resolve_username": False,
+            "chat_avatars": False,
+            "copy_message": False,
+            "delete_messages": False,
+            "delete_chat_photo": False,
+            "invite_links": False,
+        }
+        now = fields.Datetime.now()
+        cached = None
+        if self.gateway_capabilities_json:
+            try:
+                parsed = json.loads(self.gateway_capabilities_json)
+                if isinstance(parsed, dict):
+                    cached = {**defaults, **parsed}
+            except (TypeError, ValueError):
+                cached = None
+        fresh = (
+            cached is not None
+            and not force
+            and self.gateway_caps_checked_at
+            and (now - self.gateway_caps_checked_at) < timedelta(hours=6)
+        )
+        if fresh:
+            return cached
+        # Never perform unmocked external HTTP probes inside unit tests
+        from odoo.tools import config as odoo_config  # noqa: PLC0415
+
+        if odoo_config.get("test_enable"):
+            return cached or defaults
+
+        base = self._file_download_base_url()
+        openapi_url = f"{base}/openapi.json"
+        try:
+            validate_public_http_url(openapi_url)
+            resp = _request("GET", openapi_url, timeout=(2, 3), allow_redirects=False)
+            with resp:
+                if resp.status_code == 200:
+                    spec = resp.json() or {}
+                    paths = spec.get("paths") or {}
+                    info = spec.get("info") or {}
+                    file_route = paths.get("/file/bot{token}/{file_path}") or {}
+                    caps = {
+                        "version": str(info.get("version") or ""),
+                        "range_streaming": (
+                            "head" in file_route or "/bot{token}/resolveUsername" in paths
+                        ),
+                        "reactions": "/bot{token}/setMessageReaction" in paths,
+                        "polls_vote": "/bot{token}/votePoll" in paths,
+                        "polls_stop": "/bot{token}/stopPoll" in paths,
+                        "resolve_username": "/bot{token}/resolveUsername" in paths,
+                        "chat_avatars": "/bot{token}/getChatAvatars" in paths,
+                        "copy_message": "/bot{token}/copyMessage" in paths,
+                        "delete_messages": "/bot{token}/deleteMessages" in paths,
+                        "delete_chat_photo": "/bot{token}/deleteChatPhoto" in paths,
+                        "invite_links": "/bot{token}/revokeChatInviteLink" in paths,
+                    }
+                    try:
+                        with self.env.cr.savepoint():
+                            self.sudo().write(
+                                {
+                                    "gateway_version": caps["version"] or False,
+                                    "gateway_capabilities_json": json.dumps(caps),
+                                    "gateway_caps_checked_at": now,
+                                }
+                            )
+                    except Exception:  # noqa: BLE001 - concurrent lock harmless
+                        pass
+                    return caps
+        except Exception:  # noqa: BLE001 - gateway offline or /openapi.json disabled
+            _logger.debug(
+                "Uniom capability probe skipped for connection %s", self.id, exc_info=True
+            )
+        return cached or defaults
 
     def _download_file_bytes(self, file_id, timeout=None):
         """getFile + stream the bytes, returning them (profile photos)."""

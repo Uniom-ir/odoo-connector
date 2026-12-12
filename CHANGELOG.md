@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.32 (2026-12-12)
+
+* Version-Adaptive Media Streaming, Real Video Thumbnails & New Gateway Capabilities: added an authenticated HTTP `Range` / `HEAD` / `206 Partial Content` streaming proxy (`/uniom/media/<id>`) and viewport-prioritized real video/photo frame thumbnail endpoint (`/uniom/media/<id>/thumb`) with automatic fallback for older gateways; upgraded pending video, photo, and voice/audio cards with crisp real thumbnails, instant Play (`▶`) streaming inside the Lightbox/audio player, and direct Save-to-Device (`↓`) buttons; added automatic gateway capability detection (`_get_gateway_capabilities`) so `Idempotency-Key` retries, `resolveUsername`, `getChatAvatars`, `setMessageReaction` + inbound `message_reaction` updates, interactive `votePoll`/`stopPoll` + inbound `poll` updates, `copyMessage` (Hide sender name), batch `deleteMessages`, `deleteChatPhoto`, and `create/edit/revokeChatInviteLink` unlock automatically on compatible Uniom gateways while degrading cleanly on older public gateway versions.
+
 ## 20.0.1.2.31 (2026-12-12)
 
 * RTL/LTR Template Editor Fix & Persian Placeholder Translations: replaced the `position-absolute end-0` button layout in `UniomVariablesTextField` with a full-width flexbox toolbar (`.o_uniom_variables_bar`) and `top`-positioned tooltip so the `+ variable` / `+ متغیر` button stays cleanly inside the form sheet without clipping off the right edge in RTL (`fa_IR`) or overlapping body text in LTR (`en_US`); scoped `.o_uniom_bidi_body` `unicode-bidi: plaintext` strictly to text inputs/paragraphs; translated remaining English template placeholders in `fa_IR.po`.

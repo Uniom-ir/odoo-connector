@@ -7445,6 +7445,293 @@
             color: #a99bf0;
         }
     }
+
+    // ------------------------------------------------------------------
+    // Wave 3A: Real Video/Photo Thumbnails, Streaming Play + Corner Download,
+    // Interactive Polls, and Emoji Reactions
+    // ------------------------------------------------------------------
+    .o_uniom_media_preview_card {
+        .o_uniom_media_preview_thumb.o_is_clear {
+            position: absolute;
+            inset: 0;
+            inline-size: 100%;
+            block-size: 100%;
+            object-fit: cover;
+            filter: none !important;
+            transform: none !important;
+            z-index: 1;
+        }
+
+        .o_uniom_media_badge {
+            z-index: 3;
+        }
+
+        .o_uniom_media_dl_corner {
+            position: absolute;
+            inset-block-start: 0.55rem;
+            inset-inline-end: 0.55rem;
+            z-index: 4;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            inline-size: 2.1rem;
+            block-size: 2.1rem;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.48);
+            color: #ffffff;
+            text-decoration: none;
+            backdrop-filter: blur(4px);
+            transition: background-color 150ms ease, transform 150ms ease;
+
+            &:hover {
+                background: rgba(0, 0, 0, 0.72);
+                color: #ffffff;
+                transform: scale(1.06);
+            }
+
+            .oi {
+                font-size: 1.15rem;
+            }
+        }
+
+        .o_uniom_video_play_center.o_is_stream {
+            position: absolute;
+            inset-block-start: 50%;
+            inset-inline-start: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            inline-size: 3.5rem;
+            block-size: 3.5rem;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.48);
+            color: #ffffff;
+            backdrop-filter: blur(4px);
+            cursor: pointer;
+            transition: background-color 160ms ease, transform 160ms ease;
+
+            &:hover {
+                background: rgba(0, 0, 0, 0.68);
+                transform: translate(-50%, -50%) scale(1.07);
+            }
+
+            .oi {
+                font-size: 2.1rem;
+                margin-inline-start: 0.12rem;
+            }
+        }
+    }
+
+    &[dir="rtl"] .o_uniom_media_preview_card .o_uniom_video_play_center.o_is_stream {
+        inset-inline-start: auto;
+        left: 50%;
+        transform: translate(-50%, -50%);
+
+        &:hover {
+            transform: translate(-50%, -50%) scale(1.07);
+        }
+    }
+
+    // Interactive Poll options
+    .o_uniom_poll_options_list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        margin-block-start: 0.45rem;
+    }
+
+    .o_uniom_poll_opt {
+        position: relative;
+        overflow: hidden;
+        display: block;
+        inline-size: 100%;
+        padding: 0.45rem 0.6rem;
+        border: 1px solid rgba(51, 144, 236, 0.22);
+        border-radius: 0.55rem;
+        background: rgba(255, 255, 255, 0.65);
+        color: inherit;
+        text-align: start;
+        cursor: pointer;
+        transition: background-color 140ms ease, border-color 140ms ease;
+
+        &:hover:not(:disabled) {
+            background: rgba(51, 144, 236, 0.08);
+            border-color: var(--sp-primary);
+        }
+
+        &:disabled {
+            cursor: default;
+            opacity: 0.92;
+        }
+
+        &.o_chosen {
+            border-color: var(--sp-primary);
+        }
+    }
+
+    .o_uniom_poll_opt_bar {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        background: rgba(51, 144, 236, 0.16);
+        pointer-events: none;
+        transition: width 260ms ease;
+    }
+
+    .o_uniom_poll_opt_row {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.9rem;
+    }
+
+    .o_uniom_poll_radio {
+        flex: 0 0 auto;
+        inline-size: 1.05rem;
+        block-size: 1.05rem;
+        border: 1.8px solid var(--sp-primary);
+        border-radius: 50%;
+    }
+
+    .o_uniom_poll_check {
+        flex: 0 0 auto;
+        color: var(--sp-primary);
+        font-size: 1.15rem;
+    }
+
+    .o_uniom_poll_opt_text {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+    }
+
+    .o_uniom_poll_opt_pct {
+        flex: 0 0 auto;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--sp-primary);
+    }
+
+    .o_uniom_poll_foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-block-start: 0.45rem;
+        font-size: 0.78rem;
+        color: var(--sp-secondary);
+    }
+
+    .o_uniom_poll_stop_btn {
+        padding: 0.15rem 0.55rem;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(229, 57, 53, 0.1);
+        color: #d32f2f;
+        font-size: 0.76rem;
+        font-weight: 500;
+        cursor: pointer;
+
+        &:hover {
+            background: rgba(229, 57, 53, 0.18);
+        }
+    }
+
+    // Bubble Emoji Reactions & Context-Menu Quick-Reaction Bar
+    .o_uniom_reactions_row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        padding: 0.15rem 0.65rem 0.25rem;
+    }
+
+    .o_uniom_reaction_pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.14rem 0.48rem;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(51, 144, 236, 0.12);
+        color: var(--sp-primary);
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 140ms ease, transform 120ms ease;
+
+        &:hover {
+            transform: scale(1.06);
+        }
+
+        &.o_chosen {
+            background: var(--sp-primary);
+            color: #ffffff;
+        }
+    }
+
+    .o_uniom_bubble_out .o_uniom_reaction_pill {
+        background: rgba(79, 174, 78, 0.18);
+        color: #2e7d32;
+
+        &.o_chosen {
+            background: #4fae4e;
+            color: #ffffff;
+        }
+    }
+
+    .o_uniom_menu_reactions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.15rem;
+        padding: 0.3rem 0.45rem;
+        margin-block-end: 0.2rem;
+        border-bottom: 1px solid var(--sp-border);
+    }
+
+    .o_uniom_menu_rx_btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        inline-size: 1.85rem;
+        block-size: 1.85rem;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        font-size: 1.15rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: transform 130ms ease, background-color 130ms ease;
+
+        &:hover {
+            background: var(--sp-hover);
+            transform: scale(1.22);
+        }
+    }
+}
+
+.o_uniom_forward_hide_sender {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-block-start: 0.45rem;
+    font-size: 0.84rem;
+    color: var(--sp-secondary, #707579);
+    cursor: pointer;
+    user-select: none;
+
+    input[type="checkbox"] {
+        accent-color: #3390ec;
+        inline-size: 1rem;
+        block-size: 1rem;
+        margin: 0;
+    }
 }
 
 // ------------------------------------------------------------------

@@ -2,3 +2,4 @@
 # copyright and licensing details.
 from . import webhook
 from . import avatar
+from . import media

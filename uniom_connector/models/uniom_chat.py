@@ -1488,25 +1488,38 @@ class UniomChat(models.Model):
         return len(chats)
 
     def action_sync_photo(self):
-        """Cache the contact's profile photo via getUserProfilePhotos."""
+        """Cache the chat/contact profile photo via Wave 3A getChatAvatars (fallback: getUserProfilePhotos)."""
         self.ensure_one()
         raw_id = (self.chat_id or "").strip()
-        try:
-            int(raw_id)
-        except (TypeError, ValueError):
-            # getUserProfilePhotos expects a numeric user/chat id; skip +98..., @user, u0...
-            self.write({"messenger_photo_updated_at": fields.Datetime.now()})
+        if not raw_id:
             return True
+        photos = {}
+        # Wave 3A getChatAvatars works across private users, groups, channels, and WhatsApp
         try:
             photos = (
                 self.connection_id.sudo()._call(
-                    "getUserProfilePhotos", {"user_id": raw_id, "limit": 1}
+                    "getChatAvatars", {"chat_id": raw_id, "limit": 1}, timeout=(5, 10)
                 )
                 or {}
             )
-        except Exception:  # noqa: BLE001 - photo sync is best effort
-            _logger.info("Uniom: photo sync failed for chat %s", self.id, exc_info=True)
-            return True
+        except Exception:  # noqa: BLE001 - fall back to getUserProfilePhotos
+            photos = {}
+        if not (isinstance(photos, dict) and photos.get("photos")):
+            try:
+                int(raw_id)
+            except (TypeError, ValueError):
+                self.write({"messenger_photo_updated_at": fields.Datetime.now()})
+                return True
+            try:
+                photos = (
+                    self.connection_id.sudo()._call(
+                        "getUserProfilePhotos", {"user_id": raw_id, "limit": 1}
+                    )
+                    or {}
+                )
+            except Exception:  # noqa: BLE001 - photo sync is best effort
+                _logger.info("Uniom: photo sync failed for chat %s", self.id, exc_info=True)
+                return True
         sizes = (photos.get("photos") or [[]])[0] if isinstance(photos, dict) else []
         best = max(sizes, key=lambda s: (s.get("file_size") or 0), default=None) or {}
         file_id = best.get("file_id")
@@ -1740,6 +1753,10 @@ class UniomChat(models.Model):
         "parse_mode",
         "poll_question",
         "poll_options_json",
+        "poll_id",
+        "poll_is_closed",
+        "poll_total_voters",
+        "reactions_json",
         "latitude",
         "longitude",
         "contact_name",
@@ -1824,12 +1841,15 @@ class UniomChat(models.Model):
         )
         own_user_ids = {}
         account_profiles = []
+        gateway_capabilities = {}
         for conn in self.env["uniom.connection"].sudo().search(
             [("active", "=", True)], order="sequence, id"
         ):
             own_id = conn._own_user_id()
             if own_id:
                 own_user_ids[conn.id] = own_id
+            caps = conn._get_gateway_capabilities()
+            gateway_capabilities[conn.id] = caps
             details = {}
             try:
                 details = json.loads(conn.account_details or "{}")
@@ -1848,6 +1868,7 @@ class UniomChat(models.Model):
                     "display_name": conn.account_display or full_name or conn.name,
                     "username": details.get("username") or "",
                     "phone": conn.credential_phone or details.get("phone_number") or "",
+                    "gateway_version": caps.get("version") or "",
                 }
             )
         return {
@@ -1859,6 +1880,7 @@ class UniomChat(models.Model):
             "failed_chat_ids": failed_chat_ids,
             "own_user_ids": own_user_ids,
             "account_profiles": account_profiles,
+            "gateway_capabilities": gateway_capabilities,
         }
 
     def get_thread_page(
@@ -2370,14 +2392,22 @@ class UniomChat(models.Model):
         else:
             connection = self.env["uniom.connection"].search([("active", "=", True)], limit=1)
 
-        # 2. Live gateway resolution via getChat("@username") on the active connection.
+        # 2. Live gateway resolution via Wave 3A resolveUsername (fallback: getChat("@username")).
         if connection:
+            info = None
             try:
                 info = connection.sudo()._call(
-                    "getChat", {"chat_id": "@" + uname}, timeout=(5, 10)
+                    "resolveUsername", {"username": uname}, timeout=(5, 10)
                 )
-            except Exception:  # noqa: BLE001 - best-effort lookup
+            except Exception:  # noqa: BLE001 - fallback to getChat
                 info = None
+            if not (isinstance(info, dict) and info.get("id") not in (None, "")):
+                try:
+                    info = connection.sudo()._call(
+                        "getChat", {"chat_id": "@" + uname}, timeout=(5, 10)
+                    )
+                except Exception:  # noqa: BLE001 - best-effort lookup
+                    info = None
             if isinstance(info, dict) and info.get("id") not in (None, ""):
                 raw_id = str(info["id"]).strip()
                 resolved_chat_id = canonicalize_chat_id(raw_id) or raw_id
@@ -2456,6 +2486,74 @@ class UniomChat(models.Model):
         if fallback:
             return {"chat_id": fallback.id, "created": False}
         return {"chat_id": False, "created": False}
+
+    def action_delete_chat_photo(self):
+        """Delete group/channel avatar via Wave 3A deleteChatPhoto."""
+        self.ensure_one()
+        if not self.connection_id or not self.chat_id:
+            raise UserError(_("This conversation is not linked to a gateway account."))
+        try:
+            self.connection_id.sudo()._call(
+                "deleteChatPhoto", {"chat_id": self.chat_id}, timeout=(5, 15)
+            )
+        except UniomAPIError as error:
+            raise UserError(
+                self.connection_id.sudo()._friendly_gateway_error(error)
+            ) from error
+        self.sudo().write(
+            {
+                "messenger_photo": False,
+                "messenger_photo_url": False,
+                "messenger_photo_updated_at": fields.Datetime.now(),
+            }
+        )
+        return {"ok": True}
+
+    def action_manage_invite_link(
+        self, action="export", invite_link="", name="", member_limit=0, expire_date=0
+    ):
+        """Manage group/channel invite links via export/create/edit/revokeChatInviteLink."""
+        self.ensure_one()
+        if not self.connection_id or not self.chat_id:
+            raise UserError(_("This conversation is not linked to a gateway account."))
+        conn = self.connection_id.sudo()
+        method_map = {
+            "export": "exportChatInviteLink",
+            "create": "createChatInviteLink",
+            "edit": "editChatInviteLink",
+            "revoke": "revokeChatInviteLink",
+        }
+        method = method_map.get(action or "export")
+        if not method:
+            raise UserError(_("Unsupported invite link action."))
+        payload = {"chat_id": self.chat_id}
+        if action in ("edit", "revoke"):
+            link_val = (invite_link or self.invite_link or "").strip()
+            if not link_val:
+                raise UserError(_("No invite link is set on this conversation."))
+            payload["invite_link"] = link_val
+        if action in ("create", "edit"):
+            if name:
+                payload["name"] = str(name)[:32]
+            if member_limit:
+                payload["member_limit"] = int(member_limit)
+            if expire_date:
+                payload["expire_date"] = int(expire_date)
+        try:
+            res = conn._call(method, payload, timeout=(5, 15))
+        except UniomAPIError as error:
+            raise UserError(conn._friendly_gateway_error(error)) from error
+        new_link = ""
+        if isinstance(res, str):
+            new_link = res.strip()
+        elif isinstance(res, dict):
+            new_link = str(res.get("invite_link") or "").strip()
+        if action == "revoke":
+            self.sudo().write({"invite_link": False})
+            return {"ok": True, "invite_link": ""}
+        if new_link:
+            self.sudo().write({"invite_link": new_link})
+        return {"ok": True, "invite_link": new_link or self.invite_link or ""}
 
     @api.model
     def _cron_warm_chat_previews(self, limit=30):

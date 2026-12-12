@@ -85,6 +85,10 @@ const MESSAGE_FIELDS = [
     "parse_mode",
     "poll_question",
     "poll_options_json",
+    "poll_id",
+    "poll_is_closed",
+    "poll_total_voters",
+    "reactions_json",
 ];
 
 const ATTACHMENT_FIELDS = ["name", "mimetype", "file_size", "checksum"];
@@ -140,6 +144,7 @@ const UNIOM_STORE = {
     failedChatIds: [],
     ownUserIds: {},
     accountProfiles: [],
+    gatewayCapabilities: {},
     chatsLoadedAt: 0,
     connections: [],
     connectionsLoadedAt: 0,
@@ -510,6 +515,10 @@ export class UniomChatDashboard extends Component {
         this._syncingPinnedChats = new Set();
         this._syncingStateChats = new Set();
         this._markReadInFlight = new Set();
+        this._brokenMediaThumbs = new Set();
+        this._intersectingThumbIds = new Set();
+        this._thumbDrainTimer = null;
+        this.quickReactions = ["👍", "❤️", "🔥", "😂", "👏", "😢", "🙏"];
         this._chatsLoadedOnce = UNIOM_STORE.chatsLoadedAt > 0;
         this._pendingSeq = 0;
         this._polling = false;
@@ -598,6 +607,8 @@ export class UniomChatDashboard extends Component {
             connections: [],
             accountProfiles: [],
             ownUserIds: {},
+            gatewayCapabilities: { ...(UNIOM_STORE.gatewayCapabilities || {}) },
+            visibleThumbIds: {},
             activeId: null,
             activeChat: null,
             messages: [],
@@ -771,6 +782,7 @@ export class UniomChatDashboard extends Component {
                     });
                 }
             }
+            this.observeThreadVideos();
         });
 
         onMounted(() => {
@@ -1183,6 +1195,12 @@ export class UniomChatDashboard extends Component {
             unreadFilter: _t("Unread conversations"),
             clearSearch: _t("Clear search"),
             openDiscuss: _t("Open in Discuss"),
+            hideSenderName: _t("Hide sender name"),
+            stopPoll: _t("Stop poll"),
+            pollClosed: _t("Final results"),
+            votesLabel: _t("votes"),
+            streamPlay: _t("Play"),
+            saveToDevice: _t("Save to device"),
             downloadMedia: _t("Download"),
             downloading: _t("Downloading..."),
             retryDownload: _t("Retry download"),
@@ -1371,6 +1389,10 @@ export class UniomChatDashboard extends Component {
                         parse_mode: m.parse_mode,
                         poll_question: m.poll_question,
                         poll_options_json: m.poll_options_json,
+                        poll_id: m.poll_id,
+                        poll_is_closed: m.poll_is_closed,
+                        poll_total_voters: m.poll_total_voters,
+                        reactions_json: m.reactions_json,
                         latitude: m.latitude,
                         longitude: m.longitude,
                         contact_name: m.contact_name,
@@ -1589,6 +1611,10 @@ export class UniomChatDashboard extends Component {
             }
             if (snapshot && Array.isArray(snapshot.account_profiles)) {
                 this.state.accountProfiles = snapshot.account_profiles;
+            }
+            if (snapshot && snapshot.gateway_capabilities) {
+                this.state.gatewayCapabilities = snapshot.gateway_capabilities;
+                UNIOM_STORE.gatewayCapabilities = snapshot.gateway_capabilities;
             }
             // Mirror unfiltered snapshot to module singleton store for 0ms remounts & client-side folder filtering
             UNIOM_STORE.chats = activeChats;
@@ -2422,6 +2448,12 @@ export class UniomChatDashboard extends Component {
             this._videoObserver.disconnect();
             this._videoObserver = null;
         }
+        if (this._thumbObserver) {
+            this._thumbObserver.disconnect();
+            this._thumbObserver = null;
+        }
+        window.clearTimeout(this._thumbDrainTimer);
+        this._intersectingThumbIds.clear();
     }
 
     setupThreadObservers() {
@@ -2476,16 +2508,62 @@ export class UniomChatDashboard extends Component {
             },
             { root: threadEl, rootMargin: "120px 0px", threshold: 0.25 }
         );
+        this._thumbObserver = new window.IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    const id = Number(
+                        entry.target && entry.target.dataset && entry.target.dataset.thumbMsgId
+                    );
+                    if (!id) {
+                        continue;
+                    }
+                    if (entry.isIntersecting) {
+                        this._intersectingThumbIds.add(id);
+                    } else {
+                        this._intersectingThumbIds.delete(id);
+                    }
+                }
+                window.clearTimeout(this._thumbDrainTimer);
+                this._thumbDrainTimer = window.setTimeout(() => {
+                    if (this._destroyed || this._restoringScroll) {
+                        return;
+                    }
+                    // Prioritize newest visible items first (max 4 queued per viewport settle)
+                    const candidates = [...this._intersectingThumbIds]
+                        .filter((id) => !this.state.visibleThumbIds[id] && !this._brokenMediaThumbs.has(id))
+                        .sort((a, b) => b - a)
+                        .slice(0, 4);
+                    if (candidates.length) {
+                        const next = { ...this.state.visibleThumbIds };
+                        for (const id of candidates) {
+                            next[id] = true;
+                        }
+                        this.state.visibleThumbIds = next;
+                    }
+                }, 180);
+            },
+            { root: threadEl, rootMargin: "80px 0px", threshold: 0.05 }
+        );
         this.observeThreadVideos();
     }
 
     observeThreadVideos() {
         const threadEl = this.threadRef();
-        if (!threadEl || !this._videoObserver) {
+        if (!threadEl) {
             return;
         }
-        for (const video of threadEl.querySelectorAll("video.o_uniom_video")) {
-            this._videoObserver.observe(video);
+        if (this._videoObserver) {
+            for (const video of threadEl.querySelectorAll("video.o_uniom_video")) {
+                this._videoObserver.observe(video);
+            }
+        }
+        if (this._thumbObserver) {
+            for (const card of threadEl.querySelectorAll(".o_uniom_media_preview_card[data-thumb-msg-id]")) {
+                const id = Number(card.dataset.thumbMsgId);
+                if (id && !this.state.visibleThumbIds[id]) {
+                    this._thumbObserver.observe(card);
+                }
+            }
         }
     }
 
@@ -3190,15 +3268,123 @@ export class UniomChatDashboard extends Component {
         return `${Math.round(((this.state.lightbox && this.state.lightbox.zoom) || 1) * 100)}%`;
     }
 
+    hasGatewayCap(capName, chat = null) {
+        const target = chat || this.state.activeChat;
+        const connId =
+            target && (Array.isArray(target.connection_id) ? target.connection_id[0] : target.connection_id);
+        if (!connId) {
+            return false;
+        }
+        const caps = this.state.gatewayCapabilities && this.state.gatewayCapabilities[connId];
+        return Boolean(caps && caps[capName]);
+    }
+
+    mediaThumbUrl(msg, requireVisible = false) {
+        if (!msg) {
+            return "";
+        }
+        if (msg.media_thumbnail) {
+            return msg.media_thumbnail;
+        }
+        const id = msg.id;
+        if (!id || typeof id !== "number" || this._brokenMediaThumbs.has(id)) {
+            return "";
+        }
+        if (requireVisible && !this.state.visibleThumbIds[id]) {
+            return "";
+        }
+        const kind = msg.kind || msg.message_kind || "";
+        const mime = String(msg.media_mime_type || "").toLowerCase();
+        const isVisual =
+            kind === "video" ||
+            kind === "photo" ||
+            mime.startsWith("video/") ||
+            mime.startsWith("image/");
+        if (!isVisual || (!msg.media_file_id && !(msg.attachments && msg.attachments.length))) {
+            return "";
+        }
+        return `/uniom/media/${id}/thumb`;
+    }
+
+    onPendingThumbError(msg, ev) {
+        if (msg && msg.id) {
+            this._brokenMediaThumbs.add(msg.id);
+        }
+        if (ev && ev.currentTarget) {
+            ev.currentTarget.style.display = "none";
+        }
+    }
+
+    mediaStreamUrl(msg, download = false) {
+        if (!msg || typeof msg.id !== "number") {
+            return "";
+        }
+        return `/uniom/media/${msg.id}${download ? "?download=1" : ""}`;
+    }
+
+    makeStreamingAttachment(msg) {
+        if (!msg || typeof msg.id !== "number") {
+            return null;
+        }
+        const pm = msg.pendingMedia || {};
+        const mime = pm.mime || msg.media_mime_type || "application/octet-stream";
+        const isVideo = Boolean(pm.isVideo || msg.kind === "video" || mime.startsWith("video/"));
+        const isImage = Boolean(pm.isImage || msg.kind === "photo" || mime.startsWith("image/"));
+        const isVoice = Boolean(pm.isVoice || msg.kind === "voice");
+        const isAudio = Boolean(pm.isAudio || msg.kind === "audio" || mime.startsWith("audio/"));
+        return {
+            id: `stream-${msg.id}`,
+            name: pm.name || msg.media_file_name || (isVideo ? "video.mp4" : isImage ? "photo.jpg" : "media"),
+            mimetype: mime,
+            sizeLabel: pm.sizeLabel || "",
+            isVideo,
+            isImage,
+            isVoice,
+            isAudio,
+            isStreaming: true,
+            contentUrl: this.mediaStreamUrl(msg, false),
+            downloadUrl: this.mediaStreamUrl(msg, true),
+            poster: this.mediaThumbUrl(msg),
+        };
+    }
+
+    openPendingMediaInLightbox(msg) {
+        const att = this.makeStreamingAttachment(msg);
+        if (!att) {
+            return;
+        }
+        this.openLightbox(att, msg);
+    }
+
+    playPendingAudio(msg) {
+        const att = this.makeStreamingAttachment(msg);
+        if (!att) {
+            return;
+        }
+        this.toggleVoice(att, msg);
+    }
+
     openLightbox(attachment, message) {
         const items = [];
         const seen = new Set();
         const pushSource = (list) => {
             for (const row of list || []) {
-                for (const att of row.attachments || []) {
-                    if ((att.isImage || att.isVideo) && !seen.has(att.id)) {
-                        seen.add(att.id);
-                        items.push({ attachment: att, message: row });
+                if (row.attachments && row.attachments.length) {
+                    for (const att of row.attachments) {
+                        if ((att.isImage || att.isVideo) && !seen.has(att.id)) {
+                            seen.add(att.id);
+                            items.push({ attachment: att, message: row });
+                        }
+                    }
+                } else if (
+                    row.pendingMedia &&
+                    (row.pendingMedia.isImage || row.pendingMedia.isVideo) &&
+                    typeof row.id === "number"
+                ) {
+                    const streamAtt = this.makeStreamingAttachment(row);
+                    if (streamAtt && !seen.has(streamAtt.id)) {
+                        seen.add(streamAtt.id);
+                        items.push({ attachment: streamAtt, message: row });
                     }
                 }
             }
@@ -8744,10 +8930,17 @@ export class UniomChatDashboard extends Component {
         const chatIds = [...forward.selected];
         const messages = forward.messages || [forward.message];
         const comment = (forward.comment || "").trim();
+        const hideSender = Boolean(forward.hideSender);
         try {
             for (let i = 0; i < messages.length; i += 1) {
                 const message = messages[i];
-                const kwargs = i === messages.length - 1 && comment ? { comment } : {};
+                const kwargs = {};
+                if (i === messages.length - 1 && comment) {
+                    kwargs.comment = comment;
+                }
+                if (hideSender) {
+                    kwargs.hide_sender = true;
+                }
                 await this.orm.call(
                     "uniom.message",
                     "action_forward",
@@ -9313,6 +9506,71 @@ export class UniomChatDashboard extends Component {
         return items;
     }
 
+    async reactToMessage(msg, emoji) {
+        if (!msg || typeof msg.id !== "number") {
+            return;
+        }
+        this.closeMessageMenu();
+        try {
+            const res = await this.orm.call(
+                "uniom.message",
+                "action_set_reaction",
+                [[msg.id]],
+                { emoji: emoji || "" }
+            );
+            if (res && Array.isArray(res.reactions)) {
+                msg.reactions = res.reactions;
+                msg.reactions_json = JSON.stringify(res.reactions);
+                this.state.messages = [...this.state.messages];
+            }
+        } catch (error) {
+            this.notifyError(error);
+        }
+    }
+
+    async votePoll(msg, optionIndex) {
+        if (!msg || typeof msg.id !== "number" || (msg.extra && msg.extra.isClosed)) {
+            return;
+        }
+        try {
+            const res = await this.orm.call(
+                "uniom.message",
+                "action_vote_poll",
+                [[msg.id], optionIndex]
+            );
+            if (res && res.ok) {
+                msg.poll_options_json = JSON.stringify(res.options || []);
+                msg.poll_total_voters = res.total_voters || 0;
+                msg.extra = this.buildExtra(msg);
+                this.state.messages = [...this.state.messages];
+            }
+        } catch (error) {
+            this.notifyError(error);
+        }
+    }
+
+    async stopPoll(msg) {
+        if (!msg || typeof msg.id !== "number") {
+            return;
+        }
+        try {
+            const res = await this.orm.call("uniom.message", "action_stop_poll", [[msg.id]]);
+            if (res && res.ok) {
+                msg.poll_is_closed = true;
+                msg.extra = this.buildExtra(msg);
+                this.state.messages = [...this.state.messages];
+            }
+        } catch (error) {
+            this.notifyError(error);
+        }
+    }
+
+    toggleForwardHideSender() {
+        if (this.state.forward) {
+            this.state.forward.hideSender = !this.state.forward.hideSender;
+        }
+    }
+
     async onProfileMediaClick(item) {
         if (!item) {
             return;
@@ -9321,11 +9579,17 @@ export class UniomChatDashboard extends Component {
             this.openLightbox(item.attachment, item.message);
             return;
         }
-        if (item.pending && item.message && item.pendingMedia && item.pendingMedia.canDownload) {
-            await this.downloadMessageMedia(item.message);
-            if (this.state.profileOpen) {
-                this._profileCache.delete(this.state.activeId);
-                await this.loadProfileTabItems(this.state.profileTab);
+        if (item.pending && item.message && item.pendingMedia) {
+            if (item.pendingMedia.isVideo || item.pendingMedia.isImage) {
+                this.openPendingMediaInLightbox(item.message);
+                return;
+            }
+            if (item.pendingMedia.canDownload) {
+                await this.downloadMessageMedia(item.message);
+                if (this.state.profileOpen) {
+                    this._profileCache.delete(this.state.activeId);
+                    await this.loadProfileTabItems(this.state.profileTab);
+                }
             }
         }
     }
@@ -9460,6 +9724,7 @@ export class UniomChatDashboard extends Component {
         message.timeLabel = sentAt ? this.formatClock(sentAt) : "";
         message.dayLabel = sentAt ? this.dayLabel(sentAt) : "";
         message.extra = this.buildExtra(message);
+        message.reactions = this.parseReactions(message.reactions_json);
         message.deleted = Boolean(message.deleted_on_messenger);
         message.pendingMedia = this.buildPendingMedia(message);
         message.showBody = !message.deleted && this.shouldShowBody(message);
@@ -9835,17 +10100,65 @@ export class UniomChatDashboard extends Component {
                 data = raw && raw.poll && typeof raw.poll === "object" ? raw.poll : raw;
             }
             if (data && data.question) {
-                const options = (data.options || data.answers || [])
-                    .map((option) =>
-                        typeof option === "string" ? option : option && option.text
-                    )
+                const rawOptions = data.options || data.answers || [];
+                const parsedOpts = rawOptions
+                    .map((option, idx) => {
+                        if (typeof option === "string") {
+                            return { idx, text: option, voterCount: 0, chosen: false };
+                        }
+                        if (option && option.text) {
+                            return {
+                                idx,
+                                text: String(option.text),
+                                voterCount: Number(option.voter_count ?? option.voterCount ?? 0),
+                                chosen: Boolean(option.chosen),
+                            };
+                        }
+                        return null;
+                    })
                     .filter(Boolean);
-                return { type: "poll", question: data.question, options };
+                const sumVotes = parsedOpts.reduce((acc, o) => acc + o.voterCount, 0);
+                const totalVoters = Math.max(Number(message.poll_total_voters || 0), sumVotes);
+                const hasVoted = parsedOpts.some((o) => o.chosen) || Boolean(message.poll_is_closed) || totalVoters > 0;
+                const options = parsedOpts.map((o) => ({
+                    ...o,
+                    percent: totalVoters > 0 ? Math.round((o.voterCount / totalVoters) * 100) : 0,
+                }));
+                return {
+                    type: "poll",
+                    question: data.question,
+                    options,
+                    totalVoters,
+                    isClosed: Boolean(message.poll_is_closed),
+                    hasVoted,
+                    canStop: Boolean(message.direction === "out" && !message.poll_is_closed && message.uniom_message_id),
+                };
             }
             const question = this.parsePollLabel(message.body);
-            return question ? { type: "poll", question, options: [] } : null;
+            return question
+                ? { type: "poll", question, options: [], totalVoters: 0, isClosed: Boolean(message.poll_is_closed), hasVoted: false, canStop: false }
+                : null;
         }
         return null;
+    }
+
+    parseReactions(rawJson) {
+        const parsed = this.parseJson(rawJson);
+        if (!Array.isArray(parsed)) {
+            return [];
+        }
+        return parsed
+            .filter((item) => item && item.emoji)
+            .map((item) => ({
+                emoji: String(item.emoji),
+                count: Number(item.count || 1),
+                chosen: Boolean(item.chosen),
+            }));
+    }
+
+    formatCountLabel(num) {
+        const str = String(num || 0);
+        return this.isJalali ? this.toFaDigits(str) : str;
     }
 
     /** Backend composes a localized "Location: lat, lon" label for media. */
