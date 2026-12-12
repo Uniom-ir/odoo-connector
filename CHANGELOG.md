@@ -1,5 +1,11 @@
 # Changelog
 
+## 20.0.1.2.27 (2026-12-12)
+
+* Instant Zero-Reload Chat & Section Switching: hoisted chat, thread, attachment, profile, contact, and search caches into a module-level singleton store (`UNIOM_STORE`) backed by an IndexedDB snapshot (`uniom_chat_cache_v1`) with non-blocking startup hydration so returning to previously opened chats or navigating back from other Odoo menus renders instantaneously with zero skeletons.
+* Pixel-Exact Pre-Paint Scroll & DOM Stability: saved per-chat distance-from-bottom (`bottomOffset`) and restored both thread and sidebar scroll positions synchronously inside `onPatched()` before browser paint; added structural diffing and object-identity preservation in `syncThread()`, stable date-only `messageDayGroups` keys, staleness-gated background refreshes, 4-minute per-chat metadata sync cooldowns, and restricted bubble entrance animations strictly to newly arriving messages.
+* Section State & Media Cache Persistence: kept the main chat list mounted behind Settings, Contacts, and Global Search so sidebar DOM and scroll position persist across section switches; switched folder tabs to instant 0-RPC client-side filtering with per-folder scroll memory; added per-chat composer/search UI state isolation (`replyTo`, `editing`, `pendingFiles`, `messageSearch*`); added Contacts TTL SWR caching and Global Search local/tab caching; appended immutable `?unique=<checksum>` tokens to attachment and avatar URLs, cached decoded image dimensions, and rendered lightweight poster thumbnails on idle video cards.
+
 ## 20.0.1.2.26 (2026-12-12)
 
 * Media Thumbnails & True Aspect Ratios: added `media_width`, `media_height`, `media_duration`, and `media_thumbnail` on `uniom.message` plus `last_message_thumbnail` and `last_message_attachment_mime` on `uniom.chat`; fixed broken sidebar video thumbnails (never passing MP4 URLs to `<img>`), switched photo previews to resized `/web/image/...` endpoints, extracted real JPEG video posters lazily via `ffmpeg` when available, preserved natural portrait/square/landscape aspect ratios for thread photos and videos, and displayed video frame thumbnails + duration badges + pending media downloads in the Profile Media grid.

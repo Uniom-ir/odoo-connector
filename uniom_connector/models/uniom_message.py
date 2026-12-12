@@ -1219,7 +1219,7 @@ class UniomMessage(models.Model):
                 self._ensure_media_thumbnail()
             return {
                 "ok": True,
-                "attachment": existing.sudo().read(["name", "mimetype", "file_size"])[0],
+                "attachment": existing.sudo().read(["name", "mimetype", "file_size", "checksum"])[0],
                 "media_thumbnail": self.media_thumbnail or False,
                 "media_width": self.media_width or 0,
                 "media_height": self.media_height or 0,
@@ -1282,7 +1282,7 @@ class UniomMessage(models.Model):
             att = self.attachment_id or self.attachment_ids[:1]
         return {
             "ok": True,
-            "attachment": att.sudo().read(["name", "mimetype", "file_size"])[0],
+            "attachment": att.sudo().read(["name", "mimetype", "file_size", "checksum"])[0],
             "media_thumbnail": self.media_thumbnail or False,
             "media_width": self.media_width or 0,
             "media_height": self.media_height or 0,

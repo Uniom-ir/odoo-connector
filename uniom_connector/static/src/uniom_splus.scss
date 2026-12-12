@@ -2971,10 +2971,13 @@
         line-height: 1.4;
     }
 
-    // Message appear & Splus full-row highlight on jump-to-reply
+    // Message appear (only newly arriving/sent bubbles animate — cached switches stay rock-solid like Splus)
     .o_uniom_bubble {
-        animation: sp-msg-in 180ms ease-out;
         overflow: visible;
+    }
+
+    .o_uniom_bubble.o_uniom_bubble_new {
+        animation: sp-msg-in 180ms ease-out;
     }
 
     .o_uniom_bubble_flash {

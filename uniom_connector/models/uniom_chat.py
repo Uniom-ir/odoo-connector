@@ -152,14 +152,16 @@ class UniomChat(models.Model):
         for chat in self:
             is_group_or_channel = chat.chat_type in ("group", "supergroup", "channel")
             if chat.messenger_photo:
-                chat.avatar_url = "/web/image/uniom.chat/%s/messenger_photo" % chat.id
+                ver = int(chat.write_date.timestamp()) if chat.write_date else chat.id
+                chat.avatar_url = "/web/image/uniom.chat/%s/messenger_photo?unique=%s" % (chat.id, ver)
             elif chat.messenger_photo_url:
                 # remote photo: never load it in the browser (IP/timing leak).
                 # The avatar controller fetches, validates and caches it
                 # server-side, then streams the bytes from our own origin.
                 chat.avatar_url = "/uniom/avatar/%s" % chat.id
             elif not is_group_or_channel and chat.partner_id and chat.partner_id.image_1920:
-                chat.avatar_url = "/web/image/res.partner/%s/image_128" % chat.partner_id.id
+                p_ver = int(chat.partner_id.write_date.timestamp()) if chat.partner_id.write_date else chat.partner_id.id
+                chat.avatar_url = "/web/image/res.partner/%s/image_128?unique=%s" % (chat.partner_id.id, p_ver)
             else:
                 # no photo anywhere: client renders the initial-letter
                 # avatar instead of a broken-image icon
@@ -2004,7 +2006,7 @@ class UniomChat(models.Model):
         attachments = {}
         if att_ids:
             for att in self.env["ir.attachment"].sudo().search_read(
-                [("id", "in", list(att_ids))], ["name", "mimetype", "file_size"]
+                [("id", "in", list(att_ids))], ["name", "mimetype", "file_size", "checksum"]
             ):
                 attachments[att["id"]] = att
 
@@ -2245,7 +2247,7 @@ class UniomChat(models.Model):
         attachments = {}
         if att_ids:
             for att in self.env["ir.attachment"].sudo().search_read(
-                [("id", "in", list(att_ids))], ["name", "mimetype", "file_size"]
+                [("id", "in", list(att_ids))], ["name", "mimetype", "file_size", "checksum"]
             ):
                 attachments[att["id"]] = att
         if not tools.config["test_enable"] and tab == "media":
