@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.29 (2026-12-12)
+
+* Visual Polish across Sidebar & Message Cards: fixed active chat-row sender prefix contrast on `.o_active` selection (white text & media icon on blue highlight), tightened folder tab pill spacing so all four folder tabs fit inside the sidebar with zero edge clipping, removed stray purple left border on Contact / Location / Poll bubble cards, and rounded the multi-connection selector into a clean pill chip.
+
 ## 20.0.1.2.28 (2026-12-12)
 
 * Rich Attachment Preview Modal & Dual Drag-and-Drop Overlay: replaced small composer file chips with a dedicated Attachment Preview Modal supporting full-bleed single photo/video previews, 2-column album grids, folded-corner file cards, in-modal drag-to-add, dynamic Persian/English counts (`ارسال عکس` / `ارسال ۲ عکس` / `ارسال ۲ فایل`), inline Compress Media and Group Items checkboxes, caption input with emoji bar, and a dual drag-and-drop overlay over the thread (Send compressed media vs Send without compression).

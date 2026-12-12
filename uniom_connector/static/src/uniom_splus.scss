@@ -1326,9 +1326,11 @@
         align-items: center;
         gap: 0.5rem;
         min-inline-size: 13rem;
-        padding: 0.375rem;
+        padding: 0.375rem 0.5rem;
+        border: 0;
+        border-inline-start: 0;
         border-radius: 0.75rem;
-        background: rgba(255, 255, 255, 0.35);
+        background: rgba(255, 255, 255, 0.45);
         color: inherit;
         text-decoration: none;
     }
@@ -6485,33 +6487,44 @@
         padding-block-end: 5.5rem !important;
     }
 
-    // Fit all 4 folder tabs cleanly in 360px sidebar with smooth scroll
+    // Fit all 4 folder tabs cleanly in 360px sidebar with zero edge clipping
     .o_uniom_tabs {
-        gap: 0.25rem !important;
-        padding-inline-end: 0.35rem;
+        gap: 0.16rem !important;
+        padding-inline: 0.2rem !important;
     }
 
     .o_uniom_tab {
-        padding: 0.3rem 0.55rem !important;
-        font-size: 0.8125rem !important;
-        gap: 0.28rem !important;
+        padding: 0.26rem 0.44rem !important;
+        font-size: 0.78rem !important;
+        gap: 0.22rem !important;
+
+        .o_uniom_tab_count {
+            min-inline-size: 1.15rem;
+            padding: 0 0.28rem;
+            font-size: 0.68rem;
+        }
     }
 
-    // Active chat row "شما:" author contrast
-    .o_uniom_chat_item.active .o_uniom_preview_author {
-        color: rgba(255, 255, 255, 0.94) !important;
+    // Active chat row "شما:" author & media icon contrast on blue selection
+    .o_uniom_chat_item.o_active,
+    .o_uniom_chat_item.active {
+        .o_uniom_preview_author,
+        .o_uniom_preview_icon,
+        .o_uniom_preview_text {
+            color: rgba(255, 255, 255, 0.95) !important;
+        }
     }
 
-    // Connection dropdown visual affordance
+    // Sleek pill connection selector matching floating-island sidebar
     .o_uniom_conn_select {
         appearance: auto !important;
         -webkit-appearance: menulist !important;
-        padding: 0.25rem 0.6rem !important;
+        padding: 0.2rem 0.7rem !important;
         border: 1px solid var(--sp-border) !important;
-        border-radius: 0.625rem !important;
+        border-radius: 999px !important;
         background-color: var(--sp-bg-secondary) !important;
         color: var(--sp-text) !important;
-        font-size: 0.78rem !important;
+        font-size: 0.75rem !important;
         cursor: pointer;
     }
 
