@@ -257,6 +257,13 @@ class UniomMessage(models.Model):
         copy=False,
     )
     media_download_error = fields.Char(copy=False)
+    media_width = fields.Integer(copy=False)
+    media_height = fields.Integer(copy=False)
+    media_duration = fields.Integer(copy=False)
+    media_thumbnail = fields.Text(
+        copy=False,
+        help="Compact data-URI JPEG thumbnail for video posters, sidebar previews, and pending media cards.",
+    )
     approved_uid = fields.Many2one(
         "res.users",
         readonly=True,
@@ -1129,12 +1136,75 @@ class UniomMessage(models.Model):
                 "media_mime_type": False,
                 "media_download_state": "none",
                 "media_download_error": False,
+                "media_width": 0,
+                "media_height": 0,
+                "media_duration": 0,
+                "media_thumbnail": False,
                 "message_kind": "text",
             }
         )
         if chat and chat.exists():
             chat.sudo()._recompute_last_message()
         return True
+
+    def _ensure_media_thumbnail(self):
+        """Lazily extract a lightweight JPEG poster + dimensions for downloaded media."""
+        updated = False
+        for msg in self:
+            if msg.media_thumbnail and msg.media_width and msg.media_height:
+                continue
+            att = msg.attachment_id or msg.attachment_ids[:1]
+            if not att or not att.exists():
+                continue
+            mime = (att.mimetype or msg.media_mime_type or "").lower()
+            is_video = msg.message_kind == "video" or mime.startswith("video/")
+            is_image = msg.message_kind in ("photo", "sticker") or mime.startswith("image/")
+            if not is_video and not is_image:
+                continue
+            raw = att.sudo().raw
+            if not raw:
+                continue
+            if hasattr(raw, "read"):
+                try:
+                    raw = raw.read()
+                except Exception:  # noqa: BLE001
+                    raw = b""
+            elif not isinstance(raw, (bytes, bytearray)):
+                try:
+                    raw = bytes(raw)
+                except Exception:  # noqa: BLE001
+                    raw = b""
+            if not raw:
+                continue
+            connection = msg.connection_id.sudo()
+            vals = {}
+            if is_video:
+                thumb, w, h, dur = connection._extract_video_thumbnail_and_meta(raw)
+                if thumb and not msg.media_thumbnail:
+                    vals["media_thumbnail"] = thumb
+                if w and not msg.media_width:
+                    vals["media_width"] = w
+                if h and not msg.media_height:
+                    vals["media_height"] = h
+                if dur and not msg.media_duration:
+                    vals["media_duration"] = dur
+            elif is_image and (not msg.media_width or not msg.media_height):
+                w, h = connection._extract_image_dimensions(raw)
+                if w and not msg.media_width:
+                    vals["media_width"] = w
+                if h and not msg.media_height:
+                    vals["media_height"] = h
+            if vals:
+                msg._backend_write(vals)
+                updated = True
+                chat = msg.chat_session_id
+                if (
+                    chat
+                    and vals.get("media_thumbnail")
+                    and (not chat.last_message_date or (msg.date_sent and msg.date_sent >= chat.last_message_date))
+                ):
+                    chat.sudo()._recompute_last_message()
+        return updated
 
     def action_download_media(self):
         """Download (or retry downloading) this message's attachment on demand."""
@@ -1145,9 +1215,15 @@ class UniomMessage(models.Model):
                 self._backend_write(
                     {"attachment_id": existing.id, "media_download_state": "ready", "media_download_error": False}
                 )
+            if not self.media_thumbnail or not self.media_width:
+                self._ensure_media_thumbnail()
             return {
                 "ok": True,
                 "attachment": existing.sudo().read(["name", "mimetype", "file_size"])[0],
+                "media_thumbnail": self.media_thumbnail or False,
+                "media_width": self.media_width or 0,
+                "media_height": self.media_height or 0,
+                "media_duration": self.media_duration or 0,
             }
         connection = self.connection_id.sudo()
         descriptor = None
@@ -1182,6 +1258,9 @@ class UniomMessage(models.Model):
                                 "media_file_name": (descriptor.get("name") or "")[:255] or False,
                                 "media_file_size": int(descriptor.get("file_size") or 0),
                                 "media_mime_type": descriptor.get("mimetype") or False,
+                                "media_width": int(descriptor.get("width") or 0),
+                                "media_height": int(descriptor.get("height") or 0),
+                                "media_duration": int(descriptor.get("duration") or 0),
                             }
                         )
                     break
@@ -1204,6 +1283,10 @@ class UniomMessage(models.Model):
         return {
             "ok": True,
             "attachment": att.sudo().read(["name", "mimetype", "file_size"])[0],
+            "media_thumbnail": self.media_thumbnail or False,
+            "media_width": self.media_width or 0,
+            "media_height": self.media_height or 0,
+            "media_duration": self.media_duration or 0,
         }
 
     def action_forward(self, chat_ids, comment=None):

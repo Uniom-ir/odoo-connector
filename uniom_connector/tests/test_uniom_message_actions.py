@@ -623,6 +623,109 @@ class TestMessageActions(UniomTestCase):
         self.assertEqual(by_id[own_msg.id]["direction"], "out")
         self.assertEqual(by_id[peer_msg.id]["direction"], "in")
 
+    def test_media_descriptor_extracts_dimensions_duration_and_distinct_thumb(self):
+        # Video where thumbnail reuses main file_id (Rubika style) must NOT set thumbnail_file_id
+        same_fid_desc = self.connection._get_media_descriptor(
+            {
+                "message_id": 101,
+                "video": {
+                    "file_id": "vid_main_1",
+                    "width": 720,
+                    "height": 1280,
+                    "duration": 42,
+                    "file_size": 102400,
+                    "mime_type": "video/mp4",
+                    "thumbnail": {"file_id": "vid_main_1", "width": 30, "height": 53},
+                },
+            },
+            "video",
+        )
+        self.assertEqual(same_fid_desc["width"], 720)
+        self.assertEqual(same_fid_desc["height"], 1280)
+        self.assertEqual(same_fid_desc["duration"], 42)
+        self.assertIsNone(same_fid_desc["thumbnail_file_id"])
+
+        # Video with a distinct thumbnail file_id (Telegram style) keeps thumbnail_file_id
+        distinct_desc = self.connection._get_media_descriptor(
+            {
+                "message_id": 102,
+                "video": {
+                    "file_id": "vid_main_2",
+                    "width": 1280,
+                    "height": 720,
+                    "duration": 15,
+                    "thumbnail": {"file_id": "vid_thumb_2", "width": 90, "height": 50},
+                },
+            },
+            "video",
+        )
+        self.assertEqual(distinct_desc["thumbnail_file_id"], "vid_thumb_2")
+
+    def test_same_second_exclude_ids_and_profile_items_pagination(self):
+        same_ts = "2026-12-10 12:00:00"
+        chat = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "99887766",
+                "chat_type": "private",
+                "messenger_title": "Burst Peer",
+            }
+        )
+        m1 = self.env["uniom.message"].with_context(uniom_backfill=True).create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": chat.chat_id,
+                "chat_session_id": chat.id,
+                "direction": "in",
+                "state": "sent",
+                "message_kind": "photo",
+                "uniom_message_id": "5001",
+                "date_sent": same_ts,
+                "body": "First in burst",
+                "media_width": 800,
+                "media_height": 600,
+                "media_thumbnail": "data:image/jpeg;base64,/9j/4AAQ",
+            }
+        )
+        # Newly backfilled row gets a higher local id than m1 with the exact same date_sent
+        m2 = self.env["uniom.message"].with_context(uniom_backfill=True).create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": chat.chat_id,
+                "chat_session_id": chat.id,
+                "direction": "in",
+                "state": "sent",
+                "message_kind": "video",
+                "uniom_message_id": "5000",
+                "date_sent": same_ts,
+                "body": "Older backfilled in same second",
+                "media_width": 480,
+                "media_height": 480,
+                "media_duration": 85,
+                "media_thumbnail": "data:image/jpeg;base64,/9j/4AAQ",
+            }
+        )
+        # Using exclude_ids finds m2 even though m2.id > m1.id and date_sent is identical
+        older_page = chat.get_thread_page(
+            limit=20, before_id=m1.id, before_date=same_ts, exclude_ids=[m1.id]
+        )
+        self.assertEqual([r["id"] for r in older_page["messages"]], [m2.id])
+        self.assertEqual(older_page["messages"][0]["media_duration"], 85)
+
+        # Profile media pagination returns oldest_gateway_id and paginates with offset
+        prof1 = chat.get_profile_items(tab="media", limit=1, offset=0)
+        self.assertEqual(len(prof1["items"]), 1)
+        self.assertTrue(prof1["has_more"])
+        self.assertEqual(prof1["oldest_gateway_id"], "5001")
+        prof2 = chat.get_profile_items(tab="media", limit=1, offset=1)
+        self.assertEqual(len(prof2["items"]), 1)
+        self.assertFalse(prof2["has_more"])
+
+        # Recompute last message carries last_message_thumbnail for sidebar preview
+        chat._recompute_last_message()
+        self.assertEqual(chat.last_message_thumbnail, "data:image/jpeg;base64,/9j/4AAQ")
+
+
 
 
 

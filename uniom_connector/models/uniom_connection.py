@@ -5,10 +5,16 @@ URL. Each key is bound to exactly one messenger credential (Bale, Rubika,
 Eitaa, Soroush+ or Telegram), so "which messenger" is a property of the
 connection, not of each message."""
 
+import base64
+import io
 import json
 import logging
 import mimetypes
+import os
 import secrets
+import shutil
+import subprocess
+import tempfile
 from datetime import datetime, timezone
 
 import requests
@@ -1164,9 +1170,14 @@ class UniomConnection(models.Model):
                     "media_file_name": (descriptor.get("name") or "")[:255] or False,
                     "media_file_size": int(descriptor.get("file_size") or 0),
                     "media_mime_type": descriptor.get("mimetype") or False,
+                    "media_width": int(descriptor.get("width") or 0),
+                    "media_height": int(descriptor.get("height") or 0),
+                    "media_duration": int(descriptor.get("duration") or 0),
                     "media_download_state": "pending" if descriptor.get("file_id") else "none",
                 }
             )
+            if descriptor.get("inline_thumbnail"):
+                values["media_thumbnail"] = descriptor["inline_thumbnail"]
         if isinstance(message, dict):
             self._populate_interactive_values(values, message, kind)
         # media is downloaded after create(); mirror only once the file is
@@ -1422,6 +1433,151 @@ class UniomConnection(models.Model):
                     if cleaned:
                         values["poll_options_json"] = json.dumps(cleaned, ensure_ascii=False)
 
+    @staticmethod
+    def _normalize_inline_thumbnail(raw_value):
+        if not raw_value or not isinstance(raw_value, str):
+            return None
+        val = raw_value.strip()
+        if not val or len(val) > 32768:
+            return None
+        if val.startswith("data:image/"):
+            return val
+        try:
+            decoded = base64.b64decode(val, validate=True)
+        except Exception:  # noqa: BLE001
+            return None
+        if len(decoded) < 16 or len(decoded) > 24576:
+            return None
+        if decoded.startswith(b"\xff\xd8\xff"):
+            mime = "image/jpeg"
+        elif decoded.startswith(b"\x89PNG"):
+            mime = "image/png"
+        elif decoded.startswith(b"RIFF") and decoded[8:12] == b"WEBP":
+            mime = "image/webp"
+        else:
+            return None
+        return "data:%s;base64,%s" % (mime, base64.b64encode(decoded).decode("ascii"))
+
+    @staticmethod
+    def _extract_image_dimensions(content):
+        if hasattr(content, "read"):
+            content = content.read()
+        if not content or not isinstance(content, (bytes, bytearray)):
+            return 0, 0
+        try:
+            from PIL import Image  # noqa: PLC0415
+
+            with Image.open(io.BytesIO(content)) as img:
+                return int(img.width or 0), int(img.height or 0)
+        except Exception:  # noqa: BLE001
+            return 0, 0
+
+    @staticmethod
+    def _extract_video_thumbnail_and_meta(content):
+        """Extract a lightweight JPEG poster data-URI and (width, height, duration) via ffmpeg/ffprobe."""
+        if hasattr(content, "read"):
+            content = content.read()
+        if not content or not isinstance(content, (bytes, bytearray)) or len(content) < 64:
+            return None, 0, 0, 0
+        ffmpeg_bin = shutil.which("ffmpeg")
+        ffprobe_bin = shutil.which("ffprobe")
+        if not ffmpeg_bin and not ffprobe_bin:
+            return None, 0, 0, 0
+        thumb_uri = None
+        width = height = duration = 0
+        in_path = out_path = None
+        try:
+            with tempfile.NamedTemporaryFile(prefix="uniom_vid_", suffix=".mp4", delete=False) as fp:
+                fp.write(content)
+                in_path = fp.name
+            out_path = in_path + ".jpg"
+            if ffprobe_bin:
+                try:
+                    probe = subprocess.run(
+                        [
+                            ffprobe_bin,
+                            "-v", "error",
+                            "-select_streams", "v:0",
+                            "-show_entries", "stream=width,height,duration:format=duration",
+                            "-of", "json",
+                            in_path,
+                        ],
+                        capture_output=True,
+                        timeout=3,
+                        check=False,
+                    )
+                    if probe.returncode == 0 and probe.stdout:
+                        info = json.loads(probe.stdout.decode("utf-8", errors="ignore") or "{}")
+                        streams = info.get("streams") or []
+                        if streams and isinstance(streams[0], dict):
+                            width = int(streams[0].get("width") or 0)
+                            height = int(streams[0].get("height") or 0)
+                            raw_dur = streams[0].get("duration") or (info.get("format") or {}).get("duration")
+                            if raw_dur:
+                                try:
+                                    duration = max(0, int(round(float(raw_dur))))
+                                except (TypeError, ValueError):
+                                    duration = 0
+                except Exception:  # noqa: BLE001
+                    pass
+            if ffmpeg_bin:
+                for seek in ("0.25", "0"):
+                    try:
+                        res = subprocess.run(
+                            [
+                                ffmpeg_bin,
+                                "-y",
+                                "-ss", seek,
+                                "-i", in_path,
+                                "-frames:v", "1",
+                                "-vf", "scale='min(320,iw)':-2",
+                                "-q:v", "7",
+                                out_path,
+                            ],
+                            capture_output=True,
+                            timeout=4,
+                            check=False,
+                        )
+                        if res.returncode == 0 and os.path.exists(out_path):
+                            with open(out_path, "rb") as tf:
+                                jpg = tf.read()
+                            if 32 <= len(jpg) <= 24576:
+                                thumb_uri = "data:image/jpeg;base64," + base64.b64encode(jpg).decode("ascii")
+                                break
+                    except Exception:  # noqa: BLE001
+                        pass
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            for path in (in_path, out_path):
+                if path and os.path.exists(path):
+                    try:
+                        os.unlink(path)
+                    except OSError:
+                        pass
+        return thumb_uri, width, height, duration
+
+    def _download_thumbnail_data_uri(self, thumb_file_id, timeout=(3, 4)):
+        """Download a tiny distinct gateway thumbnail (<=64KB) and return a data URI."""
+        self.ensure_one()
+        if not thumb_file_id:
+            return None
+        try:
+            raw = self._download_file_bytes(thumb_file_id, timeout=timeout)
+        except Exception:  # noqa: BLE001
+            return None
+        if not raw or len(raw) > 65536:
+            return None
+        if raw.startswith(b"\xff\xd8\xff"):
+            mime = "image/jpeg"
+        elif raw.startswith(b"\x89PNG"):
+            mime = "image/png"
+        elif raw.startswith(b"RIFF") and raw[8:12] == b"WEBP":
+            mime = "image/webp"
+        else:
+            return None
+        return "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode("ascii"))
+
     def _get_media_descriptor(self, message, kind):
         """Pick the downloadable file carried by a media message."""
         if kind == "photo":
@@ -1439,11 +1595,30 @@ class UniomConnection(models.Model):
                         (item.get("width") or 0) * (item.get("height") or 0),
                     ),
                 )
+                smallest = min(
+                    photos,
+                    key=lambda item: (
+                        item.get("file_size") or 0,
+                        (item.get("width") or 0) * (item.get("height") or 0),
+                    ),
+                )
+                thumb_fid = (
+                    smallest.get("file_id")
+                    if smallest.get("file_id") and smallest.get("file_id") != best.get("file_id")
+                    else None
+                )
+                inline_thumb = self._normalize_inline_thumbnail(
+                    best.get("inline_thumbnail") or smallest.get("inline_thumbnail")
+                )
                 return {
                     "file_id": best.get("file_id"),
                     "file_size": best.get("file_size"),
+                    "width": best.get("width") or 0,
+                    "height": best.get("height") or 0,
                     "name": "photo-%s.jpg" % (message.get("message_id") or "file"),
                     "mimetype": "image/jpeg",
+                    "thumbnail_file_id": thumb_fid,
+                    "inline_thumbnail": inline_thumb,
                 }
         elif kind == "document":
             document = message.get("document") or {}
@@ -1451,12 +1626,21 @@ class UniomConnection(models.Model):
             mime = (document.get("mime_type") or "application/octet-stream").strip().lower()
             if mime == "image/jpg":
                 mime = "image/jpeg"
+            thumb_fid = thumb.get("file_id") if isinstance(thumb, dict) else None
+            if thumb_fid == document.get("file_id"):
+                thumb_fid = None
             return {
                 "file_id": document.get("file_id"),
                 "file_size": document.get("file_size"),
+                "width": document.get("width") or (thumb.get("width") if isinstance(thumb, dict) else 0) or 0,
+                "height": document.get("height") or (thumb.get("height") if isinstance(thumb, dict) else 0) or 0,
                 "name": document.get("file_name") or "document",
                 "mimetype": mime,
-                "thumbnail_file_id": thumb.get("file_id") if isinstance(thumb, dict) else None,
+                "thumbnail_file_id": thumb_fid,
+                "inline_thumbnail": self._normalize_inline_thumbnail(
+                    document.get("inline_thumbnail")
+                    or (thumb.get("inline_thumbnail") if isinstance(thumb, dict) else None)
+                ),
             }
         elif kind == "video":
             video = (
@@ -1466,28 +1650,45 @@ class UniomConnection(models.Model):
                 or {}
             )
             thumb = video.get("thumbnail") or video.get("thumb") or {}
+            thumb_fid = thumb.get("file_id") if isinstance(thumb, dict) else None
+            if thumb_fid == video.get("file_id"):
+                # Rubika reuses the full video file_id on thumbnail metadata; never
+                # download the full video just to grab a thumbnail!
+                thumb_fid = None
             return {
                 "file_id": video.get("file_id"),
                 "file_size": video.get("file_size"),
+                "width": video.get("width") or 0,
+                "height": video.get("height") or 0,
+                "duration": video.get("duration") or 0,
                 "name": video.get("file_name") or "video.mp4",
                 "mimetype": video.get("mime_type") or "video/mp4",
-                "thumbnail_file_id": thumb.get("file_id") if isinstance(thumb, dict) else None,
+                "thumbnail_file_id": thumb_fid,
+                "inline_thumbnail": self._normalize_inline_thumbnail(
+                    video.get("inline_thumbnail")
+                    or (thumb.get("inline_thumbnail") if isinstance(thumb, dict) else None)
+                ),
             }
         elif kind == "audio":
             audio = message.get("audio") or {}
             thumb = audio.get("thumbnail") or audio.get("thumb") or {}
+            thumb_fid = thumb.get("file_id") if isinstance(thumb, dict) else None
+            if thumb_fid == audio.get("file_id"):
+                thumb_fid = None
             return {
                 "file_id": audio.get("file_id"),
                 "file_size": audio.get("file_size"),
+                "duration": audio.get("duration") or 0,
                 "name": audio.get("file_name") or audio.get("title") or "audio.mp3",
                 "mimetype": audio.get("mime_type") or "audio/mpeg",
-                "thumbnail_file_id": thumb.get("file_id") if isinstance(thumb, dict) else None,
+                "thumbnail_file_id": thumb_fid,
             }
         elif kind == "voice":
             voice = message.get("voice") or {}
             return {
                 "file_id": voice.get("file_id"),
                 "file_size": voice.get("file_size"),
+                "duration": voice.get("duration") or 0,
                 "name": "voice.ogg",
                 "mimetype": voice.get("mime_type") or "audio/ogg",
             }
@@ -1496,6 +1697,8 @@ class UniomConnection(models.Model):
             return {
                 "file_id": sticker.get("file_id"),
                 "file_size": sticker.get("file_size"),
+                "width": sticker.get("width") or 0,
+                "height": sticker.get("height") or 0,
                 "name": "sticker.webp",
                 "mimetype": sticker.get("mime_type") or "image/webp",
             }
@@ -1639,13 +1842,35 @@ class UniomConnection(models.Model):
         }
         if not message_record.attachment_id:
             update_vals["attachment_id"] = attachment.id
+        if mimetype.startswith("video/") or message_record.message_kind == "video":
+            thumb_uri, vw, vh, vdur = self._extract_video_thumbnail_and_meta(content)
+            if thumb_uri:
+                update_vals["media_thumbnail"] = thumb_uri
+            if vw and not message_record.media_width:
+                update_vals["media_width"] = vw
+            if vh and not message_record.media_height:
+                update_vals["media_height"] = vh
+            if vdur and not message_record.media_duration:
+                update_vals["media_duration"] = vdur
+        elif mimetype.startswith("image/") and (not message_record.media_width or not message_record.media_height):
+            iw, ih = self._extract_image_dimensions(content)
+            if iw and not message_record.media_width:
+                update_vals["media_width"] = iw
+            if ih and not message_record.media_height:
+                update_vals["media_height"] = ih
         message_record._backend_write(update_vals)
         chat = message_record.chat_session_id
         if chat and (
             not chat.last_message_date
             or (message_record.date_sent and message_record.date_sent >= chat.last_message_date)
         ):
-            chat.sudo().write({"last_message_attachment_id": attachment.id})
+            chat_vals = {
+                "last_message_attachment_id": attachment.id,
+                "last_message_attachment_mime": mimetype,
+            }
+            if update_vals.get("media_thumbnail"):
+                chat_vals["last_message_thumbnail"] = update_vals["media_thumbnail"]
+            chat.sudo().write(chat_vals)
         return attachment
 
     def _too_large_message(self):

@@ -1,5 +1,11 @@
 # Changelog
 
+## 20.0.1.2.26 (2026-12-12)
+
+* Media Thumbnails & True Aspect Ratios: added `media_width`, `media_height`, `media_duration`, and `media_thumbnail` on `uniom.message` plus `last_message_thumbnail` and `last_message_attachment_mime` on `uniom.chat`; fixed broken sidebar video thumbnails (never passing MP4 URLs to `<img>`), switched photo previews to resized `/web/image/...` endpoints, extracted real JPEG video posters lazily via `ffmpeg` when available, preserved natural portrait/square/landscape aspect ratios for thread photos and videos, and displayed video frame thumbnails + duration badges + pending media downloads in the Profile Media grid.
+* Custom Media Viewer Video Player: replaced native browser `<video controls>` inside the lightbox with a custom dark-glass video player featuring click play/pause with center pulse feedback, double-click ±10s seek, buffered + played interactive scrubber with hover timestamp preview, volume slider + mute, playback speed selector (`0.5x`–`2x`), Picture-in-Picture, fullscreen, and keyboard shortcuts (`Space`/`K`, `J`/`L`, `←`/`→`, `M`, `F`).
+* Seamless Auto-Fetch Scrolling & Multi-Layer Caching: added `IntersectionObserver`-driven and scroll/wheel auto-fetching of older thread history with same-second `exclude_ids` pagination and anchor scroll preservation; added infinite-scroll pagination (local DB + background gateway history pull) to the Profile Info pane (`Media`, `Files`, `Links`, `Music`, `Voice`, `Members`); upgraded client caching with an LRU thread buffer (`25` chats), hover/idle thread prefetching, per-chat Profile cache, `sessionStorage` chat-list snapshot, progressive lazy chat-list rendering, `content-visibility: auto`, and viewport-aware offscreen video pausing.
+
 ## 20.0.1.2.25 (2026-12-11)
 
 * Self-Message Direction Auto-Repair: added `uniom.connection._repair_own_message_directions()` triggered automatically when `getMe` hydrates `account_details` (`_ensure_own_user_id` / `action_test_connection`) and on-the-fly in `uniom.chat.get_thread_page()`, automatically flipping any legacy historical self-sent messages that were previously imported as `direction='in'` to `direction='out'` and recomputing sidebar preview directions.

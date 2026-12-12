@@ -32,6 +32,8 @@ const CHAT_FIELDS = [
     "last_message_date",
     "last_message_kind",
     "last_message_attachment_id",
+    "last_message_attachment_mime",
+    "last_message_thumbnail",
     "unread_count",
     "last_seen_label",
     "last_seen_at",
@@ -108,7 +110,15 @@ const SIDEBAR_WIDTH_KEY = "uniom_sidebar_width";
 const EMOJI_RECENT_KEY = "uniom_recent_emojis";
 const SETTINGS_KEY = "uniom_splus_settings";
 const DRAFTS_KEY = "uniom_chat_drafts";
-const THREAD_CACHE_TTL_MS = 5 * 60 * 1000;
+const CHATS_SESSION_CACHE_KEY = "uniom_chats_snapshot_v1";
+const THREAD_CACHE_TTL_MS = 15 * 60 * 1000;
+const THREAD_CACHE_MAX = 25;
+const THREAD_CACHE_MSG_CAP = 250;
+const PROFILE_CACHE_TTL_MS = 5 * 60 * 1000;
+const PROFILE_CACHE_MAX = 15;
+const CHAT_RENDER_CHUNK = 40;
+const PROFILE_PAGE_SIZE = 36;
+const VIDEO_PLAYBACK_RATES = [0.5, 1, 1.25, 1.5, 2];
 
 // Exact Splus 7-color peer palette (light / dark) from web-latest
 const SPLUS_PEER_COLORS = [
@@ -373,6 +383,11 @@ export class UniomChatDashboard extends Component {
         this.messageSearchRef = signal.ref();
         this.fileInputRef = signal.ref();
         this.searchInputRef = signal.ref();
+        this.chatListRef = signal.ref();
+        this.profileScrollRef = signal.ref();
+        this.topSentinelRef = signal.ref();
+        this.lightboxVideoRef = signal.ref();
+        this.lightboxStageRef = signal.ref();
 
         this._timers = {};
         this._destroyed = false;
@@ -408,6 +423,19 @@ export class UniomChatDashboard extends Component {
         this._manualUnread = new Set();
         this._attachmentCache = new Map();
         this._threadCache = new Map();
+        this._profileCache = new Map();
+        this._prefetchInFlight = new Set();
+        this._hoverPrefetchTimer = null;
+        this._topObserver = null;
+        this._videoObserver = null;
+        this._vpHideTimer = null;
+        this._vpPulseTimer = null;
+        this._vpSeekTimer = null;
+        this._vpScrubbing = false;
+        this._vpScrubEl = null;
+        this._vpClickTimer = null;
+        this._profileHistoryPulling = false;
+        this._idleWarmupTimer = null;
         this._gatewayHistoryExhausted = new Set();
         this._repairedChats = new Set();
         this._warmedPreviewChats = new Set();
@@ -478,6 +506,8 @@ export class UniomChatDashboard extends Component {
             hasMoreHistory: true,
             hasMoreNewer: false,
             brokenAvatars: [],
+            brokenThumbs: [],
+            chatRenderLimit: CHAT_RENDER_CHUNK,
             lastDirectionByChat: {},
             menu: null,
             forward: null,
@@ -519,6 +549,7 @@ export class UniomChatDashboard extends Component {
             profileMembersError: "",
             profileMemberQuery: "",
             profileServerItems: {},
+            profileTabMeta: {},
             profileServerLoading: false,
             messageSearchOpen: false,
             messageSearchQuery: "",
@@ -532,17 +563,35 @@ export class UniomChatDashboard extends Component {
             voiceRate: 1,
             audioMiniPlayer: null,
             videoDurations: {},
+            videoDims: {},
+            vp: {
+                playing: false,
+                muted: false,
+                volume: 1,
+                currentTime: 0,
+                duration: 0,
+                buffered: 0,
+                rate: 1,
+                controlsVisible: true,
+                pulseIcon: "",
+                seekFlash: "",
+                hoverTime: "",
+                hoverPct: 0,
+                fullscreen: false,
+                pipSupported: false,
+            },
             docPreview: null,
             editing: null,
             confirmDialog: null,
         });
 
         onWillStart(async () => {
+            this.hydrateChatsSessionCache();
             await this.detectOptionalChatFields();
             await Promise.all([
                 this.loadConnections(),
                 this.loadOutgoingSide(),
-                this.refreshSidebar(),
+                this.refreshSidebar(Boolean(this.state.chats.length)),
             ]);
         });
 
@@ -608,10 +657,27 @@ export class UniomChatDashboard extends Component {
             if (chatId) {
                 this.openChatById(chatId, this.routeMessageId());
             }
+            this._onFullscreenChange = () => {
+                this.state.vp.fullscreen = Boolean(document.fullscreenElement);
+            };
+            document.addEventListener("fullscreenchange", this._onFullscreenChange);
+            this._idleWarmupTimer = window.setTimeout(() => {
+                this.prefetchTopChats();
+            }, 1200);
         });
 
         onWillUnmount(() => {
             this._destroyed = true;
+            this.disconnectThreadObservers();
+            window.clearTimeout(this._hoverPrefetchTimer);
+            window.clearTimeout(this._idleWarmupTimer);
+            window.clearTimeout(this._vpHideTimer);
+            window.clearTimeout(this._vpPulseTimer);
+            window.clearTimeout(this._vpSeekTimer);
+            window.clearTimeout(this._vpClickTimer);
+            if (this._onFullscreenChange) {
+                document.removeEventListener("fullscreenchange", this._onFullscreenChange);
+            }
             if (this.state.recording) {
                 this.stopVoiceRecording(false);
             }
@@ -1103,6 +1169,7 @@ export class UniomChatDashboard extends Component {
                 this.state.accountProfiles = snapshot.account_profiles;
             }
             this.syncActiveChatFromList();
+            this.persistChatsSessionCache();
             this.warmMissingPreviews();
         } catch (error) {
             if (!this._destroyed && !silent) {
@@ -1157,6 +1224,180 @@ export class UniomChatDashboard extends Component {
         await this.refresh();
     }
 
+    hydrateChatsSessionCache() {
+        try {
+            const raw = window.sessionStorage.getItem(CHATS_SESSION_CACHE_KEY);
+            if (!raw) {
+                return;
+            }
+            const parsed = JSON.parse(raw);
+            if (!parsed || !Array.isArray(parsed.chats) || Date.now() - (parsed.at || 0) > 10 * 60 * 1000) {
+                return;
+            }
+            this.state.chats = parsed.chats;
+            this.state.archivedChatsList = parsed.archived || [];
+            this.state.allChatsSnapshot = [...this.state.chats, ...this.state.archivedChatsList];
+            if (parsed.counts) {
+                this.state.folderCounts = parsed.counts;
+            }
+            if (parsed.unreadCounts) {
+                this.state.folderUnreadCounts = parsed.unreadCounts;
+            }
+            this.state.totalUnread = Number(parsed.totalUnread || 0);
+            this.state.loadingChats = false;
+        } catch {
+            // sessionStorage unavailable or corrupted
+        }
+    }
+
+    persistChatsSessionCache() {
+        if (this.state.search || this.state.connectionId || this.state.filter !== "all") {
+            return;
+        }
+        try {
+            // Strip large data-URI thumbnails from sessionStorage to stay tiny & fast
+            const compact = (list) =>
+                (list || []).slice(0, 60).map((c) => {
+                    const copy = { ...c };
+                    if (copy.last_message_thumbnail && copy.last_message_thumbnail.length > 2048) {
+                        copy.last_message_thumbnail = false;
+                    }
+                    return copy;
+                });
+            window.sessionStorage.setItem(
+                CHATS_SESSION_CACHE_KEY,
+                JSON.stringify({
+                    at: Date.now(),
+                    chats: compact(this.state.chats),
+                    archived: compact(this.state.archivedChatsList),
+                    counts: this.state.folderCounts,
+                    unreadCounts: this.state.folderUnreadCounts,
+                    totalUnread: this.state.totalUnread,
+                })
+            );
+        } catch {
+            // quota or private mode
+        }
+    }
+
+    getThreadCache(chatId) {
+        const entry = this._threadCache.get(chatId);
+        if (!entry) {
+            return null;
+        }
+        if (Date.now() - entry.at > THREAD_CACHE_TTL_MS) {
+            this._threadCache.delete(chatId);
+            return null;
+        }
+        // LRU promote
+        this._threadCache.delete(chatId);
+        this._threadCache.set(chatId, entry);
+        return entry;
+    }
+
+    putThreadCache(chatId, entry) {
+        if (!chatId || !entry) {
+            return;
+        }
+        if (this._threadCache.has(chatId)) {
+            this._threadCache.delete(chatId);
+        }
+        const msgs = Array.isArray(entry.messages)
+            ? entry.messages.slice(-THREAD_CACHE_MSG_CAP)
+            : [];
+        this._threadCache.set(chatId, { ...entry, messages: msgs, at: Date.now() });
+        while (this._threadCache.size > THREAD_CACHE_MAX) {
+            const oldestKey = this._threadCache.keys().next().value;
+            this._threadCache.delete(oldestKey);
+        }
+    }
+
+    onChatHover(chatId) {
+        chatId = Number(chatId);
+        if (!chatId || chatId === this.state.activeId || this.getThreadCache(chatId)) {
+            return;
+        }
+        window.clearTimeout(this._hoverPrefetchTimer);
+        this._hoverPrefetchTimer = window.setTimeout(() => {
+            this.prefetchChatThread(chatId);
+        }, 140);
+    }
+
+    onChatHoverLeave() {
+        window.clearTimeout(this._hoverPrefetchTimer);
+    }
+
+    async prefetchChatThread(chatId) {
+        chatId = Number(chatId);
+        if (
+            this._destroyed ||
+            !chatId ||
+            chatId === this.state.activeId ||
+            this._prefetchInFlight.has(chatId) ||
+            this.getThreadCache(chatId)
+        ) {
+            return;
+        }
+        this._prefetchInFlight.add(chatId);
+        try {
+            const page = await this.silentOrm.call("uniom.chat", "get_thread_page", [[chatId]], {
+                limit: 40,
+            });
+            if (this._destroyed || !page || !Array.isArray(page.messages) || !page.messages.length) {
+                return;
+            }
+            this.ingestInlineAttachments(page.attachments);
+            const messages = await this.decorateMessages(page.messages);
+            if (this._destroyed || this.getThreadCache(chatId)) {
+                return;
+            }
+            this.putThreadCache(chatId, {
+                messages,
+                pinnedList: this.decoratePinnedList(page.pinned_messages),
+                hasMoreHistory: !this._gatewayHistoryExhausted.has(chatId),
+                scrollTop: null,
+                stickToBottom: true,
+                stale: false,
+            });
+        } catch {
+            // background prefetch is strictly best-effort
+        } finally {
+            this._prefetchInFlight.delete(chatId);
+        }
+    }
+
+    prefetchTopChats() {
+        if (this._destroyed) {
+            return;
+        }
+        const candidates = (this.state.chats || [])
+            .filter((c) => c && c.id !== this.state.activeId && !c.is_archived && !this.getThreadCache(c.id))
+            .slice(0, 3);
+        let delay = 0;
+        for (const chat of candidates) {
+            window.setTimeout(() => {
+                if (!this._destroyed) {
+                    this.prefetchChatThread(chat.id);
+                }
+            }, delay);
+            delay += 350;
+        }
+    }
+
+    onChatListScroll(ev) {
+        const el = (ev && ev.target) || this.chatListRef();
+        if (!el) {
+            return;
+        }
+        const total = this.allVisibleChats.length;
+        if (this.state.chatRenderLimit >= total) {
+            return;
+        }
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) {
+            this.state.chatRenderLimit = Math.min(total, this.state.chatRenderLimit + CHAT_RENDER_CHUNK);
+        }
+    }
+
     // ------------------------------------------------------------------
     // Conversations
     // ------------------------------------------------------------------
@@ -1173,8 +1414,7 @@ export class UniomChatDashboard extends Component {
             this.saveActiveDraft();
             this.cacheActiveThread();
         }
-        const cached = this._threadCache.get(chatId);
-        const usableCache = cached && Date.now() - cached.at < THREAD_CACHE_TTL_MS;
+        const cached = this.getThreadCache(chatId);
         this.state.activeId = chatId;
         const listed =
             this.state.chats.find((chat) => chat.id === chatId) ||
@@ -1194,7 +1434,7 @@ export class UniomChatDashboard extends Component {
             this.state.composerEntities = [];
             this.state.autocomplete = null;
             this.state.silentBroadcast = false;
-            if (usableCache && cached.messages && cached.messages.length) {
+            if (cached && cached.messages && cached.messages.length) {
                 this.state.messages = cached.messages;
                 this.state.pinnedList = cached.pinnedList || [];
                 this.state.hasMoreHistory = !this._gatewayHistoryExhausted.has(chatId);
@@ -1202,9 +1442,15 @@ export class UniomChatDashboard extends Component {
                 this.state.loadingMessages = false;
                 await this.nextFrame();
                 if (this.threadRef()) {
-                    this.threadRef().scrollTop = cached.scrollTop || 0;
-                    this._stickToBottom = this.isPinnedToBottom();
+                    if (cached.stickToBottom || cached.scrollTop === null || cached.scrollTop === undefined) {
+                        this._stickToBottom = true;
+                        this.scrollToBottom();
+                    } else {
+                        this.threadRef().scrollTop = cached.scrollTop;
+                        this._stickToBottom = this.isPinnedToBottom();
+                    }
                     this.state.showScrollDown = !this._stickToBottom;
+                    this.setupThreadObservers();
                 }
                 this.syncThread(true).catch(() => {});
             } else {
@@ -1235,12 +1481,13 @@ export class UniomChatDashboard extends Component {
         if (!chatId || this.state.hasMoreNewer || !this.state.messages.length) {
             return;
         }
-        this._threadCache.set(chatId, {
+        this.putThreadCache(chatId, {
             messages: this.state.messages,
             pinnedList: this.state.pinnedList,
             hasMoreHistory: this.state.hasMoreHistory,
-            scrollTop: this.threadRef() ? this.threadRef().scrollTop : 0,
-            at: Date.now(),
+            scrollTop: this.threadRef() ? this.threadRef().scrollTop : null,
+            stickToBottom: this._stickToBottom || this.isPinnedToBottom(),
+            stale: false,
         });
     }
 
@@ -1412,6 +1659,30 @@ export class UniomChatDashboard extends Component {
             } else if (this.threadRef()) {
                 this.threadRef().scrollTop = savedScroll;
             }
+            this.setupThreadObservers();
+            // Short threads that don't fill the viewport yet automatically fetch
+            // one older page so scrolling up works seamlessly from the first moment.
+            if (
+                !aroundMessageId &&
+                seed &&
+                this.state.hasMoreHistory &&
+                this.state.settings.autoLoadHistory !== false &&
+                rows.length > 0 &&
+                rows.length < 18 &&
+                this.threadRef() &&
+                this.threadRef().scrollHeight <= this.threadRef().clientHeight + 80
+            ) {
+                window.setTimeout(() => {
+                    if (
+                        !this._destroyed &&
+                        this.state.activeId === chatId &&
+                        this.state.hasMoreHistory &&
+                        !this.state.loadingOlder
+                    ) {
+                        this.loadOlder();
+                    }
+                }, 180);
+            }
             if (!aroundMessageId) {
                 for (const delay of [250, 800]) {
                     window.setTimeout(() => {
@@ -1536,6 +1807,7 @@ export class UniomChatDashboard extends Component {
             } else if (this.threadRef()) {
                 this.threadRef().scrollTop = previousTop;
             }
+            this.observeThreadVideos();
         } catch (error) {
             if (!silent && !this._destroyed && this.state.activeId === chatId) {
                 this.notifyError(error);
@@ -1551,6 +1823,98 @@ export class UniomChatDashboard extends Component {
      * Paging by date_sent (not local id) is what makes backfilled history
      * land in the right place: the inserted rows carry new local ids.
      */
+    disconnectThreadObservers() {
+        if (this._topObserver) {
+            this._topObserver.disconnect();
+            this._topObserver = null;
+        }
+        if (this._videoObserver) {
+            this._videoObserver.disconnect();
+            this._videoObserver = null;
+        }
+    }
+
+    setupThreadObservers() {
+        this.disconnectThreadObservers();
+        const threadEl = this.threadRef();
+        if (!threadEl || typeof window.IntersectionObserver !== "function") {
+            return;
+        }
+        const sentinel = this.topSentinelRef();
+        if (sentinel) {
+            this._topObserver = new window.IntersectionObserver(
+                (entries) => {
+                    const hit = entries.some((entry) => entry.isIntersecting);
+                    if (
+                        hit &&
+                        !this._destroyed &&
+                        this.state.activeId &&
+                        this.state.hasMoreHistory &&
+                        !this.state.loadingOlder &&
+                        !this.state.loadingMessages &&
+                        this.state.messages.length &&
+                        this.state.settings.autoLoadHistory !== false &&
+                        threadEl.scrollTop <= 420
+                    ) {
+                        this.loadOlder();
+                    }
+                },
+                { root: threadEl, rootMargin: "320px 0px 0px 0px", threshold: 0 }
+            );
+            this._topObserver.observe(sentinel);
+        }
+        this._videoObserver = new window.IntersectionObserver(
+            (entries) => {
+                const autoPlay = Boolean(this.state.settings && this.state.settings.autoplayMedia);
+                for (const entry of entries) {
+                    const video = entry.target;
+                    if (!video || video.tagName !== "VIDEO") {
+                        continue;
+                    }
+                    if (!entry.isIntersecting) {
+                        if (!video.paused) {
+                            video.pause();
+                        }
+                    } else if (autoPlay && video.dataset.uniomAutoplay === "1") {
+                        const p = video.play();
+                        if (p && typeof p.catch === "function") {
+                            p.catch(() => {});
+                        }
+                    }
+                }
+            },
+            { root: threadEl, rootMargin: "120px 0px", threshold: 0.25 }
+        );
+        this.observeThreadVideos();
+    }
+
+    observeThreadVideos() {
+        const threadEl = this.threadRef();
+        if (!threadEl || !this._videoObserver) {
+            return;
+        }
+        for (const video of threadEl.querySelectorAll("video.o_uniom_video")) {
+            this._videoObserver.observe(video);
+        }
+    }
+
+    onThreadWheel(ev) {
+        this.markUserScroll();
+        const element = this.threadRef();
+        if (
+            ev &&
+            ev.deltaY < 0 &&
+            element &&
+            element.scrollTop <= 24 &&
+            this.state.hasMoreHistory &&
+            !this.state.loadingOlder &&
+            !this.state.loadingMessages &&
+            this.state.messages.length
+        ) {
+            this.loadOlder();
+        }
+    }
+
     onThreadScroll() {
         const element = this.threadRef();
         if (!element) {
@@ -1581,7 +1945,7 @@ export class UniomChatDashboard extends Component {
         ) {
             return;
         }
-        if (element.scrollTop < 80) {
+        if (element.scrollTop <= 360) {
             this.loadOlder();
         }
     }
@@ -1773,14 +2137,18 @@ export class UniomChatDashboard extends Component {
         this._userScrolling = true;
         this.state.loadingOlder = true;
         try {
-            const readLocalPage = () =>
+            const knownIds = new Set(loaded.map((message) => message.id));
+            const sameDateKnownIds = loaded
+                .filter((m) => m.date_sent === oldest.date_sent)
+                .map((m) => m.id);
+            const readLocalPage = (afterBackfill = false) =>
                 this.silentOrm.call("uniom.chat", "get_thread_page", [[chatId]], {
                     limit: THREAD_PAGE_SIZE,
                     before_id: oldest.id,
                     before_date: oldest.date_sent,
+                    exclude_ids: afterBackfill ? sameDateKnownIds : false,
                 });
-            const knownIds = new Set(loaded.map((message) => message.id));
-            let page = await readLocalPage();
+            let page = await readLocalPage(false);
             let rows = (page && page.messages) || [];
             let gatewayExhausted = false;
             if (!rows.some((row) => !knownIds.has(row.id))) {
@@ -1792,7 +2160,7 @@ export class UniomChatDashboard extends Component {
                 if (outcome && outcome.result && outcome.result.exhausted) {
                     gatewayExhausted = true;
                 }
-                page = await readLocalPage();
+                page = await readLocalPage(true);
                 rows = (page && page.messages) || [];
                 if (!rows.some((row) => !knownIds.has(row.id))) {
                     const timedOut = Boolean(outcome && outcome.timeout);
@@ -1851,11 +2219,37 @@ export class UniomChatDashboard extends Component {
                 }
                 this._stickToBottom = false;
                 this.state.showScrollDown = !this.isPinnedToBottom();
+                this.observeThreadVideos();
+                this.cacheActiveThread();
             }
         } catch (error) {
             this.notifyError(error);
         } finally {
             this.state.loadingOlder = false;
+            this._userScrolling = false;
+            const el = this.threadRef();
+            if (
+                !this._destroyed &&
+                this.state.activeId === chatId &&
+                this.state.hasMoreHistory &&
+                el &&
+                el.scrollTop <= 140 &&
+                el.scrollHeight > el.clientHeight
+            ) {
+                window.setTimeout(() => {
+                    const cur = this.threadRef();
+                    if (
+                        !this._destroyed &&
+                        this.state.activeId === chatId &&
+                        this.state.hasMoreHistory &&
+                        !this.state.loadingOlder &&
+                        cur &&
+                        cur.scrollTop <= 140
+                    ) {
+                        this.loadOlder();
+                    }
+                }, 140);
+            }
         }
     }
 
@@ -2184,24 +2578,50 @@ export class UniomChatDashboard extends Component {
 
     openLightbox(attachment, message) {
         const items = [];
-        for (const row of this.state.messages) {
-            for (const att of row.attachments || []) {
-                if (att.isImage || att.isVideo) {
-                    items.push({ attachment: att, message: row });
+        const seen = new Set();
+        const pushSource = (list) => {
+            for (const row of list || []) {
+                for (const att of row.attachments || []) {
+                    if ((att.isImage || att.isVideo) && !seen.has(att.id)) {
+                        seen.add(att.id);
+                        items.push({ attachment: att, message: row });
+                    }
                 }
             }
+        };
+        if (this.state.profileOpen && this.state.profileTab === "media") {
+            pushSource(this.state.profileServerItems && this.state.profileServerItems.media);
         }
-        const index = items.findIndex(
-            (item) => item.attachment.id === attachment.id
-        );
+        pushSource(this.state.messages);
+        let index = items.findIndex((item) => item.attachment.id === attachment.id);
+        if (index < 0) {
+            items.unshift({ attachment, message });
+            index = 0;
+        }
         this.state.lightbox = {
             items,
-            index: index >= 0 ? index : 0,
+            index,
             zoom: 1,
         };
+        this.resetVideoPlayer(attachment && attachment.isVideo);
     }
 
     closeLightbox() {
+        const video = this.lightboxVideoRef();
+        if (video) {
+            try {
+                video.pause();
+            } catch {
+                // ignore
+            }
+        }
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(() => {});
+        }
+        window.clearTimeout(this._vpHideTimer);
+        window.clearTimeout(this._vpPulseTimer);
+        window.clearTimeout(this._vpSeekTimer);
+        window.clearTimeout(this._vpClickTimer);
         this.state.lightbox = null;
     }
 
@@ -2213,6 +2633,336 @@ export class UniomChatDashboard extends Component {
         const count = lightbox.items.length;
         lightbox.index = (lightbox.index + delta + count) % count;
         lightbox.zoom = 1;
+        const nextItem = this.lightboxItem();
+        this.resetVideoPlayer(Boolean(nextItem && nextItem.attachment && nextItem.attachment.isVideo));
+    }
+
+    resetVideoPlayer(isVideo = false) {
+        window.clearTimeout(this._vpHideTimer);
+        window.clearTimeout(this._vpPulseTimer);
+        window.clearTimeout(this._vpSeekTimer);
+        this.state.vp = {
+            playing: Boolean(isVideo),
+            muted: Boolean(this.state.vp && this.state.vp.muted),
+            volume: this.state.vp && typeof this.state.vp.volume === "number" ? this.state.vp.volume : 1,
+            currentTime: 0,
+            duration: 0,
+            buffered: 0,
+            rate: (this.state.vp && this.state.vp.rate) || 1,
+            controlsVisible: true,
+            pulseIcon: "",
+            seekFlash: "",
+            hoverTime: "",
+            hoverPct: 0,
+            fullscreen: Boolean(document.fullscreenElement),
+            pipSupported: Boolean(document.pictureInPictureEnabled),
+        };
+        if (isVideo) {
+            this.vpScheduleHideControls();
+        }
+    }
+
+    vpScheduleHideControls() {
+        window.clearTimeout(this._vpHideTimer);
+        this.state.vp.controlsVisible = true;
+        if (!this.state.vp.playing || this._vpScrubbing) {
+            return;
+        }
+        this._vpHideTimer = window.setTimeout(() => {
+            if (this.state.vp.playing && !this._vpScrubbing) {
+                this.state.vp.controlsVisible = false;
+            }
+        }, 2600);
+    }
+
+    vpShowControls() {
+        this.vpScheduleHideControls();
+    }
+
+    vpFlashPulse(icon) {
+        this.state.vp.pulseIcon = icon;
+        window.clearTimeout(this._vpPulseTimer);
+        this._vpPulseTimer = window.setTimeout(() => {
+            this.state.vp.pulseIcon = "";
+        }, 480);
+    }
+
+    vpFlashSeek(text) {
+        this.state.vp.seekFlash = text;
+        window.clearTimeout(this._vpSeekTimer);
+        this._vpSeekTimer = window.setTimeout(() => {
+            this.state.vp.seekFlash = "";
+        }, 620);
+    }
+
+    vpOnLoadedMetadata(ev) {
+        const video = ev && ev.target;
+        if (!video) {
+            return;
+        }
+        const dur = Number(video.duration);
+        if (Number.isFinite(dur) && dur > 0) {
+            this.state.vp.duration = dur;
+        }
+        video.muted = Boolean(this.state.vp.muted);
+        video.volume = Math.max(0, Math.min(1, Number(this.state.vp.volume ?? 1)));
+        video.playbackRate = Number(this.state.vp.rate) || 1;
+        this.state.vp.playing = !video.paused;
+        this.vpOnProgress(ev);
+    }
+
+    vpOnPlay() {
+        this.state.vp.playing = true;
+        this.vpScheduleHideControls();
+    }
+
+    vpOnPause() {
+        this.state.vp.playing = false;
+        window.clearTimeout(this._vpHideTimer);
+        this.state.vp.controlsVisible = true;
+    }
+
+    vpOnTimeUpdate(ev) {
+        const video = ev && ev.target;
+        if (!video || this._vpScrubbing) {
+            return;
+        }
+        const cur = Number(video.currentTime);
+        const dur = Number(video.duration);
+        if (Number.isFinite(cur) && cur >= 0) {
+            this.state.vp.currentTime = cur;
+        }
+        if (Number.isFinite(dur) && dur > 0) {
+            this.state.vp.duration = dur;
+        }
+        this.vpOnProgress(ev);
+    }
+
+    vpOnProgress(ev) {
+        const video = ev && ev.target;
+        if (!video) {
+            return;
+        }
+        const dur = Number(video.duration);
+        if (!Number.isFinite(dur) || dur <= 0 || !video.buffered || !video.buffered.length) {
+            return;
+        }
+        try {
+            const end = video.buffered.end(video.buffered.length - 1);
+            this.state.vp.buffered = Math.max(0, Math.min(100, (end / dur) * 100));
+        } catch {
+            // ignore buffered range error
+        }
+    }
+
+    vpOnEnded() {
+        this.state.vp.playing = false;
+        this.state.vp.controlsVisible = true;
+    }
+
+    vpTogglePlay() {
+        const video = this.lightboxVideoRef();
+        if (!video) {
+            return;
+        }
+        if (video.paused || video.ended) {
+            const p = video.play();
+            if (p && typeof p.catch === "function") {
+                p.catch(() => {});
+            }
+            this.vpFlashPulse("play_arrow");
+        } else {
+            video.pause();
+            this.vpFlashPulse("pause");
+        }
+        this.vpScheduleHideControls();
+    }
+
+    vpOnVideoClick() {
+        // Defer single click slightly so double-click seek doesn't toggle play/pause
+        window.clearTimeout(this._vpClickTimer);
+        this._vpClickTimer = window.setTimeout(() => {
+            this.vpTogglePlay();
+        }, 180);
+    }
+
+    vpOnVideoDblClick(ev) {
+        window.clearTimeout(this._vpClickTimer);
+        const video = this.lightboxVideoRef();
+        if (!video) {
+            return;
+        }
+        const rect = video.getBoundingClientRect();
+        const relX = (ev.clientX - rect.left) / Math.max(1, rect.width);
+        if (relX < 0.35) {
+            this.vpSeekBy(-10);
+        } else if (relX > 0.65) {
+            this.vpSeekBy(10);
+        } else {
+            this.vpToggleFullscreen();
+        }
+    }
+
+    vpSeekBy(deltaSeconds) {
+        const video = this.lightboxVideoRef();
+        if (!video) {
+            return;
+        }
+        const dur = Number(video.duration);
+        if (!Number.isFinite(dur) || dur <= 0) {
+            return;
+        }
+        const next = Math.max(0, Math.min(dur, (Number(video.currentTime) || 0) + deltaSeconds));
+        try {
+            video.currentTime = next;
+            this.state.vp.currentTime = next;
+        } catch {
+            // ignore seek error
+        }
+        this.vpFlashSeek(deltaSeconds > 0 ? `+${deltaSeconds}s` : `${deltaSeconds}s`);
+        this.vpScheduleHideControls();
+    }
+
+    vpScrubAtClientX(barEl, clientX) {
+        const video = this.lightboxVideoRef();
+        if (!barEl || !video) {
+            return;
+        }
+        const dur = Number(video.duration) || Number(this.state.vp.duration);
+        if (!Number.isFinite(dur) || dur <= 0) {
+            return;
+        }
+        const rect = barEl.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+        const nextTime = ratio * dur;
+        this.state.vp.currentTime = nextTime;
+        try {
+            video.currentTime = nextTime;
+        } catch {
+            // ignore
+        }
+    }
+
+    vpScrubStart(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const barEl = ev.currentTarget;
+        this._vpScrubbing = true;
+        this._vpScrubEl = barEl;
+        this.vpScrubAtClientX(barEl, ev.clientX);
+        const onMove = (moveEv) => {
+            if (this._vpScrubbing) {
+                this.vpScrubAtClientX(barEl, moveEv.clientX);
+            }
+        };
+        const onUp = () => {
+            this._vpScrubbing = false;
+            this._vpScrubEl = null;
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            this.vpScheduleHideControls();
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+    }
+
+    vpScrubHover(ev) {
+        const barEl = ev.currentTarget;
+        const dur = Number(this.state.vp.duration);
+        if (!barEl || !Number.isFinite(dur) || dur <= 0) {
+            return;
+        }
+        const rect = barEl.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+        this.state.vp.hoverPct = Math.round(ratio * 1000) / 10;
+        this.state.vp.hoverTime = this.formatMediaSeconds(ratio * dur);
+    }
+
+    vpScrubLeave() {
+        this.state.vp.hoverTime = "";
+    }
+
+    vpToggleMute() {
+        const video = this.lightboxVideoRef();
+        const nextMuted = !this.state.vp.muted;
+        this.state.vp.muted = nextMuted;
+        if (video) {
+            video.muted = nextMuted;
+            if (!nextMuted && video.volume === 0) {
+                video.volume = 0.7;
+                this.state.vp.volume = 0.7;
+            }
+        }
+        this.vpScheduleHideControls();
+    }
+
+    vpSetVolume(ev) {
+        const val = Math.max(0, Math.min(1, Number(ev.target.value)));
+        this.state.vp.volume = val;
+        this.state.vp.muted = val === 0;
+        const video = this.lightboxVideoRef();
+        if (video) {
+            video.volume = val;
+            video.muted = val === 0;
+        }
+        this.vpScheduleHideControls();
+    }
+
+    vpCycleRate() {
+        const idx = VIDEO_PLAYBACK_RATES.indexOf(this.state.vp.rate);
+        const next = VIDEO_PLAYBACK_RATES[(idx + 1) % VIDEO_PLAYBACK_RATES.length];
+        this.state.vp.rate = next;
+        const video = this.lightboxVideoRef();
+        if (video) {
+            video.playbackRate = next;
+        }
+        this.vpScheduleHideControls();
+    }
+
+    async vpTogglePip() {
+        const video = this.lightboxVideoRef();
+        if (!video || !document.pictureInPictureEnabled) {
+            return;
+        }
+        try {
+            if (document.pictureInPictureElement) {
+                await document.exitPictureInPicture();
+            } else {
+                await video.requestPictureInPicture();
+            }
+        } catch {
+            // PiP blocked by browser policy
+        }
+    }
+
+    async vpToggleFullscreen() {
+        const host = this.lightboxStageRef() || this.lightboxVideoRef();
+        if (!host) {
+            return;
+        }
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            } else if (host.requestFullscreen) {
+                await host.requestFullscreen();
+            }
+        } catch {
+            // fullscreen blocked
+        }
+    }
+
+    vpPlayedPercent() {
+        const dur = Number(this.state.vp.duration);
+        if (!Number.isFinite(dur) || dur <= 0) {
+            return 0;
+        }
+        return Math.max(0, Math.min(100, (Number(this.state.vp.currentTime || 0) / dur) * 100));
+    }
+
+    vpTimeLabel() {
+        const cur = this.formatMediaSeconds(this.state.vp.currentTime || 0);
+        const dur = this.formatMediaSeconds(this.state.vp.duration || 0);
+        return `${cur} / ${dur}`;
     }
 
     zoomLightbox(delta) {
@@ -2661,11 +3411,17 @@ export class UniomChatDashboard extends Component {
         ];
     }
 
-    get visibleChats() {
+    get allVisibleChats() {
         if (this.state.archivedOpen) {
             return this.state.archivedChatsList || [];
         }
         return (this.state.chats || []).filter((chat) => !chat.is_archived);
+    }
+
+    get visibleChats() {
+        const all = this.allVisibleChats;
+        const limit = this.state.chatRenderLimit || CHAT_RENDER_CHUNK;
+        return all.length > limit ? all.slice(0, limit) : all;
     }
 
     get archivedChats() {
@@ -3005,12 +3761,14 @@ export class UniomChatDashboard extends Component {
             return;
         }
         this.state.filter = filter;
+        this.state.chatRenderLimit = CHAT_RENDER_CHUNK;
         this.refreshSidebar();
     }
 
     onConnectionChange(ev) {
         const value = ev.target.value;
         this.state.connectionId = value ? Number(value) : null;
+        this.state.chatRenderLimit = CHAT_RENDER_CHUNK;
         this.refreshSidebar();
     }
 
@@ -3268,6 +4026,10 @@ export class UniomChatDashboard extends Component {
         const chatId = Number(payload.chat_id);
         if (chatId) {
             this.state.lastDirectionByChat[chatId] = payload.direction === "out" ? "out" : "in";
+            this._profileCache.delete(chatId);
+            if (chatId !== this.state.activeId && this._threadCache.has(chatId)) {
+                this._threadCache.get(chatId).stale = true;
+            }
         }
         this.scheduleSidebarRefresh();
         if (payload.direction === "in" && payload.state !== "outgoing") {
@@ -5442,13 +6204,57 @@ export class UniomChatDashboard extends Component {
     onVideoMetadata(attachment, ev) {
         this.onThreadMediaLoad();
         this.primeVideo(ev);
-        const duration = Number(ev.target && ev.target.duration);
+        const target = ev && ev.target;
+        const duration = Number(target && target.duration);
         if (attachment && attachment.id && Number.isFinite(duration) && duration > 0) {
             this.state.videoDurations = {
                 ...this.state.videoDurations,
                 [attachment.id]: this.formatMediaSeconds(duration),
             };
         }
+        const vw = Number(target && target.videoWidth);
+        const vh = Number(target && target.videoHeight);
+        if (attachment && attachment.id && vw > 0 && vh > 0) {
+            const cur = this.state.videoDims[attachment.id];
+            if (!cur || cur.w !== vw || cur.h !== vh) {
+                this.state.videoDims = {
+                    ...this.state.videoDims,
+                    [attachment.id]: { w: vw, h: vh },
+                };
+            }
+        }
+    }
+
+    formatMediaDuration(seconds) {
+        const sec = Number(seconds);
+        if (!Number.isFinite(sec) || sec <= 0) {
+            return "";
+        }
+        return this.formatMediaSeconds(sec);
+    }
+
+    videoDurationLabel(msg, att) {
+        if (att && att.id && this.state.videoDurations[att.id]) {
+            return this.state.videoDurations[att.id];
+        }
+        if (msg && msg.media_duration) {
+            return this.formatMediaDuration(msg.media_duration);
+        }
+        return (att && att.sizeLabel) || "";
+    }
+
+    mediaAspectStyle(msg, att = null) {
+        let w = Number(msg && msg.media_width) || 0;
+        let h = Number(msg && msg.media_height) || 0;
+        if ((!w || !h) && att && att.id && this.state.videoDims[att.id]) {
+            w = this.state.videoDims[att.id].w;
+            h = this.state.videoDims[att.id].h;
+        }
+        if (w > 0 && h > 0) {
+            const clamped = Math.max(0.58, Math.min(1.85, w / h));
+            return `aspect-ratio: ${clamped.toFixed(3)};`;
+        }
+        return "";
     }
 
     async openDocPreview(attachment) {
@@ -6005,6 +6811,41 @@ export class UniomChatDashboard extends Component {
         }
     }
 
+    getProfileCache(chatId) {
+        const entry = this._profileCache.get(chatId);
+        if (!entry) {
+            return null;
+        }
+        if (Date.now() - entry.at > PROFILE_CACHE_TTL_MS) {
+            this._profileCache.delete(chatId);
+            return null;
+        }
+        this._profileCache.delete(chatId);
+        this._profileCache.set(chatId, entry);
+        return entry;
+    }
+
+    putProfileCache(chatId) {
+        if (!chatId) {
+            return;
+        }
+        if (this._profileCache.has(chatId)) {
+            this._profileCache.delete(chatId);
+        }
+        this._profileCache.set(chatId, {
+            at: Date.now(),
+            items: { ...this.state.profileServerItems },
+            meta: { ...this.state.profileTabMeta },
+            members: [...(this.state.profileMembers || [])],
+            membersCursor: this.state.profileMembersCursor,
+            partner: this.state.profilePartner,
+        });
+        while (this._profileCache.size > PROFILE_CACHE_MAX) {
+            const oldestKey = this._profileCache.keys().next().value;
+            this._profileCache.delete(oldestKey);
+        }
+    }
+
     async openProfile() {
         const chat = this.state.activeChat;
         if (!chat) {
@@ -6014,12 +6855,29 @@ export class UniomChatDashboard extends Component {
         this.state.profileOpen = true;
         // Channels default to Media tab (subscribers list often restricted by platforms)
         this.state.profileTab = isGroup ? "members" : "media";
+        const cached = this.getProfileCache(chat.id);
+        if (cached) {
+            this.state.profilePartner = cached.partner || null;
+            this.state.profileMembers = cached.members || [];
+            this.state.profileMembersCursor = cached.membersCursor || false;
+            this.state.profileMembersError = "";
+            this.state.profileMemberQuery = "";
+            this.state.profileServerItems = cached.items || {};
+            this.state.profileTabMeta = cached.meta || {};
+            if (isGroup && !this.state.profileMembers.length) {
+                this.loadMembers(true);
+            } else if (!isGroup && !this.state.profileServerItems[this.state.profileTab]) {
+                this.loadProfileTabItems(this.state.profileTab);
+            }
+            return;
+        }
         this.state.profilePartner = null;
         this.state.profileMembers = [];
         this.state.profileMembersCursor = false;
         this.state.profileMembersError = "";
         this.state.profileMemberQuery = "";
         this.state.profileServerItems = {};
+        this.state.profileTabMeta = {};
         if (isGroup) {
             this.loadMembers(true);
         } else {
@@ -6037,6 +6895,7 @@ export class UniomChatDashboard extends Component {
             );
             if (this.state.activeChat && this.state.activeChat.id === chat.id) {
                 this.state.profilePartner = rows && rows.length ? rows[0] : null;
+                this.putProfileCache(chat.id);
             }
         } catch {
             if (this.state.activeChat && this.state.activeChat.id === chat.id) {
@@ -6054,6 +6913,9 @@ export class UniomChatDashboard extends Component {
     }
 
     closeProfile() {
+        if (this.state.activeChat) {
+            this.putProfileCache(this.state.activeChat.id);
+        }
         this.state.profileOpen = false;
     }
 
@@ -6077,23 +6939,134 @@ export class UniomChatDashboard extends Component {
     setProfileTab(key) {
         this.state.profileTab = key;
         if (key === "members") {
-            this.loadMembers(true);
-        } else {
+            if (!this.state.profileMembers.length) {
+                this.loadMembers(true);
+            }
+        } else if (!this.state.profileServerItems[key]) {
             this.loadProfileTabItems(key);
         }
     }
 
-    async loadProfileTabItems(tab) {
+    profileTabLoading() {
+        const tab = this.state.profileTab;
+        if (tab === "members") {
+            return Boolean(this.state.profileMembersLoading);
+        }
+        const meta = this.state.profileTabMeta && this.state.profileTabMeta[tab];
+        return Boolean((meta && meta.loading) || this.state.profileServerLoading);
+    }
+
+    profileTabHasMore() {
+        const chat = this.state.activeChat;
+        const tab = this.state.profileTab;
+        if (!chat) {
+            return false;
+        }
+        if (tab === "members") {
+            return Boolean(this.state.profileMembersCursor);
+        }
+        const meta = this.state.profileTabMeta && this.state.profileTabMeta[tab];
+        if (!meta) {
+            return false;
+        }
+        if (meta.hasMore) {
+            return true;
+        }
+        return !this._gatewayHistoryExhausted.has(chat.id) && (meta.remoteMisses || 0) < 2;
+    }
+
+    onProfileScroll(ev) {
+        const el = (ev && ev.target) || this.profileScrollRef();
+        const chat = this.state.activeChat;
+        if (!el || !chat || !this.state.profileOpen) {
+            return;
+        }
+        if (el.scrollHeight - el.scrollTop - el.clientHeight > 260) {
+            return;
+        }
+        const tab = this.state.profileTab;
+        if (tab === "members") {
+            if (this.state.profileMembersCursor && !this.state.profileMembersLoading) {
+                this.loadMembers(false);
+            }
+            return;
+        }
+        const meta = (this.state.profileTabMeta && this.state.profileTabMeta[tab]) || {};
+        if (meta.loading || this.state.profileServerLoading) {
+            return;
+        }
+        if (meta.hasMore) {
+            this.loadProfileTabItems(tab, { append: true });
+        } else if (
+            !this._gatewayHistoryExhausted.has(chat.id) &&
+            !this._profileHistoryPulling &&
+            (meta.remoteMisses || 0) < 2
+        ) {
+            this.pullOlderHistoryForProfile(tab);
+        }
+    }
+
+    async pullOlderHistoryForProfile(tab) {
+        const chat = this.state.activeChat;
+        if (!chat || this._profileHistoryPulling || this._gatewayHistoryExhausted.has(chat.id)) {
+            return;
+        }
+        this._profileHistoryPulling = true;
+        const prevMeta = (this.state.profileTabMeta && this.state.profileTabMeta[tab]) || {};
+        this.state.profileTabMeta = {
+            ...this.state.profileTabMeta,
+            [tab]: { ...prevMeta, loading: true },
+        };
+        try {
+            const beforeGatewayId = prevMeta.oldestGatewayId || null;
+            const outcome = await this.fetchGatewayHistory(chat.id, 60, beforeGatewayId);
+            if (this._destroyed || !this.state.activeChat || this.state.activeChat.id !== chat.id) {
+                return;
+            }
+            if (outcome && outcome.result && outcome.result.exhausted) {
+                this._gatewayHistoryExhausted.add(chat.id);
+            }
+            const loaded = Number((outcome && outcome.result && outcome.result.loaded) || 0);
+            const prevCount = ((this.state.profileServerItems && this.state.profileServerItems[tab]) || []).length;
+            await this.loadProfileTabItems(tab, { append: true });
+            const nextCount = ((this.state.profileServerItems && this.state.profileServerItems[tab]) || []).length;
+            const latestMeta = (this.state.profileTabMeta && this.state.profileTabMeta[tab]) || {};
+            const remoteMisses = nextCount > prevCount ? 0 : (prevMeta.remoteMisses || 0) + (loaded > 0 ? 1 : 2);
+            this.state.profileTabMeta = {
+                ...this.state.profileTabMeta,
+                [tab]: { ...latestMeta, loading: false, remoteMisses },
+            };
+            this.putProfileCache(chat.id);
+        } finally {
+            this._profileHistoryPulling = false;
+            const curMeta = (this.state.profileTabMeta && this.state.profileTabMeta[tab]) || {};
+            if (curMeta.loading) {
+                this.state.profileTabMeta = {
+                    ...this.state.profileTabMeta,
+                    [tab]: { ...curMeta, loading: false },
+                };
+            }
+        }
+    }
+
+    async loadProfileTabItems(tab, { append = false } = {}) {
         const chat = this.state.activeChat;
         if (!chat || !tab || tab === "members") {
             return;
         }
-        this.state.profileServerLoading = true;
+        const existing = append ? (this.state.profileServerItems[tab] || []) : [];
+        const prevMeta = (this.state.profileTabMeta && this.state.profileTabMeta[tab]) || {};
+        const offset = append ? existing.length : 0;
+        this.state.profileServerLoading = !append;
+        this.state.profileTabMeta = {
+            ...this.state.profileTabMeta,
+            [tab]: { ...prevMeta, loading: true },
+        };
         try {
             const res = await this.silentOrm.call("uniom.chat", "get_profile_items", [[chat.id]], {
                 tab,
-                limit: 80,
-                offset: 0,
+                limit: PROFILE_PAGE_SIZE,
+                offset,
             });
             if (this._destroyed || !this.state.activeChat || this.state.activeChat.id !== chat.id) {
                 return;
@@ -6101,12 +7074,34 @@ export class UniomChatDashboard extends Component {
             this.ingestInlineAttachments(res && res.attachments);
             const rows = (res && res.items) || [];
             const decorated = rows.map((row) => this.decorateMessage(row, this._attachmentCache));
+            let merged;
+            if (append) {
+                const seenIds = new Set(existing.map((m) => m.id));
+                merged = [...existing, ...decorated.filter((m) => !seenIds.has(m.id))];
+            } else {
+                merged = decorated;
+            }
             this.state.profileServerItems = {
                 ...this.state.profileServerItems,
-                [tab]: decorated,
+                [tab]: merged,
             };
+            this.state.profileTabMeta = {
+                ...this.state.profileTabMeta,
+                [tab]: {
+                    offset: merged.length,
+                    hasMore: Boolean(res && res.has_more),
+                    loading: false,
+                    oldestGatewayId: (res && res.oldest_gateway_id) || prevMeta.oldestGatewayId || false,
+                    remoteMisses: prevMeta.remoteMisses || 0,
+                },
+            };
+            this.putProfileCache(chat.id);
         } catch {
             // Fall back to in-memory thread rows gracefully
+            this.state.profileTabMeta = {
+                ...this.state.profileTabMeta,
+                [tab]: { ...prevMeta, loading: false, hasMore: false },
+            };
         } finally {
             this.state.profileServerLoading = false;
         }
@@ -6257,26 +7252,53 @@ export class UniomChatDashboard extends Component {
         const source = Array.isArray(serverRows) ? serverRows : this.state.messages;
         const items = [];
         for (const message of source) {
-            for (const attachment of message.attachments || []) {
-                if (tab === "media" && (attachment.isImage || attachment.isVideo)) {
-                    items.push({ attachment, message });
-                } else if (tab === "files" && attachment.isFile) {
-                    items.push({ attachment, message });
-                } else if (tab === "music" && attachment.isAudio && !attachment.isVoice) {
-                    items.push({ attachment, message });
-                } else if (tab === "voice" && attachment.isVoice) {
-                    items.push({ attachment, message });
+            const atts = message.attachments || [];
+            if (atts.length) {
+                for (const attachment of atts) {
+                    if (tab === "media" && (attachment.isImage || attachment.isVideo)) {
+                        items.push({ key: `att-${attachment.id}`, attachment, message, pending: false });
+                    } else if (tab === "files" && attachment.isFile) {
+                        items.push({ key: `att-${attachment.id}`, attachment, message, pending: false });
+                    } else if (tab === "music" && attachment.isAudio && !attachment.isVoice) {
+                        items.push({ key: `att-${attachment.id}`, attachment, message, pending: false });
+                    } else if (tab === "voice" && attachment.isVoice) {
+                        items.push({ key: `att-${attachment.id}`, attachment, message, pending: false });
+                    }
+                }
+            } else if (message.pendingMedia) {
+                const pm = message.pendingMedia;
+                if (tab === "media" && (pm.isImage || pm.isVideo)) {
+                    items.push({ key: `pm-${message.id}`, attachment: null, pendingMedia: pm, message, pending: true });
+                } else if (tab === "files" && !pm.isImage && !pm.isVideo && !pm.isAudio && !pm.isVoice) {
+                    items.push({ key: `pm-${message.id}`, attachment: null, pendingMedia: pm, message, pending: true });
                 }
             }
             if (tab === "links") {
                 for (const token of message.tokens || []) {
                     if (token.url) {
-                        items.push({ url: token.url, text: token.text, message });
+                        items.push({ key: `lnk-${message.id}-${items.length}`, url: token.url, text: token.text, message });
                     }
                 }
             }
         }
         return items;
+    }
+
+    async onProfileMediaClick(item) {
+        if (!item) {
+            return;
+        }
+        if (item.attachment) {
+            this.openLightbox(item.attachment, item.message);
+            return;
+        }
+        if (item.pending && item.message && item.pendingMedia && item.pendingMedia.canDownload) {
+            await this.downloadMessageMedia(item.message);
+            if (this.state.profileOpen) {
+                this._profileCache.delete(this.state.activeId);
+                await this.loadProfileTabItems(this.state.profileTab);
+            }
+        }
     }
 
     profileRowValue(key) {
@@ -6314,7 +7336,11 @@ export class UniomChatDashboard extends Component {
             const res = await this.silentOrm.call("uniom.message", "action_download_media", [[msg.id]]);
             if (res && res.ok && res.attachment) {
                 this.putAttachmentCache(res.attachment.id, res.attachment);
+                if (this.state.activeId) {
+                    this._profileCache.delete(this.state.activeId);
+                }
                 await this.syncThread(true);
+                this.refreshSidebar(true).catch(() => {});
             } else if (res && res.error) {
                 this.notificationService.add(res.error, {
                     title: _t("Uniom"),
@@ -6583,18 +7609,23 @@ export class UniomChatDashboard extends Component {
             mimetype.includes("opus") ||
             mimetype.includes("webm") && mimetype.startsWith("audio/");
         const { ext, extClass } = this.fileExtensionMeta(attachment.name, mimetype);
+        const isImage = mimetype.startsWith("image/");
+        const isGifOrSvg = mimetype === "image/gif" || mimetype === "image/svg+xml";
+        const contentUrl = `/web/content/${attachment.id}`;
         return {
             ...attachment,
             name: attachment.name || _t("Attachment"),
             ext,
             extClass,
-            isImage: mimetype.startsWith("image/"),
+            isImage,
             isAudio: mimetype.startsWith("audio/"),
             isVideo: mimetype.startsWith("video/"),
-            isFile: !!mimetype && !mimetype.startsWith("image/")
+            isFile: !!mimetype && !isImage
                 && !mimetype.startsWith("audio/") && !mimetype.startsWith("video/"),
             isVoice,
-            contentUrl: `/web/content/${attachment.id}`,
+            contentUrl,
+            thumbUrl: isImage && !isGifOrSvg ? `/web/image/${attachment.id}/256x256` : contentUrl,
+            mediumUrl: isImage && !isGifOrSvg ? `/web/image/${attachment.id}/768x768` : contentUrl,
             downloadUrl: `/web/content/${attachment.id}?download=true`,
             sizeLabel: this.formatFileSize(attachment.file_size),
         };
@@ -7094,13 +8125,35 @@ export class UniomChatDashboard extends Component {
         return chat.last_message_preview || "";
     }
 
+    onThumbError(chatId) {
+        if (chatId && !this.state.brokenThumbs.includes(chatId)) {
+            this.state.brokenThumbs = [...this.state.brokenThumbs, chatId];
+        }
+    }
+
     chatPreviewThumb(chat) {
-        if (!["photo", "video", "sticker"].includes(chat.last_message_kind)) {
+        if (!chat || this.state.brokenThumbs.includes(chat.id)) {
+            return "";
+        }
+        // Data-URI JPEG thumbnail (videos, pending media, etc.) works everywhere with 0 extra HTTP requests
+        if (chat.last_message_thumbnail) {
+            return chat.last_message_thumbnail;
+        }
+        const kind = chat.last_message_kind;
+        const mime = (chat.last_message_attachment_mime || "").toLowerCase();
+        // Never feed a video/mp4 or non-image attachment into an <img> tag!
+        if (kind === "video" || mime.startsWith("video/")) {
+            return "";
+        }
+        const isImageKind =
+            ["photo", "sticker"].includes(kind) ||
+            (kind === "document" && mime.startsWith("image/"));
+        if (!isImageKind) {
             return "";
         }
         const value = chat.last_message_attachment_id;
         const id = Array.isArray(value) ? value[0] : value;
-        return id ? `/web/content/${id}` : "";
+        return id ? `/web/image/${id}/64x64` : "";
     }
 
     chatPreviewIsVideo(chat) {
@@ -7643,8 +8696,47 @@ export class UniomChatDashboard extends Component {
             this.confirmDialogAction();
             return;
         }
-        // Lightbox navigation + zoom
+        // Lightbox navigation + zoom + Splus Video Player shortcuts
         if (this.state.lightbox) {
+            const lbItem = this.lightboxItem();
+            const isVideo = Boolean(lbItem && lbItem.attachment && lbItem.attachment.isVideo);
+            if (isVideo) {
+                if (ev.key === " " || ev.key.toLowerCase() === "k") {
+                    ev.preventDefault();
+                    this.vpTogglePlay();
+                    return;
+                }
+                if (ev.key.toLowerCase() === "m") {
+                    ev.preventDefault();
+                    this.vpToggleMute();
+                    return;
+                }
+                if (ev.key.toLowerCase() === "f") {
+                    ev.preventDefault();
+                    this.vpToggleFullscreen();
+                    return;
+                }
+                if (ev.key.toLowerCase() === "j") {
+                    ev.preventDefault();
+                    this.vpSeekBy(-10);
+                    return;
+                }
+                if (ev.key.toLowerCase() === "l") {
+                    ev.preventDefault();
+                    this.vpSeekBy(10);
+                    return;
+                }
+                if (!ev.shiftKey && ev.key === "ArrowLeft") {
+                    ev.preventDefault();
+                    this.vpSeekBy(-5);
+                    return;
+                }
+                if (!ev.shiftKey && ev.key === "ArrowRight") {
+                    ev.preventDefault();
+                    this.vpSeekBy(5);
+                    return;
+                }
+            }
             if (ev.key === "ArrowRight") {
                 this.stepLightbox(this.isRtl ? -1 : 1);
                 return;
@@ -7653,15 +8745,15 @@ export class UniomChatDashboard extends Component {
                 this.stepLightbox(this.isRtl ? 1 : -1);
                 return;
             }
-            if (ev.key === "+" || ev.key === "=") {
+            if (!isVideo && (ev.key === "+" || ev.key === "=")) {
                 this.zoomLightbox(0.25);
                 return;
             }
-            if (ev.key === "-") {
+            if (!isVideo && ev.key === "-") {
                 this.zoomLightbox(-0.25);
                 return;
             }
-            if (ev.key === "0") {
+            if (!isVideo && ev.key === "0") {
                 this.zoomLightbox(0);
                 return;
             }

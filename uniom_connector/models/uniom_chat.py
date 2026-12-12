@@ -109,6 +109,8 @@ class UniomChat(models.Model):
         ondelete="set null",
         readonly=True,
     )
+    last_message_attachment_mime = fields.Char(readonly=True)
+    last_message_thumbnail = fields.Text(readonly=True)
     discuss_channel_id = fields.Many2one(
         "discuss.channel",
         string="Discuss Channel",
@@ -349,6 +351,7 @@ class UniomChat(models.Model):
             # out-of-order arrival (history backfill, delayed webhook): keep
             # the preview describing the newest message of the thread
             return
+        last_att = message.attachment_id or message.attachment_ids[:1]
         self.write(
             {
                 "last_message_date": message_date,
@@ -362,9 +365,11 @@ class UniomChat(models.Model):
                     if message.direction == "in"
                     else (self.env.user.name if self.env.uid else "")
                 ) or "",
-                "last_message_attachment_id": (
-                    message.attachment_id or message.attachment_ids[:1]
-                ).id or False,
+                "last_message_attachment_id": last_att.id or False,
+                "last_message_attachment_mime": (
+                    (last_att.mimetype if last_att else "") or message.media_mime_type or False
+                ),
+                "last_message_thumbnail": message.media_thumbnail or False,
             }
         )
 
@@ -380,6 +385,7 @@ class UniomChat(models.Model):
                 limit=1,
             )
             if latest:
+                latest_att = latest.attachment_id or latest.attachment_ids[:1]
                 chat.write(
                     {
                         "last_message_date": latest.date_sent or latest.create_date,
@@ -393,9 +399,11 @@ class UniomChat(models.Model):
                             if latest.direction == "in"
                             else (latest.create_uid.name if latest.create_uid else "")
                         ) or "",
-                        "last_message_attachment_id": (
-                            latest.attachment_id or latest.attachment_ids[:1]
-                        ).id or False,
+                        "last_message_attachment_id": latest_att.id or False,
+                        "last_message_attachment_mime": (
+                            (latest_att.mimetype if latest_att else "") or latest.media_mime_type or False
+                        ),
+                        "last_message_thumbnail": latest.media_thumbnail or False,
                     }
                 )
             else:
@@ -409,6 +417,8 @@ class UniomChat(models.Model):
                         "last_message_seen_state": False,
                         "last_message_author": "",
                         "last_message_attachment_id": False,
+                        "last_message_attachment_mime": False,
+                        "last_message_thumbnail": False,
                     }
                 )
         return True
@@ -1669,6 +1679,8 @@ class UniomChat(models.Model):
         "last_message_date",
         "last_message_kind",
         "last_message_attachment_id",
+        "last_message_attachment_mime",
+        "last_message_thumbnail",
         "unread_count",
         "last_seen_label",
         "last_seen_at",
@@ -1708,6 +1720,10 @@ class UniomChat(models.Model):
         "media_mime_type",
         "media_download_state",
         "media_download_error",
+        "media_width",
+        "media_height",
+        "media_duration",
+        "media_thumbnail",
         "chat_session_id",
         "reply_to_uniom_id",
         "reply_to_preview",
@@ -1843,7 +1859,12 @@ class UniomChat(models.Model):
         }
 
     def get_thread_page(
-        self, limit=60, before_id=False, before_date=False, around_message_id=False
+        self,
+        limit=60,
+        before_id=False,
+        before_date=False,
+        around_message_id=False,
+        exclude_ids=False,
     ):
         """Return one thread page with inline attachment metadata + all chat pins in one RPC."""
         self.ensure_one()
@@ -1911,7 +1932,21 @@ class UniomChat(models.Model):
                 rows = []
         else:
             domain = list(base_domain)
-            if before_date and before_id:
+            excl = []
+            if isinstance(exclude_ids, (list, tuple)):
+                for raw_eid in exclude_ids[:500]:
+                    try:
+                        excl.append(int(raw_eid))
+                    except (TypeError, ValueError):
+                        pass
+            if before_date and excl:
+                # Same-second backfilled rows get newer local IDs than before_id;
+                # filtering by date_sent <= before_date AND id not in excl never drops them.
+                domain += [
+                    ("date_sent", "<=", before_date),
+                    ("id", "not in", excl),
+                ]
+            elif before_date and before_id:
                 try:
                     bid = int(before_id)
                 except (TypeError, ValueError):
@@ -1972,6 +2007,28 @@ class UniomChat(models.Model):
                 [("id", "in", list(att_ids))], ["name", "mimetype", "file_size"]
             ):
                 attachments[att["id"]] = att
+
+        # Lazily extract missing video poster thumbnails / dimensions for up to 3
+        # downloaded videos on this page so legacy rows render crisp thumbnails immediately.
+        if not tools.config["test_enable"]:
+            missing_thumb_ids = [
+                r["id"]
+                for r in rows
+                if r.get("message_kind") == "video"
+                and (r.get("attachment_id") or r.get("attachment_ids"))
+                and not r.get("media_thumbnail")
+            ][:3]
+            if missing_thumb_ids:
+                recs = Message.sudo().browse(missing_thumb_ids)
+                if recs._ensure_media_thumbnail():
+                    refreshed = {
+                        r["id"]: r
+                        for r in recs.read(["media_thumbnail", "media_width", "media_height", "media_duration"])
+                    }
+                    for r in rows:
+                        upd = refreshed.get(r["id"])
+                        if upd:
+                            r.update(upd)
 
         chat_info = self.read(self._SIDEBAR_FIELDS)[0]
         return {
@@ -2191,11 +2248,39 @@ class UniomChat(models.Model):
                 [("id", "in", list(att_ids))], ["name", "mimetype", "file_size"]
             ):
                 attachments[att["id"]] = att
+        if not tools.config["test_enable"] and tab == "media":
+            missing_thumb_ids = [
+                r["id"]
+                for r in rows
+                if r.get("message_kind") == "video"
+                and (r.get("attachment_id") or r.get("attachment_ids"))
+                and not r.get("media_thumbnail")
+            ][:4]
+            if missing_thumb_ids:
+                recs = Message.sudo().browse(missing_thumb_ids)
+                if recs._ensure_media_thumbnail():
+                    refreshed = {
+                        r["id"]: r
+                        for r in recs.read(["media_thumbnail", "media_width", "media_height", "media_duration"])
+                    }
+                    for r in rows:
+                        upd = refreshed.get(r["id"])
+                        if upd:
+                            r.update(upd)
+        oldest_row = Message.search(
+            [
+                ("chat_session_id", "=", self.id),
+                ("uniom_message_id", "!=", False),
+            ],
+            order="date_sent asc, id asc",
+            limit=1,
+        )
         return {
             "tab": tab,
             "items": rows,
             "attachments": attachments,
             "has_more": has_more,
+            "oldest_gateway_id": oldest_row.uniom_message_id or False,
         }
 
     @api.model
@@ -2568,6 +2653,14 @@ class UniomChat(models.Model):
                         repair_vals["media_file_size"] = int(descriptor["file_size"])
                     if descriptor.get("mimetype") and not row.media_mime_type:
                         repair_vals["media_mime_type"] = descriptor["mimetype"]
+                    if descriptor.get("width") and not row.media_width:
+                        repair_vals["media_width"] = int(descriptor["width"])
+                    if descriptor.get("height") and not row.media_height:
+                        repair_vals["media_height"] = int(descriptor["height"])
+                    if descriptor.get("duration") and not row.media_duration:
+                        repair_vals["media_duration"] = int(descriptor["duration"])
+                    if descriptor.get("inline_thumbnail") and not row.media_thumbnail:
+                        repair_vals["media_thumbnail"] = descriptor["inline_thumbnail"]
                     if not row.attachment_id and not row.attachment_ids and row.media_download_state == "none":
                         repair_vals["media_download_state"] = "pending"
                 if repair_vals:
@@ -2618,9 +2711,14 @@ class UniomChat(models.Model):
                         "media_file_name": (descriptor.get("name") or "")[:255] or False,
                         "media_file_size": int(descriptor.get("file_size") or 0),
                         "media_mime_type": descriptor.get("mimetype") or False,
+                        "media_width": int(descriptor.get("width") or 0),
+                        "media_height": int(descriptor.get("height") or 0),
+                        "media_duration": int(descriptor.get("duration") or 0),
                         "media_download_state": "pending" if descriptor.get("file_id") else "none",
                     }
                 )
+                if descriptor.get("inline_thumbnail"):
+                    values["media_thumbnail"] = descriptor["inline_thumbnail"]
             entities = item.get("entities") or item.get("caption_entities")
             if entities:
                 values["entities_json"] = json.dumps(
@@ -2675,6 +2773,14 @@ class UniomChat(models.Model):
                     break
                 declared_size = int(descriptor.get("file_size") or 0)
                 if not self._should_auto_download_media(item_kind, declared_size, auto_download):
+                    thumb_fid = descriptor.get("thumbnail_file_id")
+                    if thumb_fid and not row.media_thumbnail:
+                        remaining_t = max(1.5, min(deadline - time.monotonic(), 3.0))
+                        thumb_uri = connection._download_thumbnail_data_uri(
+                            thumb_fid, timeout=(2.5, remaining_t)
+                        )
+                        if thumb_uri:
+                            row._backend_write({"media_thumbnail": thumb_uri})
                     continue
                 remaining = max(2.0, deadline - time.monotonic())
                 try:
@@ -2700,7 +2806,9 @@ class UniomChat(models.Model):
                     )
 
         result = {"loaded": loaded, "fixed": fixed}
-        if before_uniom_id and (raw_count == 0 or (loaded == 0 and raw_count < page_size)):
+        if before_uniom_id and raw_count == 0:
+            result["exhausted"] = True
+        elif before_uniom_id and loaded == 0 and raw_count < page_size:
             result["exhausted"] = True
         return result
 
