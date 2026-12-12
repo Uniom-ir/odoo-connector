@@ -6,13 +6,13 @@ Connect Odoo to the messengers your customers actually use — **Bale, Rubika, E
 
 ```mermaid
 flowchart LR
-  A[Sale confirmed] --> Q
-  B[Invoice posted] --> Q
-  C[Payment in] --> Q
-  D[Delivery done] --> Q
-  E[Price changed] --> Q
-  Q[uniom.message queue<br>send · edit · delete<br>retry + backoff] --> G[api.uniom.ir<br>Bot API]
-  G --> P[Customer phone<br>conversation or @channel]
+  A["Sale confirmed"] --> Q
+  B["Invoice posted"] --> Q
+  C["Payment in"] --> Q
+  D["Delivery done"] --> Q
+  E["Price changed"] --> Q
+  Q["uniom.message queue<br/>send · edit · delete<br/>retry + backoff"] --> G["api.uniom.ir<br/>Bot API"]
+  G --> P["Customer phone<br/>conversation or @channel"]
 ```
 
 ![Uniom chat dashboard](uniom_connector/static/description/uniom_chat_dashboard_screenshot.png)
