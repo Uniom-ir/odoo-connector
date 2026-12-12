@@ -100,17 +100,46 @@ td.o_uniom_ltr_input {
     text-align: left;
 }
 
-.o_uniom_bidi_body,
 .o_uniom_bidi_body textarea,
 .o_uniom_bidi_body input,
-.o_uniom_bidi_body span,
 .o_uniom_bidi_body p,
 .o_uniom_bidi_body h3,
 .o_uniom_bidi_body h4,
-.o_uniom_bidi_body div,
 td.o_uniom_bidi_body,
 td.o_uniom_bidi_body span {
     unicode-bidi: plaintext;
+}
+
+.o_uniom_variables_field {
+    display: flex;
+    flex-direction: column;
+    inline-size: 100%;
+
+    > textarea {
+        inline-size: 100%;
+    }
+}
+
+.o_uniom_variables_bar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    inline-size: 100%;
+    margin-block-start: 4px;
+}
+
+.o_uniom_add_variable_btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.25;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+        text-decoration: none;
+    }
 }
 
 .o_uniom_qr_box {

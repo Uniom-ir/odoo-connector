@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.31 (2026-12-12)
+
+* RTL/LTR Template Editor Fix & Persian Placeholder Translations: replaced the `position-absolute end-0` button layout in `UniomVariablesTextField` with a full-width flexbox toolbar (`.o_uniom_variables_bar`) and `top`-positioned tooltip so the `+ variable` / `+ متغیر` button stays cleanly inside the form sheet without clipping off the right edge in RTL (`fa_IR`) or overlapping body text in LTR (`en_US`); scoped `.o_uniom_bidi_body` `unicode-bidi: plaintext` strictly to text inputs/paragraphs; translated remaining English template placeholders in `fa_IR.po`.
+
 ## 20.0.1.2.30 (2026-12-12)
 
 * Platform-Agnostic Rich Text, Entities & Inline Markdown Rendering: upgraded the chat message renderer to display all Telegram-style entities (`bold`, `italic`, `underline`, `strikethrough`, `text_link`, `url`, `email`, `phone_number`, `mention`, `text_mention`, `hashtag`, `cashtag`, `bot_command`, `code`, `pre`, `spoiler`, `blockquote`, `expandable_blockquote`) uniformly across every connected messenger platform; added a platform-agnostic inline Markdown parser (`*bold*`, `**bold**`, `_italic_`, `__underline__`, `~strike~`, `~~strike~~`, `||spoiler||`, `` `code` ``, fenced code blocks, `[Label](url)` links, `> quotes`) for messages without `entities_json`, plus an XSS-safe HTML parser for `parse_mode="HTML"` template messages, case-insensitive bare domain & phone auto-linking, unified block-level `blockquote` & expandable quote boxes, code blocks with language header and one-click copy, RTL-isolated `<bdi>` links, and clean Markdown/HTML stripping in sidebar, pinned, and reply previews.

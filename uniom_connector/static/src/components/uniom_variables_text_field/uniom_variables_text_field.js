@@ -17,7 +17,7 @@ export class UniomVariablesTextField extends TextField {
 
     setup() {
         super.setup();
-        this.popover = usePopover(Tooltip, { animation: false, position: "left" });
+        this.popover = usePopover(Tooltip, { animation: false, position: "top" });
     }
 
     get addVariableLabel() {
@@ -71,7 +71,7 @@ export class UniomVariablesTextField extends TextField {
 export const uniomVariablesTextField = {
     ...textField,
     component: UniomVariablesTextField,
-    additionalClasses: [...(textField.additionalClasses || []), "o_field_text"],
+    additionalClasses: [...(textField.additionalClasses || []), "o_field_text", "o_uniom_variables_field"],
 };
 
 registry.category("fields").add("uniom_text_variables", uniomVariablesTextField);

@@ -3,12 +3,13 @@
 <templates xml:space="preserve">
     <t t-name="uniom_connector.UniomVariablesTextField" t-inherit="web.TextField" t-inherit-mode="primary">
         <xpath expr="//textarea" position="after">
-            <div class="position-relative d-inline" t-if="!this.props.readonly">
-                <button type="button" class="btn position-absolute end-0 text-primary py-0" t-ref="this.variablesButtonRef" t-on-click="this._onClickAddVariables">
-                    <div class="d-flex align-items-center gap-1 lh-1">
-                        <i class="oi" data-icon="add" role="img" t-att-title="this.addVariableTitle"/>
-                        <span t-out="this.addVariableLabel"/>
-                    </div>
+            <div class="o_uniom_variables_bar" t-if="!this.props.readonly">
+                <button type="button"
+                        class="btn btn-sm btn-link o_uniom_add_variable_btn text-primary py-0 px-1"
+                        t-ref="this.variablesButtonRef"
+                        t-on-click="this._onClickAddVariables">
+                    <i class="oi" data-icon="add" role="img" t-att-title="this.addVariableTitle"/>
+                    <span t-out="this.addVariableLabel"/>
                 </button>
             </div>
         </xpath>

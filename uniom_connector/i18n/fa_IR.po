@@ -160,7 +160,7 @@ msgstr "%s به‌روزرسانی پردازش نشد و دوباره تلاش 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_send_wizard_form
 msgid "+989123456789 or @channel"
-msgstr "+989123456789 or @channel"
+msgstr "‎+989123456789 یا @channel"
 
 #. module: uniom_connector
 #. odoo-python
@@ -181,7 +181,7 @@ msgstr ""
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
 msgid "09123456789 or +989123456789"
-msgstr "09123456789 or +989123456789"
+msgstr "09123456789 یا ‎+989123456789"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_kanban
@@ -1948,7 +1948,7 @@ msgstr "شناسه به‌روزرسانی درگاه؛ برای نادیده گ
 #. odoo-javascript
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Gift A Pro Subscription"
-msgstr "Gift A Pro Subscription"
+msgstr "هدیه اشتراک ویژه"
 
 #. module: uniom_connector
 #. odoo-python
@@ -2015,7 +2015,7 @@ msgstr "نوع سرصفحه"
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "Hello {{1}}, here is your order with the reference {{2}} ..."
-msgstr "Hello {{1}}, here is your order with the reference {{2}} ..."
+msgstr "سلام {{1}}، این سفارش شما با شماره مرجع {{2}} است ..."
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
@@ -2023,8 +2023,7 @@ msgid ""
 "Hello {{customer_name}}, here is your order with the reference "
 "{{reference_id}} ..."
 msgstr ""
-"Hello {{customer_name}}, here is your order with the reference "
-"{{reference_id}} ..."
+"سلام {{customer_name}}، این سفارش شما با شماره مرجع {{reference_id}} است ..."
 
 #. module: uniom_connector
 #. odoo-python
@@ -6269,12 +6268,12 @@ msgstr "مثلاً بله — اطلاع‌رسانی فروش"
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "e.g. Invitation for {{1}}"
-msgstr "e.g. Invitation for {{1}}"
+msgstr "مثلاً دعوت‌نامه برای {{1}}"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "e.g. Invitation for {{user_name}}"
-msgstr "e.g. Invitation for {{user_name}}"
+msgstr "مثلاً دعوت‌نامه برای {{user_name}}"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_form
@@ -6284,17 +6283,17 @@ msgstr "مثلاً اطلاع به مشتری هنگام تأیید سفارش"
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "e.g. conversation_reviver"
-msgstr "e.g. conversation_reviver"
+msgstr "مثلاً order_confirmation"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "e.g. https://www.example.com"
-msgstr "e.g. https://www.example.com"
+msgstr "مثلاً https://www.example.com"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_template_form
 msgid "e.g. partner_id.name"
-msgstr "e.g. partner_id.name"
+msgstr "مثلاً partner_id.name"
 
 #. module: uniom_connector
 #. odoo-javascript
