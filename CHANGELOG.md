@@ -1,5 +1,10 @@
 # Changelog
 
+## 20.0.1.2.28 (2026-12-12)
+
+* Rich Attachment Preview Modal & Dual Drag-and-Drop Overlay: replaced small composer file chips with a dedicated Attachment Preview Modal supporting full-bleed single photo/video previews, 2-column album grids, folded-corner file cards, in-modal drag-to-add, dynamic Persian/English counts (`ارسال عکس` / `ارسال ۲ عکس` / `ارسال ۲ فایل`), inline Compress Media and Group Items checkboxes, caption input with emoji bar, and a dual drag-and-drop overlay over the thread (Send compressed media vs Send without compression).
+* Optimistic Media Bubbles with Live XHR Progress & Cancellation: upgraded `uploadAttachment()` to `XMLHttpRequest` with live byte-level progress events (`0% → 100%`) and `xhr.abort()` cancellation; sending media closes the preview modal immediately and inserts local blob-preview photo/video/file bubbles featuring a circular SVG progress ring, percentage / uploaded-bytes indicator, and click-to-cancel (`×`) control; allowed sending uncompressed photos/videos as `document` in `action_send_dashboard_attachment`.
+
 ## 20.0.1.2.27 (2026-12-12)
 
 * Instant Zero-Reload Chat & Section Switching: hoisted chat, thread, attachment, profile, contact, and search caches into a module-level singleton store (`UNIOM_STORE`) backed by an IndexedDB snapshot (`uniom_chat_cache_v1`) with non-blocking startup hydration so returning to previously opened chats or navigating back from other Odoo menus renders instantaneously with zero skeletons.

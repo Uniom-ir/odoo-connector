@@ -499,6 +499,7 @@ export class UniomChatDashboard extends Component {
         this.topSentinelRef = signal.ref();
         this.lightboxVideoRef = signal.ref();
         this.lightboxStageRef = signal.ref();
+        this.attachCaptionRef = signal.ref();
 
         this._timers = {};
         this._destroyed = false;
@@ -526,6 +527,8 @@ export class UniomChatDashboard extends Component {
         this._objectUrls = [];
         this._stickerMode = false;
         this._voiceMode = false;
+        this._attachPreferCompress = true;
+        this._activeUploads = new Map();
         this._mediaRecorder = null;
         this._recordStream = null;
         this._recordChunks = [];
@@ -635,7 +638,10 @@ export class UniomChatDashboard extends Component {
             sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
             lightbox: null,
             pendingFiles: [],
+            attachModal: null,
             dragActive: false,
+            dragMode: "document",
+            dragTargetHover: "",
             attachMenuOpen: false,
             dialog: null,
             chatMenu: null,
@@ -872,6 +878,17 @@ export class UniomChatDashboard extends Component {
                 this.stopVoiceRecording(false);
             }
             this.destroyManagedAudio();
+            for (const entry of this._activeUploads.values()) {
+                entry.cancelled = true;
+                if (entry.xhr) {
+                    try {
+                        entry.xhr.abort();
+                    } catch {
+                        // ignore
+                    }
+                }
+            }
+            this._activeUploads.clear();
             this.releaseObjectUrls();
             this.stopBus();
             this.stopPolling();
@@ -1032,6 +1049,23 @@ export class UniomChatDashboard extends Component {
             previous: _t("Previous"),
             next: _t("Next"),
             dropFiles: _t("Drop files here to attach them"),
+            dropQuickDesc: _t("Send compressed media"),
+            dropFileDesc: _t("Send without compression"),
+            dropAddMore: _t("Drop to add more"),
+            addCaption: _t("Add a caption..."),
+            compressMedia: _t("Compress media"),
+            sendWithoutCompression: _t("Send without compression"),
+            groupItems: _t("Group items"),
+            addMoreFiles: _t("Add"),
+            sendPhoto: _t("Send photo"),
+            sendPhotos: _t("Send %s photos"),
+            sendVideo: _t("Send video"),
+            sendVideos: _t("Send %s videos"),
+            sendAudio: _t("Send audio"),
+            sendAudios: _t("Send %s audio files"),
+            sendFile: _t("Send file"),
+            sendFiles: _t("Send %s files"),
+            cancelUpload: _t("Cancel upload"),
             resizeSidebar: _t("Resize the conversation list"),
             attachFile: _t("File"),
             attachSticker: _t("Sticker"),
@@ -6025,20 +6059,139 @@ export class UniomChatDashboard extends Component {
         return {
             id: `pending-${++this._pendingSeq}`,
             optimistic: true,
+            justAdded: true,
             direction: "out",
             body,
-            showBody: true,
+            showBody: Boolean(body),
             kind: "text",
             message_kind: "text",
             state: "outgoing",
             attachments: [],
             extra: null,
             timestamp: now.toMillis(),
-            timeLabel: now.toFormat(this.timeFormat),
+            timeLabel: this.formatClock(now),
             dayLabel: this.dayLabel(now),
             showDay: false,
             error_message: "",
         };
+    }
+
+    makePendingMediaMessage(item, caption, shouldCompress) {
+        const now = DateTime.local();
+        const asVisualPhoto = Boolean(shouldCompress && item.isImage);
+        const asVisualVideo = Boolean(shouldCompress && item.isVideo);
+        const asAudio = Boolean(item.isAudio && !asVisualPhoto && !asVisualVideo);
+        const kind = asVisualPhoto
+            ? "photo"
+            : asVisualVideo
+              ? "video"
+              : asAudio
+                ? "audio"
+                : "document";
+        const sizeLabel = this.formatFileSize(item.size);
+        const att = {
+            id: item.key,
+            name: item.name,
+            ext: item.ext,
+            extClass: item.extClass,
+            mimetype: item.file ? item.file.type : "",
+            file_size: item.size,
+            sizeLabel,
+            isImage: asVisualPhoto,
+            isVideo: asVisualVideo,
+            isAudio: asAudio,
+            isVoice: false,
+            isFile: !asVisualPhoto && !asVisualVideo && !asAudio,
+            contentUrl: item.previewUrl || "",
+            mediumUrl: item.previewUrl || "",
+            thumbUrl: item.previewUrl || "",
+            downloadUrl: item.previewUrl || "",
+            previewUrl: item.previewUrl || "",
+        };
+        return {
+            id: `pending-media-${++this._pendingSeq}`,
+            optimistic: true,
+            justAdded: true,
+            uploading: true,
+            uploadProgress: 0.06,
+            uploadPercentLabel: this.formatUploadPercent(0.06),
+            uploadLoadedLabel: item.size
+                ? `${this.formatFileSize(Math.round(item.size * 0.06))} / ${sizeLabel}`
+                : "",
+            direction: "out",
+            body: caption || "",
+            showBody: Boolean(caption),
+            tokens: caption ? this.autoLinkifyText(caption) : null,
+            kind,
+            message_kind: kind,
+            state: "outgoing",
+            attachments: [att],
+            media_width: item.width || 0,
+            media_height: item.height || 0,
+            media_duration: item.duration || 0,
+            media_thumbnail: asVisualPhoto || asVisualVideo ? (item.previewUrl || false) : false,
+            extra: null,
+            timestamp: now.toMillis(),
+            timeLabel: this.formatClock(now),
+            dayLabel: this.dayLabel(now),
+            showDay: false,
+            error_message: "",
+        };
+    }
+
+    formatUploadPercent(progress) {
+        const pct = Math.max(1, Math.min(99, Math.round((Number(progress) || 0) * 100)));
+        return `${this.isJalali ? this.toFaDigits(pct) : pct}%`;
+    }
+
+    uploadProgressDashOffset(progress, radius = 21) {
+        const circ = 2 * Math.PI * radius;
+        const clamped = Math.max(0.06, Math.min(0.98, Number(progress) || 0.06));
+        return (circ * (1 - clamped)).toFixed(2);
+    }
+
+    updatePendingUploadProgress(pendingId, fraction, totalBytes) {
+        const clamped = Math.max(0.06, Math.min(0.99, Number(fraction) || 0.06));
+        const sizeLabel = totalBytes ? this.formatFileSize(totalBytes) : "";
+        const loadedLabel = totalBytes
+            ? `${this.formatFileSize(Math.round(totalBytes * clamped))} / ${sizeLabel}`
+            : "";
+        const pctLabel = this.formatUploadPercent(clamped);
+        let touched = false;
+        const next = this.state.messages.map((m) => {
+            if (m.id !== pendingId) {
+                return m;
+            }
+            touched = true;
+            return {
+                ...m,
+                uploadProgress: Math.max(m.uploadProgress || 0.06, clamped),
+                uploadPercentLabel: pctLabel,
+                uploadLoadedLabel: loadedLabel,
+            };
+        });
+        if (touched) {
+            this.state.messages = next;
+        }
+    }
+
+    cancelUploadMessage(msg) {
+        if (!msg || !msg.id) {
+            return;
+        }
+        const entry = this._activeUploads.get(msg.id);
+        if (entry) {
+            entry.cancelled = true;
+            if (entry.xhr) {
+                try {
+                    entry.xhr.abort();
+                } catch {
+                    // ignore
+                }
+            }
+            this._activeUploads.delete(msg.id);
+        }
+        this.removePendingMessage(msg);
     }
 
     removePendingMessage(pending) {
@@ -6077,7 +6230,9 @@ export class UniomChatDashboard extends Component {
             }
             return;
         }
-        this.addFiles(files);
+        const preferCompress = this._attachPreferCompress !== false;
+        this._attachPreferCompress = true;
+        this.addFiles(files, { shouldCompress: preferCompress });
     }
 
     toggleAttachMenu() {
@@ -6093,6 +6248,7 @@ export class UniomChatDashboard extends Component {
         this._stickerMode = false;
         this._voiceMode = false;
         if (kind === "file" || kind === "media") {
+            this._attachPreferCompress = kind === "media";
             if (this.fileInputRef()) {
                 this.fileInputRef().accept = kind === "media" ? "image/*,video/*" : "";
             }
@@ -6296,41 +6452,479 @@ export class UniomChatDashboard extends Component {
         }
     }
 
-    addFiles(fileList) {
+    addFiles(fileList, { shouldCompress = undefined } = {}) {
         if (!this.state.activeId) {
             return;
         }
-        const room = 10 - this.state.pendingFiles.length;
+        const existingModal = this.state.attachModal;
+        const currentItems = existingModal ? existingModal.items : [];
+        const room = 10 - currentItems.length;
         if (room <= 0) {
             return;
         }
         const accepted = [];
         for (const file of Array.from(fileList || []).slice(0, room)) {
-            if (!file) {
+            if (!file || file.size === 0) {
                 continue;
             }
-            const isImage = (file.type || "").startsWith("image/");
-            const isVideo = (file.type || "").startsWith("video/");
+            const mime = (file.type || "").toLowerCase();
+            const name = file.name || _t("Attachment");
+            const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(name);
+            const isVideo = mime.startsWith("video/") || /\.(mp4|mov|webm|mkv)$/i.test(name);
+            const isAudio = mime.startsWith("audio/") || /\.(mp3|ogg|opus|wav|m4a|flac)$/i.test(name);
             const previewUrl = isImage || isVideo ? URL.createObjectURL(file) : "";
             if (previewUrl) {
                 this._objectUrls.push(previewUrl);
             }
-            accepted.push({
+            const extMeta = this.fileExtensionMeta(name, mime);
+            const item = {
                 key: `upload-${++this._pendingSeq}`,
                 file,
-                name: file.name || _t("Attachment"),
+                name,
                 size: file.size,
+                sizeLabel: this.formatFileSize(file.size),
+                ext: extMeta.ext,
+                extClass: extMeta.extClass,
                 isImage,
                 isVideo,
+                isAudio,
                 previewUrl,
-            });
+                width: 0,
+                height: 0,
+                duration: 0,
+            };
+            accepted.push(item);
+            this._probeAttachItemMeta(item);
         }
         if (!accepted.length) {
             return;
         }
-        this.state.pendingFiles = [...this.state.pendingFiles, ...accepted];
+        const allItems = [...currentItems, ...accepted];
+        const hasMedia = allItems.some((it) => it.isImage || it.isVideo);
+        const defaultCompress =
+            shouldCompress !== undefined
+                ? Boolean(shouldCompress)
+                : existingModal
+                  ? existingModal.shouldCompress
+                  : hasMedia;
+        let initialCaption = existingModal ? existingModal.caption : "";
+        if (!existingModal && this.composerRef() && this.composerRef().value.trim()) {
+            initialCaption = this.composerRef().value;
+            this.clearComposer();
+        }
+        this.state.attachModal = {
+            items: allItems,
+            caption: initialCaption,
+            shouldCompress: defaultCompress && hasMedia,
+            shouldGroup: existingModal ? existingModal.shouldGroup : true,
+            dragOver: false,
+            menuOpen: false,
+            emojiOpen: false,
+        };
         this.state.uploading = false;
         this.sendTypingAction();
+        this.nextFrame().then(() => {
+            const cap = this.attachCaptionRef();
+            if (cap) {
+                cap.focus();
+            }
+        });
+    }
+
+    _probeAttachItemMeta(item) {
+        if (!item || !item.previewUrl) {
+            return;
+        }
+        if (item.isImage) {
+            const img = new window.Image();
+            img.onload = () => {
+                item.width = img.naturalWidth || 0;
+                item.height = img.naturalHeight || 0;
+                if (this.state.attachModal) {
+                    this.state.attachModal = {
+                        ...this.state.attachModal,
+                        items: [...this.state.attachModal.items],
+                    };
+                }
+            };
+            img.src = item.previewUrl;
+        } else if (item.isVideo) {
+            const vid = document.createElement("video");
+            vid.preload = "metadata";
+            vid.muted = true;
+            vid.onloadedmetadata = () => {
+                item.width = vid.videoWidth || 0;
+                item.height = vid.videoHeight || 0;
+                const d = Number(vid.duration);
+                item.duration = Number.isFinite(d) && d > 0 ? Math.round(d) : 0;
+                if (this.state.attachModal) {
+                    this.state.attachModal = {
+                        ...this.state.attachModal,
+                        items: [...this.state.attachModal.items],
+                    };
+                }
+            };
+            vid.src = item.previewUrl;
+        }
+    }
+
+    attachModalHasMedia() {
+        const modal = this.state.attachModal;
+        return Boolean(modal && modal.items.some((it) => it.isImage || it.isVideo));
+    }
+
+    attachModalIsGroupedGrid() {
+        const modal = this.state.attachModal;
+        if (!modal || !modal.shouldCompress || !modal.shouldGroup) {
+            return false;
+        }
+        const mediaCount = modal.items.filter((it) => it.isImage || it.isVideo).length;
+        return mediaCount > 1 && mediaCount === modal.items.length;
+    }
+
+    attachModalTitle() {
+        const modal = this.state.attachModal;
+        if (!modal || !modal.items.length) {
+            return this.labels.sendFile;
+        }
+        const count = modal.items.length;
+        const countStr = this.isJalali ? this.toFaDigits(count) : String(count);
+        const allImages = modal.shouldCompress && modal.items.every((it) => it.isImage);
+        const allVideos = modal.shouldCompress && modal.items.every((it) => it.isVideo);
+        const allAudio = modal.items.every((it) => it.isAudio);
+        if (allImages) {
+            return count === 1 ? this.labels.sendPhoto : this.labels.sendPhotos.replace("%s", countStr);
+        }
+        if (allVideos) {
+            return count === 1 ? this.labels.sendVideo : this.labels.sendVideos.replace("%s", countStr);
+        }
+        if (allAudio) {
+            return count === 1 ? this.labels.sendAudio : this.labels.sendAudios.replace("%s", countStr);
+        }
+        return count === 1 ? this.labels.sendFile : this.labels.sendFiles.replace("%s", countStr);
+    }
+
+    closeAttachModal(revoke = true) {
+        const modal = this.state.attachModal;
+        if (modal && revoke) {
+            for (const item of modal.items || []) {
+                if (item.previewUrl) {
+                    try {
+                        URL.revokeObjectURL(item.previewUrl);
+                    } catch {
+                        // ignore
+                    }
+                    this._objectUrls = this._objectUrls.filter((u) => u !== item.previewUrl);
+                }
+            }
+        }
+        this.state.attachModal = null;
+    }
+
+    removeAttachModalItem(key) {
+        const modal = this.state.attachModal;
+        if (!modal) {
+            return;
+        }
+        const target = modal.items.find((it) => it.key === key);
+        const remaining = modal.items.filter((it) => it.key !== key);
+        if (target && target.previewUrl) {
+            try {
+                URL.revokeObjectURL(target.previewUrl);
+            } catch {
+                // ignore
+            }
+            this._objectUrls = this._objectUrls.filter((u) => u !== target.previewUrl);
+        }
+        if (!remaining.length) {
+            this.state.attachModal = null;
+            return;
+        }
+        const hasMedia = remaining.some((it) => it.isImage || it.isVideo);
+        this.state.attachModal = {
+            ...modal,
+            items: remaining,
+            shouldCompress: modal.shouldCompress && hasMedia,
+        };
+    }
+
+    addMoreToAttachModal() {
+        const modal = this.state.attachModal;
+        if (modal) {
+            this.state.attachModal = { ...modal, menuOpen: false };
+            this._attachPreferCompress = modal.shouldCompress;
+        }
+        if (this.fileInputRef()) {
+            this.fileInputRef().accept = "";
+            this.fileInputRef().click();
+        }
+    }
+
+    toggleAttachCompress() {
+        const modal = this.state.attachModal;
+        if (!modal || !this.attachModalHasMedia()) {
+            return;
+        }
+        this.state.attachModal = {
+            ...modal,
+            shouldCompress: !modal.shouldCompress,
+            menuOpen: false,
+        };
+    }
+
+    toggleAttachGroup() {
+        const modal = this.state.attachModal;
+        if (!modal) {
+            return;
+        }
+        this.state.attachModal = {
+            ...modal,
+            shouldGroup: !modal.shouldGroup,
+            menuOpen: false,
+        };
+    }
+
+    toggleAttachModalMenu() {
+        const modal = this.state.attachModal;
+        if (!modal) {
+            return;
+        }
+        this.state.attachModal = { ...modal, menuOpen: !modal.menuOpen, emojiOpen: false };
+    }
+
+    toggleAttachModalEmoji() {
+        const modal = this.state.attachModal;
+        if (!modal) {
+            return;
+        }
+        this.state.attachModal = { ...modal, emojiOpen: !modal.emojiOpen, menuOpen: false };
+    }
+
+    insertAttachModalEmoji(emoji) {
+        const modal = this.state.attachModal;
+        if (!modal) {
+            return;
+        }
+        const nextCaption = (modal.caption || "") + emoji;
+        this.state.attachModal = { ...modal, caption: nextCaption };
+        const el = this.attachCaptionRef();
+        if (el) {
+            el.value = nextCaption;
+            el.focus();
+        }
+    }
+
+    onAttachCaptionInput(ev) {
+        const modal = this.state.attachModal;
+        if (!modal) {
+            return;
+        }
+        modal.caption = ev.target.value || "";
+    }
+
+    onAttachCaptionKeydown(ev) {
+        if (ev.key === "Enter" && !ev.shiftKey) {
+            ev.preventDefault();
+            this.sendFromAttachModal();
+        } else if (ev.key === "Escape") {
+            ev.preventDefault();
+            this.closeAttachModal(true);
+        }
+    }
+
+    onAttachModalDragOver(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (this.state.attachModal && !this.state.attachModal.dragOver) {
+            this.state.attachModal = { ...this.state.attachModal, dragOver: true };
+        }
+    }
+
+    onAttachModalDragLeave(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (this.state.attachModal && this.state.attachModal.dragOver) {
+            this.state.attachModal = { ...this.state.attachModal, dragOver: false };
+        }
+    }
+
+    onAttachModalDrop(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (this.state.attachModal) {
+            this.state.attachModal = { ...this.state.attachModal, dragOver: false };
+        }
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        if (files && files.length) {
+            this.addFiles(files);
+        }
+    }
+
+    async sendFromAttachModal() {
+        const modal = this.state.attachModal;
+        const chatId = this.state.activeId;
+        if (!modal || !modal.items.length || !chatId) {
+            return;
+        }
+        const items = modal.items.slice();
+        const caption = (modal.caption || "").trim();
+        const shouldCompress = Boolean(modal.shouldCompress);
+        const shouldGroup = Boolean(modal.shouldGroup);
+        const replyId = this.state.replyTo ? this.state.replyTo.id : null;
+        const silentSend = Boolean(this.isChannelThread() && this.state.silentBroadcast);
+        // Close modal immediately (0ms) and keep blob URLs alive for optimistic media bubbles!
+        this.state.attachModal = null;
+        this.state.replyTo = null;
+
+        const canAlbum =
+            shouldCompress &&
+            shouldGroup &&
+            items.length > 1 &&
+            items.every((it) => it.isImage || it.isVideo);
+
+        // Create instant 0ms optimistic media bubbles right in the chat thread
+        const pendingBubbles = items.map((item, idx) =>
+            this.makePendingMediaMessage(item, idx === 0 ? caption : "", shouldCompress)
+        );
+        for (const p of pendingBubbles) {
+            this._activeUploads.set(p.id, { xhr: null, cancelled: false });
+        }
+        this.state.messages = this.applyGrouping(
+            this.applyDayDividers([...this.state.messages, ...pendingBubbles])
+        );
+        this.state.lastDirectionByChat[chatId] = "out";
+        this._stickToBottom = true;
+        this._savedScroll.delete(chatId);
+        await this.nextFrame();
+        this.scrollToBottom();
+
+        try {
+            if (canAlbum) {
+                const attachmentIds = [];
+                for (let idx = 0; idx < items.length; idx += 1) {
+                    const item = items[idx];
+                    const pendingMsg = pendingBubbles[idx];
+                    const tracker = this._activeUploads.get(pendingMsg.id);
+                    if (!tracker || tracker.cancelled) {
+                        continue;
+                    }
+                    const attachment = await this.uploadAttachment(item.file, chatId, {
+                        onRegisterXhr: (xhr) => {
+                            if (tracker) {
+                                tracker.xhr = xhr;
+                            }
+                        },
+                        onProgress: (frac) => {
+                            this.updatePendingUploadProgress(pendingMsg.id, frac * 0.9, item.size);
+                        },
+                    });
+                    if (!tracker || tracker.cancelled) {
+                        continue;
+                    }
+                    this.updatePendingUploadProgress(pendingMsg.id, 0.96, item.size);
+                    attachmentIds.push(attachment.id);
+                }
+                if (attachmentIds.length) {
+                    const result = await this.silentOrm.call(
+                        "uniom.chat",
+                        "action_send_dashboard_album",
+                        [[chatId]],
+                        {
+                            attachment_ids: attachmentIds,
+                            caption,
+                            reply_to_message_id: replyId || false,
+                            disable_notification: silentSend,
+                        }
+                    );
+                    if (!result || !result.sent) {
+                        throw new Error(_t("The album could not be sent."));
+                    }
+                }
+            } else {
+                for (let idx = 0; idx < items.length; idx += 1) {
+                    const item = items[idx];
+                    const pendingMsg = pendingBubbles[idx];
+                    const tracker = this._activeUploads.get(pendingMsg.id);
+                    if (!tracker || tracker.cancelled) {
+                        continue;
+                    }
+                    const action =
+                        shouldCompress && item.isImage
+                            ? "upload_photo"
+                            : shouldCompress && item.isVideo
+                              ? "upload_video"
+                              : "upload_document";
+                    this.silentOrm
+                        .call("uniom.chat", "action_send_chat_action", [[chatId]], { action })
+                        .catch(() => {});
+                    try {
+                        const attachment = await this.uploadAttachment(item.file, chatId, {
+                            onRegisterXhr: (xhr) => {
+                                if (tracker) {
+                                    tracker.xhr = xhr;
+                                }
+                            },
+                            onProgress: (frac) => {
+                                this.updatePendingUploadProgress(pendingMsg.id, frac * 0.9, item.size);
+                            },
+                        });
+                        if (!tracker || tracker.cancelled) {
+                            continue;
+                        }
+                        this.updatePendingUploadProgress(pendingMsg.id, 0.96, item.size);
+                        const attachPayload = {
+                            attachment_id: attachment.id,
+                            caption: idx === 0 ? caption : "",
+                            reply_to_message_id: idx === 0 ? replyId : null,
+                            disable_notification: silentSend,
+                        };
+                        if (!shouldCompress && (item.isImage || item.isVideo)) {
+                            attachPayload.message_kind = "document";
+                        }
+                        const result = await this.silentOrm.call(
+                            "uniom.chat",
+                            "action_send_dashboard_attachment",
+                            [[chatId]],
+                            attachPayload
+                        );
+                        this.handleAttachmentResult(result);
+                    } catch (err) {
+                        if (tracker && tracker.cancelled) {
+                            continue;
+                        }
+                        throw err;
+                    }
+                }
+            }
+        } catch (error) {
+            if (!error || error.name !== "AbortError") {
+                this.notifyError(error);
+            }
+        } finally {
+            for (const p of pendingBubbles) {
+                this._activeUploads.delete(p.id);
+            }
+            if (!this._destroyed && this.state.activeId === chatId) {
+                await Promise.all([this.refreshSidebar(true), this.syncThread(true)]);
+                for (const p of pendingBubbles) {
+                    this.removePendingMessage(p);
+                }
+                this.scrollToBottom();
+            }
+            // Delay revoking blob URLs slightly so decoded images never flicker during swap
+            window.setTimeout(() => {
+                for (const item of items) {
+                    if (item.previewUrl) {
+                        try {
+                            URL.revokeObjectURL(item.previewUrl);
+                        } catch {
+                            // ignore
+                        }
+                        this._objectUrls = this._objectUrls.filter((u) => u !== item.previewUrl);
+                    }
+                }
+            }, 3000);
+        }
     }
 
     removePendingFile(item, revoke = true) {
@@ -6386,10 +6980,24 @@ export class UniomChatDashboard extends Component {
 
     onThreadDragEnter(ev) {
         ev.preventDefault();
-        if (!this.state.activeId) {
+        if (!this.state.activeId || this.state.attachModal) {
+            return;
+        }
+        const dt = ev.dataTransfer;
+        if (dt && dt.types && !Array.from(dt.types).includes("Files")) {
             return;
         }
         this._dragDepth += 1;
+        let allImages = false;
+        if (dt && dt.items && dt.items.length) {
+            const fileItems = Array.from(dt.items).filter(
+                (it) => it.kind === "file" && it.type !== "text/uri-list"
+            );
+            allImages =
+                fileItems.length > 0 &&
+                fileItems.every((it) => (it.type || "").startsWith("image/"));
+        }
+        this.state.dragMode = allImages ? "quick" : "document";
         this.state.dragActive = true;
     }
 
@@ -6405,39 +7013,97 @@ export class UniomChatDashboard extends Component {
         this._dragDepth = Math.max(0, this._dragDepth - 1);
         if (!this._dragDepth) {
             this.state.dragActive = false;
+            this.state.dragTargetHover = "";
+        }
+    }
+
+    onDropTargetEnter(mode) {
+        this.state.dragTargetHover = mode;
+    }
+
+    onDropTargetLeave(mode) {
+        if (this.state.dragTargetHover === mode) {
+            this.state.dragTargetHover = "";
+        }
+    }
+
+    onDropTargetDrop(mode, ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this._dragDepth = 0;
+        this.state.dragActive = false;
+        this.state.dragTargetHover = "";
+        const files = ev.dataTransfer && ev.dataTransfer.files;
+        if (files && files.length) {
+            this.addFiles(files, { shouldCompress: mode === "quick" });
         }
     }
 
     onThreadDrop(ev) {
         ev.preventDefault();
         this._dragDepth = 0;
+        const preferQuick = this.state.dragMode === "quick";
         this.state.dragActive = false;
+        this.state.dragTargetHover = "";
         const files = ev.dataTransfer && ev.dataTransfer.files;
         if (files && files.length) {
-            this.addFiles(files);
+            this.addFiles(files, { shouldCompress: preferQuick });
         }
     }
 
-    async uploadAttachment(file, chatId) {
-        const formData = new FormData();
-        formData.append("csrf_token", odoo.csrf_token);
-        formData.append("model", "uniom.chat");
-        formData.append("id", String(chatId));
-        formData.append("ufile", file);
-        const response = await fetch("/web/binary/upload_attachment", {
-            method: "POST",
-            body: formData,
-            credentials: "same-origin",
+    uploadAttachment(file, chatId, { onProgress = null, onRegisterXhr = null } = {}) {
+        return new Promise((resolve, reject) => {
+            const formData = new FormData();
+            formData.append("csrf_token", odoo.csrf_token);
+            formData.append("model", "uniom.chat");
+            formData.append("id", String(chatId));
+            formData.append("ufile", file);
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", "/web/binary/upload_attachment", true);
+            xhr.withCredentials = true;
+            if (onRegisterXhr) {
+                onRegisterXhr(xhr);
+            }
+            if (onProgress && xhr.upload) {
+                let lastEmit = 0;
+                xhr.upload.onprogress = (ev) => {
+                    if (ev.lengthComputable && ev.total > 0) {
+                        const now = Date.now();
+                        const frac = ev.loaded / ev.total;
+                        if (frac >= 0.99 || now - lastEmit >= 80) {
+                            lastEmit = now;
+                            onProgress(frac);
+                        }
+                    }
+                };
+            }
+            xhr.onload = () => {
+                if (xhr.status < 200 || xhr.status >= 300) {
+                    reject(new Error(_t("Upload failed (HTTP %s).", xhr.status)));
+                    return;
+                }
+                let payload = null;
+                try {
+                    payload = JSON.parse(xhr.responseText || "null");
+                } catch {
+                    reject(new Error(this.labels.uploadFailed));
+                    return;
+                }
+                const attachment = Array.isArray(payload) ? payload[0] : payload;
+                if (!attachment || attachment.error || !attachment.id) {
+                    reject(new Error((attachment && attachment.error) || this.labels.uploadFailed));
+                    return;
+                }
+                resolve(attachment);
+            };
+            xhr.onerror = () => reject(new Error(this.labels.uploadFailed));
+            xhr.onabort = () => {
+                const err = new Error("Upload aborted");
+                err.name = "AbortError";
+                reject(err);
+            };
+            xhr.send(formData);
         });
-        if (!response.ok) {
-            throw new Error(_t("Upload failed (HTTP %s).", response.status));
-        }
-        const payload = await response.json();
-        const attachment = Array.isArray(payload) ? payload[0] : payload;
-        if (!attachment || attachment.error || !attachment.id) {
-            throw new Error((attachment && attachment.error) || this.labels.uploadFailed);
-        }
-        return attachment;
     }
 
     async retryMessage(message) {
@@ -9444,7 +10110,13 @@ export class UniomChatDashboard extends Component {
         }
         // True LIFO Escape cascade: close strictly ONE topmost layer per press
         if (ev.key === "Escape") {
-            if (this.state.docPreview) {
+            if (this.state.attachModal) {
+                this.closeAttachModal(true);
+            } else if (this.state.dragActive) {
+                this._dragDepth = 0;
+                this.state.dragActive = false;
+                this.state.dragTargetHover = "";
+            } else if (this.state.docPreview) {
                 this.closeDocPreview();
             } else if (this.state.lightbox) {
                 this.closeLightbox();

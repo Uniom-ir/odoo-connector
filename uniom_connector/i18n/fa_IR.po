@@ -6668,3 +6668,99 @@ msgstr "جستجوی مخاطبین..."
 #: code:addons/uniom_connector/models/uniom_connection.py:0
 msgid "Could not reach the Uniom gateway right now. Please try again."
 msgstr "ارتباط با درگاه یونیوم در حال حاضر برقرار نشد. لطفاً دوباره تلاش کنید."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send compressed media"
+msgstr "ارسال سریع (فشرده)"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send without compression"
+msgstr "ارسال بدون فشرده‌سازی"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Drop to add more"
+msgstr "برای افزودن اینجا رها کنید"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Add a caption..."
+msgstr "توضیحات را اضافه کنید..."
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Compress media"
+msgstr "فشرده‌سازی عکس و ویدیو"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Group items"
+msgstr "ارسال به‌صورت گروهی (آلبوم)"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Add"
+msgstr "افزودن"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send photo"
+msgstr "ارسال عکس"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send %s photos"
+msgstr "ارسال %s عکس"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send video"
+msgstr "ارسال ویدیو"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send %s videos"
+msgstr "ارسال %s ویدیو"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send audio"
+msgstr "ارسال صدا"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send %s audio files"
+msgstr "ارسال %s صدا"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send file"
+msgstr "ارسال فایل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Send %s files"
+msgstr "ارسال %s فایل"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Cancel upload"
+msgstr "لغو بارگذاری"

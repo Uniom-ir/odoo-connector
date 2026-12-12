@@ -1157,8 +1157,9 @@
                                             <t t-foreach="msg.attachments" t-as="att" t-key="att.id">
                                                 <button t-if="att.isImage" type="button"
                                                         class="o_uniom_photo_link"
+                                                        t-att-class="{ o_is_uploading: !!msg.uploading }"
                                                         t-att-style="att.isSticker ? '' : this.mediaAspectStyle(msg, att)"
-                                                        t-on-click="() => this.openLightbox(att, msg)"
+                                                        t-on-click="() => !msg.uploading &amp;&amp; this.openLightbox(att, msg)"
                                                         t-att-title="att.name"
                                                         t-att-aria-label="this.labels.viewPhoto">
                                                     <img t-att-class="'o_uniom_photo' + (att.isSticker ? ' o_uniom_sticker' : '')"
@@ -1168,7 +1169,21 @@
                                                          t-on-load="(ev) => this.onThreadImageLoad(att, ev)"
                                                          t-on-error="(ev) => this.onThreadImageError(ev)"/>
                                                     <span class="o_uniom_media_unavailable_label" t-out="this.labels.mediaUnavailable"/>
-                                                    <span class="o_uniom_media_hint">
+                                                    <t t-if="msg.uploading">
+                                                        <span t-if="msg.uploadPercentLabel" class="o_uniom_upload_pct_pill" dir="ltr"
+                                                              t-out="msg.uploadPercentLabel"/>
+                                                        <span class="o_uniom_upload_spinner" role="button" tabindex="0"
+                                                              t-on-click.stop="() => this.cancelUploadMessage(msg)"
+                                                              t-att-title="this.labels.cancelUpload">
+                                                            <svg class="o_uniom_upload_ring" viewBox="0 0 48 48" aria-hidden="true">
+                                                                <circle class="o_ring_track" cx="24" cy="24" r="21"/>
+                                                                <circle class="o_ring_arc" cx="24" cy="24" r="21"
+                                                                        t-att-stroke-dashoffset="this.uploadProgressDashOffset(msg.uploadProgress, 21)"/>
+                                                            </svg>
+                                                            <i class="oi o_uniom_upload_cancel_ic" data-icon="close" aria-hidden="true"/>
+                                                        </span>
+                                                    </t>
+                                                    <span t-else="" class="o_uniom_media_hint">
                                                         <i class="oi" data-icon="fullscreen" aria-hidden="true"/>
                                                     </span>
                                                 </button>
@@ -1237,10 +1252,11 @@
                                                            t-on-loadedmetadata="(ev) => this.onVoiceMetadata(att, ev)"/>
                                                 </div>
                                                 <div t-elif="att.isVideo" class="o_uniom_video_wrap"
+                                                     t-att-class="{ o_is_uploading: !!msg.uploading }"
                                                      t-att-style="this.mediaAspectStyle(msg, att)"
-                                                     t-on-click.stop="() => this.openLightbox(att, msg)"
+                                                     t-on-click.stop="() => !msg.uploading &amp;&amp; this.openLightbox(att, msg)"
                                                      role="button" tabindex="0">
-                                                    <img t-if="msg.media_thumbnail &amp;&amp; !this.state.settings.autoplayMedia"
+                                                    <img t-if="!msg.uploading &amp;&amp; msg.media_thumbnail &amp;&amp; !this.state.settings.autoplayMedia"
                                                          class="o_uniom_video o_uniom_video_poster"
                                                          t-att-src="msg.media_thumbnail"
                                                          t-att-alt="att.name"
@@ -1250,31 +1266,62 @@
                                                            muted="muted"
                                                            loop="loop"
                                                            playsinline="playsinline"
-                                                           t-att-poster="msg.media_thumbnail || undefined"
+                                                           t-att-poster="!msg.uploading &amp;&amp; msg.media_thumbnail ? msg.media_thumbnail : undefined"
                                                            t-att-data-uniom-autoplay="this.state.settings.autoplayMedia ? '1' : '0'"
-                                                           t-att-src="msg.media_thumbnail ? att.contentUrl : (att.contentUrl + '#t=0.1')"
+                                                           t-att-src="msg.uploading ? att.contentUrl : (msg.media_thumbnail ? att.contentUrl : (att.contentUrl + '#t=0.1'))"
                                                            t-att-title="att.name"
                                                            t-on-loadedmetadata="(ev) => this.onVideoMetadata(att, ev)"/>
-                                                    <span class="o_uniom_video_play_center" aria-hidden="true">
-                                                        <i class="oi" data-icon="play_arrow"/>
-                                                    </span>
-                                                    <span t-if="this.videoDurationLabel(msg, att)" class="o_uniom_video_duration"
-                                                          dir="ltr"
-                                                          t-out="this.videoDurationLabel(msg, att)"/>
+                                                    <t t-if="msg.uploading">
+                                                        <span t-if="msg.uploadPercentLabel" class="o_uniom_upload_pct_pill" dir="ltr"
+                                                              t-out="msg.uploadPercentLabel"/>
+                                                        <span class="o_uniom_upload_spinner" role="button" tabindex="0"
+                                                              t-on-click.stop="() => this.cancelUploadMessage(msg)"
+                                                              t-att-title="this.labels.cancelUpload">
+                                                            <svg class="o_uniom_upload_ring" viewBox="0 0 48 48" aria-hidden="true">
+                                                                <circle class="o_ring_track" cx="24" cy="24" r="21"/>
+                                                                <circle class="o_ring_arc" cx="24" cy="24" r="21"
+                                                                        t-att-stroke-dashoffset="this.uploadProgressDashOffset(msg.uploadProgress, 21)"/>
+                                                            </svg>
+                                                            <i class="oi o_uniom_upload_cancel_ic" data-icon="close" aria-hidden="true"/>
+                                                        </span>
+                                                    </t>
+                                                    <t t-else="">
+                                                        <span class="o_uniom_video_play_center" aria-hidden="true">
+                                                            <i class="oi" data-icon="play_arrow"/>
+                                                        </span>
+                                                        <span t-if="this.videoDurationLabel(msg, att)" class="o_uniom_video_duration"
+                                                              dir="ltr"
+                                                              t-out="this.videoDurationLabel(msg, att)"/>
+                                                    </t>
                                                 </div>
                                                 <div t-else="" class="o_uniom_file"
-                                                     t-on-click.stop="() => this.openDocPreview(att)"
+                                                     t-att-class="{ o_is_uploading: !!msg.uploading }"
+                                                     t-on-click.stop="() => !msg.uploading &amp;&amp; this.openDocPreview(att)"
                                                      role="button" tabindex="0"
                                                      t-att-title="att.name">
-                                                    <span t-att-class="'o_uniom_file_icon o_uniom_ext_badge ' + (att.extClass || 'o_ext_slate')">
-                                                        <span class="o_uniom_ext_text" t-out="att.ext || 'FILE'"/>
+                                                    <span t-att-class="'o_uniom_file_icon o_uniom_ext_badge o_sp_folded ' + (att.extClass || 'o_ext_slate')">
+                                                        <img t-if="msg.uploading &amp;&amp; att.previewUrl" class="o_uniom_file_thumb_bg"
+                                                             t-att-src="att.previewUrl" alt=""/>
+                                                        <span t-if="!msg.uploading" class="o_uniom_ext_text" t-out="att.ext || 'FILE'"/>
+                                                        <span t-if="msg.uploading" class="o_uniom_upload_spinner o_is_file" role="button" tabindex="0"
+                                                              t-on-click.stop="() => this.cancelUploadMessage(msg)"
+                                                              t-att-title="this.labels.cancelUpload">
+                                                            <svg class="o_uniom_upload_ring" viewBox="0 0 48 48" aria-hidden="true">
+                                                                <circle class="o_ring_track" cx="24" cy="24" r="21"/>
+                                                                <circle class="o_ring_arc" cx="24" cy="24" r="21"
+                                                                        t-att-stroke-dashoffset="this.uploadProgressDashOffset(msg.uploadProgress, 21)"/>
+                                                            </svg>
+                                                            <i class="oi o_uniom_upload_cancel_ic" data-icon="close" aria-hidden="true"/>
+                                                        </span>
                                                     </span>
                                                     <span class="o_uniom_file_meta">
                                                         <span class="o_uniom_file_name" t-out="att.name"/>
-                                                        <span t-if="att.sizeLabel" class="o_uniom_file_size"
+                                                        <span t-if="msg.uploading &amp;&amp; msg.uploadLoadedLabel" class="o_uniom_file_size o_is_uploading_sub"
+                                                              t-out="msg.uploadLoadedLabel"/>
+                                                        <span t-elif="att.sizeLabel" class="o_uniom_file_size"
                                                               t-out="att.sizeLabel"/>
                                                     </span>
-                                                    <a class="o_uniom_file_dl_btn" t-att-href="att.downloadUrl"
+                                                    <a t-if="!msg.uploading" class="o_uniom_file_dl_btn" t-att-href="att.downloadUrl"
                                                        target="_blank" rel="noopener noreferrer"
                                                        t-on-click.stop=""
                                                        t-att-title="this.labels.download"
@@ -1509,9 +1556,46 @@
                           t-out="this.formatUnread(this.state.activeChat.unread_count)"/>
                     <i class="oi" data-icon="arrow_downward" aria-hidden="true"/>
                 </button>
-                <div t-if="this.state.dragActive" class="o_uniom_drop_overlay">
-                    <i class="oi oi-2x" data-icon="cloud_upload" aria-hidden="true"/>
-                    <span t-out="this.labels.dropFiles"/>
+                <div t-if="this.state.dragActive" class="o_uniom_drop_overlay"
+                     t-on-dragover.prevent=""
+                     t-on-drop="this.onThreadDrop">
+                    <t t-if="this.state.dragMode === 'quick'">
+                        <div class="o_uniom_drop_target"
+                             t-att-class="{ o_hovered: this.state.dragTargetHover === 'document' }"
+                             t-on-dragenter.stop="() => this.onDropTargetEnter('document')"
+                             t-on-dragleave.stop="() => this.onDropTargetLeave('document')"
+                             t-on-dragover.prevent=""
+                             t-on-drop="(ev) => this.onDropTargetDrop('document', ev)">
+                            <div class="o_uniom_drop_target_inner">
+                                <i class="oi" data-icon="description" aria-hidden="true"/>
+                                <div class="o_uniom_drop_title" t-out="this.labels.dropFiles"/>
+                                <div class="o_uniom_drop_desc" t-out="this.labels.dropFileDesc"/>
+                            </div>
+                        </div>
+                        <div class="o_uniom_drop_target"
+                             t-att-class="{ o_hovered: this.state.dragTargetHover === 'quick' }"
+                             t-on-dragenter.stop="() => this.onDropTargetEnter('quick')"
+                             t-on-dragleave.stop="() => this.onDropTargetLeave('quick')"
+                             t-on-dragover.prevent=""
+                             t-on-drop="(ev) => this.onDropTargetDrop('quick', ev)">
+                            <div class="o_uniom_drop_target_inner">
+                                <i class="oi" data-icon="photo_camera" aria-hidden="true"/>
+                                <div class="o_uniom_drop_title" t-out="this.labels.dropFiles"/>
+                                <div class="o_uniom_drop_desc" t-out="this.labels.dropQuickDesc"/>
+                            </div>
+                        </div>
+                    </t>
+                    <div t-else="" class="o_uniom_drop_target o_is_single"
+                         t-att-class="{ o_hovered: this.state.dragTargetHover === 'document' }"
+                         t-on-dragenter.stop="() => this.onDropTargetEnter('document')"
+                         t-on-dragleave.stop="() => this.onDropTargetLeave('document')"
+                         t-on-dragover.prevent=""
+                         t-on-drop="(ev) => this.onDropTargetDrop('document', ev)">
+                        <div class="o_uniom_drop_target_inner">
+                            <i class="oi" data-icon="description" aria-hidden="true"/>
+                            <div class="o_uniom_drop_title" t-out="this.labels.dropFiles"/>
+                        </div>
+                    </div>
                 </div>
 
                 <div t-if="this.state.selectionMode" class="o_uniom_selection_bar" role="toolbar">
@@ -2694,6 +2778,149 @@
                         <span t-out="this.labels.clearFormatting"/>
                     </button>
                 </t>
+            </div>
+        </div>
+        </Portal>
+        <Portal t-if="this.state.attachModal" target="'body'">
+        <div class="o_uniom_modal_backdrop o_uniom_attach_backdrop o_uniom_portal_root"
+             t-att-dir="this.isRtl ? 'rtl' : 'ltr'"
+             t-att-class="{ o_uniom_theme_dark: this.isDarkTheme }">
+            <div class="o_uniom_modal o_uniom_attach_modal"
+                 t-att-class="{ o_drag_over: this.state.attachModal.dragOver }"
+                 role="dialog" aria-modal="true"
+                 t-att-aria-label="this.attachModalTitle()"
+                 t-on-click="(ev) => ev.stopPropagation()"
+                 t-on-dragover="this.onAttachModalDragOver"
+                 t-on-dragleave="this.onAttachModalDragLeave"
+                 t-on-drop="this.onAttachModalDrop">
+                <header class="o_uniom_attach_head">
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn"
+                            t-on-click="() => this.closeAttachModal(true)"
+                            t-att-title="this.labels.cancel" t-att-aria-label="this.labels.cancel">
+                        <i class="oi" data-icon="close" aria-hidden="true"/>
+                    </button>
+                    <h6 class="o_uniom_attach_title" t-out="this.attachModalTitle()"/>
+                    <div class="o_uniom_attach_head_actions">
+                        <button t-if="this.state.attachModal.items.length &lt; 10" type="button"
+                                class="btn btn-sm o_uniom_icon_btn"
+                                t-on-click="this.addMoreToAttachModal"
+                                t-att-title="this.labels.addMoreFiles" t-att-aria-label="this.labels.addMoreFiles">
+                            <i class="oi" data-icon="add" aria-hidden="true"/>
+                        </button>
+                        <div class="o_uniom_attach_menu_wrap">
+                            <button type="button" class="btn btn-sm o_uniom_icon_btn"
+                                    t-on-click="this.toggleAttachModalMenu"
+                                    t-att-title="this.labels.moreActions" t-att-aria-label="this.labels.moreActions">
+                                <i class="oi" data-icon="more_vert" aria-hidden="true"/>
+                            </button>
+                            <div t-if="this.state.attachModal.menuOpen" class="o_uniom_attach_dropdown" role="menu">
+                                <button t-if="this.state.attachModal.items.length &lt; 10" type="button"
+                                        class="o_uniom_msg_menu_item" role="menuitem"
+                                        t-on-click="this.addMoreToAttachModal">
+                                    <i class="oi" data-icon="add" aria-hidden="true"/>
+                                    <span t-out="this.labels.addMoreFiles"/>
+                                </button>
+                                <button t-if="this.attachModalHasMedia()" type="button"
+                                        class="o_uniom_msg_menu_item" role="menuitem"
+                                        t-on-click="this.toggleAttachCompress">
+                                    <i class="oi" t-att-data-icon="this.state.attachModal.shouldCompress ? 'description' : 'photo_camera'" aria-hidden="true"/>
+                                    <span t-out="this.state.attachModal.shouldCompress ? this.labels.sendWithoutCompression : this.labels.compressMedia"/>
+                                </button>
+                                <button t-if="this.state.attachModal.items.length &gt; 1 &amp;&amp; this.attachModalHasMedia()" type="button"
+                                        class="o_uniom_msg_menu_item" role="menuitem"
+                                        t-on-click="this.toggleAttachGroup">
+                                    <i class="oi" data-icon="forum" aria-hidden="true"/>
+                                    <span t-out="this.labels.groupItems"/>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="o_uniom_attach_body"
+                     t-att-class="{ o_is_grid: this.attachModalIsGroupedGrid(), o_is_single: this.state.attachModal.items.length === 1 }">
+                    <div t-if="this.state.attachModal.dragOver" class="o_uniom_attach_drop_mask">
+                        <span t-out="this.labels.dropAddMore"/>
+                    </div>
+                    <t t-foreach="this.state.attachModal.items" t-as="item" t-key="item.key">
+                        <div t-if="this.state.attachModal.shouldCompress &amp;&amp; (item.isImage || item.isVideo)"
+                             class="o_uniom_attach_media_item"
+                             t-att-class="{ o_single: this.state.attachModal.items.length === 1 }">
+                            <img t-if="item.isImage" class="o_uniom_attach_preview_img"
+                                 t-att-src="item.previewUrl" t-att-alt="item.name"/>
+                            <video t-else="" class="o_uniom_attach_preview_vid"
+                                   t-att-src="item.previewUrl"
+                                   muted="muted" loop="loop" autoplay="autoplay" playsinline="playsinline"/>
+                            <span t-if="item.isVideo &amp;&amp; item.duration" class="o_uniom_attach_dur" dir="ltr"
+                                  t-out="this.formatMediaDuration(item.duration)"/>
+                            <div class="o_uniom_attach_item_overlay">
+                                <button type="button" class="o_uniom_attach_ov_btn"
+                                        t-on-click="() => this.removeAttachModalItem(item.key)"
+                                        t-att-title="this.labels.delete" t-att-aria-label="this.labels.delete">
+                                    <i class="oi" data-icon="delete" aria-hidden="true"/>
+                                </button>
+                            </div>
+                        </div>
+                        <div t-else="" class="o_uniom_attach_file_item">
+                            <span t-att-class="'o_uniom_file_icon o_uniom_ext_badge o_sp_folded ' + (item.extClass || 'o_ext_slate')">
+                                <img t-if="item.previewUrl &amp;&amp; item.isImage" class="o_uniom_file_thumb_bg"
+                                     t-att-src="item.previewUrl" alt=""/>
+                                <span t-else="" class="o_uniom_ext_text" t-out="item.ext || 'FILE'"/>
+                            </span>
+                            <div class="o_uniom_attach_file_meta">
+                                <div class="o_uniom_attach_file_name" t-out="item.name"/>
+                                <div class="o_uniom_attach_file_size" t-out="item.sizeLabel"/>
+                            </div>
+                            <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_attach_del_file"
+                                    t-on-click="() => this.removeAttachModalItem(item.key)"
+                                    t-att-title="this.labels.delete" t-att-aria-label="this.labels.delete">
+                                <i class="oi" data-icon="delete" aria-hidden="true"/>
+                            </button>
+                        </div>
+                    </t>
+                </div>
+
+                <div t-if="this.attachModalHasMedia()" class="o_uniom_attach_options">
+                    <label class="o_uniom_sp_check_row">
+                        <input type="checkbox"
+                               t-att-checked="this.state.attachModal.shouldCompress"
+                               t-on-change="this.toggleAttachCompress"/>
+                        <span t-out="this.labels.compressMedia"/>
+                    </label>
+                    <label t-if="this.state.attachModal.items.length &gt; 1 &amp;&amp; this.state.attachModal.shouldCompress"
+                           class="o_uniom_sp_check_row">
+                        <input type="checkbox"
+                               t-att-checked="this.state.attachModal.shouldGroup"
+                               t-on-change="this.toggleAttachGroup"/>
+                        <span t-out="this.labels.groupItems"/>
+                    </label>
+                </div>
+
+                <div t-if="this.state.attachModal.emojiOpen" class="o_uniom_attach_emoji_bar">
+                    <button t-foreach="['😀','😂','❤️','👍','🙏','🔥','🎉','✅','👏','😍','🤝','📎','📷','🎬']"
+                            t-as="em" t-key="em" type="button" class="o_uniom_attach_emoji_btn"
+                            t-on-click="() => this.insertAttachModalEmoji(em)" t-out="em"/>
+                </div>
+
+                <footer class="o_uniom_attach_foot">
+                    <button type="button" class="btn btn-sm o_uniom_icon_btn o_uniom_attach_emoji_toggle"
+                            t-on-click="this.toggleAttachModalEmoji"
+                            t-att-title="this.labels.emoji" t-att-aria-label="this.labels.emoji">
+                        <i class="oi" data-icon="sentiment_satisfied" aria-hidden="true"/>
+                    </button>
+                    <textarea class="o_uniom_attach_caption"
+                              t-ref="this.attachCaptionRef"
+                              rows="1"
+                              dir="auto"
+                              t-att-value="this.state.attachModal.caption"
+                              t-on-input="this.onAttachCaptionInput"
+                              t-on-keydown="this.onAttachCaptionKeydown"
+                              t-att-placeholder="this.labels.addCaption"
+                              t-att-aria-label="this.labels.addCaption"/>
+                    <button type="button" class="btn btn-primary o_uniom_attach_send_btn"
+                            t-on-click="this.sendFromAttachModal"
+                            t-out="this.labels.send"/>
+                </footer>
             </div>
         </div>
         </Portal>

@@ -579,7 +579,7 @@ class UniomChat(models.Model):
             (caption or "").strip()[:1024],
             attachment=attachment,
             reply_to=reply_to_message_id,
-            message_kind=message_kind if message_kind in ("voice", "audio") else None,
+            message_kind=message_kind if message_kind in ("voice", "audio", "document") else None,
             parse_mode=parse_mode,
             entities_json=entities,
             disable_notification=bool(disable_notification),
