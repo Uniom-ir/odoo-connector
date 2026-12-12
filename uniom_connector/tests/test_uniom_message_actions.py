@@ -2,6 +2,7 @@
 # copyright and licensing details.
 """Message context-menu actions: forward, local delete and mark unread."""
 
+import json
 from unittest.mock import patch
 
 from odoo.exceptions import UserError
@@ -724,6 +725,56 @@ class TestMessageActions(UniomTestCase):
         # Recompute last message carries last_message_thumbnail for sidebar preview
         chat._recompute_last_message()
         self.assertEqual(chat.last_message_thumbnail, "data:image/jpeg;base64,/9j/4AAQ")
+
+    def test_render_html_from_entities_all_types_and_utf16(self):
+        """Entity HTML renderer handles UTF-16 emojis, nested links, quotes and code blocks."""
+        Message = self.env["uniom.message"]
+        text = "🏠 سلام HomeDesignsAI\nنقل قول\nprint(1)"
+        # 🏠 is 2 UTF-16 code units; "🏠 " = 3; "سلام" = 4; " " = 1; "HomeDesignsAI" = 13
+        entities = [
+            {"type": "bold", "offset": 3, "length": 4},
+            {
+                "type": "text_link",
+                "offset": 8,
+                "length": 13,
+                "url": "https://homedesigns.ai/ai-interior-design-free",
+            },
+            {"type": "expandable_blockquote", "offset": 22, "length": 7},
+            {"type": "pre", "offset": 30, "length": 8, "language": "python"},
+        ]
+        rendered = Message._render_html_from_entities(text, json.dumps(entities))
+        self.assertIn("🏠 <b>سلام</b> ", rendered)
+        self.assertIn(
+            '<a href="https://homedesigns.ai/ai-interior-design-free">HomeDesignsAI</a>',
+            rendered,
+        )
+        self.assertIn("<blockquote expandable>نقل قول</blockquote>", rendered)
+        self.assertIn('<pre><code class="language-python">print(1)</code></pre>', rendered)
+
+        chat = self.env["uniom.chat"].create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": "html-mode-chat",
+                "messenger_title": "HTML Mode Chat",
+                "chat_type": "private",
+            }
+        )
+        msg = Message.create(
+            {
+                "connection_id": self.connection.id,
+                "chat_id": chat.chat_id,
+                "chat_session_id": chat.id,
+                "direction": "out",
+                "state": "sent",
+                "message_kind": "text",
+                "parse_mode": "HTML",
+                "body": "<b>Hello</b>",
+            }
+        )
+        page = chat.get_thread_page(limit=10)
+        row = next(r for r in page["messages"] if r["id"] == msg.id)
+        self.assertEqual(row["parse_mode"], "HTML")
+
 
 
 

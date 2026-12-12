@@ -948,7 +948,7 @@
                                       t-out="' #' + (this.pinnedMessages.length - (this.state.pinnedIndex || 0))"/>
                             </span>
                             <span class="o_uniom_pinned_summary_text" dir="auto"
-                                  t-out="this.currentPinnedMessage.body || this.kindLabel(this.currentPinnedMessage.kind)"/>
+                                  t-out="this.stripMarkdownForPreview(this.currentPinnedMessage.body) || this.kindLabel(this.currentPinnedMessage.kind)"/>
                         </span>
                     </button>
                     <button t-if="this.pinnedMessages.length > 1" type="button"
@@ -978,7 +978,7 @@
                             type="button" class="o_uniom_pinned_item"
                             t-on-click="() => this.scrollToMessage(pinned)">
                         <span class="o_uniom_pinned_item_body" dir="auto"
-                              t-out="pinned.body || this.kindLabel(pinned.kind)"/>
+                              t-out="this.stripMarkdownForPreview(pinned.body) || this.kindLabel(pinned.kind)"/>
                         <span class="o_uniom_pinned_item_meta">
                             <span t-out="pinned.timeLabel"/>
                             <span t-if="pinned.direction === 'out'" t-out="this.labels.sentByYou"/>
@@ -1151,7 +1151,7 @@
                                             <span class="o_uniom_quote_author"
                                                   t-out="this.quoteAuthor(msg)"/>
                                             <span class="o_uniom_quote_body"
-                                                  t-out="msg.reply_to_preview || this.kindLabel(msg.kind)"/>
+                                                  t-out="this.stripMarkdownForPreview(msg.reply_to_preview) || this.kindLabel(msg.kind)"/>
                                         </div>
                                         <div t-if="msg.attachments.length" class="o_uniom_attachments">
                                             <t t-foreach="msg.attachments" t-as="att" t-key="att.id">
@@ -1430,30 +1430,94 @@
                                         <t t-if="msg.showBody">
                                             <div t-if="msg.tokens" class="o_uniom_text o_uniom_text_rich" dir="auto">
                                                 <t t-foreach="msg.tokens" t-as="token" t-key="token_index">
-                                                    <a t-if="token.url" t-att-href="token.url"
-                                                       t-att-class="'o_uniom_link ' + this.tokenClass(token)" target="_blank"
-                                                       rel="noopener noreferrer" t-out="token.text"/>
+                                                    <blockquote t-if="token.block === 'blockquote'"
+                                                                t-att-class="'o_uniom_entity_quote' + (token.expandable ? ' o_expandable' : '')"
+                                                                dir="auto">
+                                                        <span class="o_uniom_quote_glyph" aria-hidden="true">❞</span>
+                                                        <span class="o_uniom_quote_inner">
+                                                            <t t-foreach="token.children" t-as="ctok" t-key="ctok_index">
+                                                                <a t-if="ctok.url" t-att-href="ctok.url"
+                                                                   t-att-class="'o_uniom_link ' + this.tokenClass(ctok)"
+                                                                   t-on-click="(ev) => this.onRichLinkClick(ev, ctok)"
+                                                                   target="_blank" rel="noopener noreferrer">
+                                                                    <bdi t-out="ctok.text"/>
+                                                                </a>
+                                                                <button t-elif="ctok.kind === 'mention'" type="button" dir="ltr"
+                                                                        t-att-class="'o_uniom_entity_mention o_uniom_entity_action ' + this.tokenClass(ctok)"
+                                                                        t-on-click="() => this.openMention(ctok)"
+                                                                        t-out="ctok.text"/>
+                                                                <button t-elif="ctok.kind === 'hashtag'" type="button" dir="auto"
+                                                                        t-att-class="'o_uniom_entity_hashtag o_uniom_entity_action ' + this.tokenClass(ctok)"
+                                                                        t-on-click="() => this.searchHashtag(ctok)">
+                                                                    <bdi t-out="ctok.text"/>
+                                                                </button>
+                                                                <button t-elif="ctok.kind === 'bot_command'" type="button" dir="ltr"
+                                                                        t-att-class="'o_uniom_entity_mention o_uniom_entity_action ' + this.tokenClass(ctok)"
+                                                                        t-on-click="() => this.onBotCommandClick(ctok)"
+                                                                        t-out="ctok.text"/>
+                                                                <code t-elif="ctok.kind === 'code'" dir="ltr"
+                                                                      t-att-class="'o_uniom_entity_code ' + this.tokenClass(ctok)"
+                                                                      t-on-click.stop="() => this.copyCodeText(ctok.text)"
+                                                                      t-att-title="this.labels.copyText"
+                                                                      t-out="ctok.text"/>
+                                                                <span t-elif="ctok.kind === 'spoiler'"
+                                                                      t-att-class="'o_uniom_entity_spoiler ' + this.tokenClass(ctok)"
+                                                                      t-on-click.stop="this.toggleSpoiler"
+                                                                      t-out="ctok.text"/>
+                                                                <span t-else="" t-att-class="this.tokenClass(ctok)"
+                                                                      t-out="ctok.text"/>
+                                                            </t>
+                                                        </span>
+                                                        <button t-if="token.expandable" type="button"
+                                                                class="o_uniom_quote_toggle"
+                                                                t-on-click.stop="this.toggleExpandableQuote"
+                                                                aria-label="Toggle quote">
+                                                            <i class="oi" data-icon="expand_more" aria-hidden="true"/>
+                                                        </button>
+                                                    </blockquote>
+                                                    <div t-elif="token.block === 'pre'" class="o_uniom_code_block" dir="ltr">
+                                                        <div class="o_uniom_code_block_head">
+                                                            <span class="o_uniom_code_block_lang"
+                                                                  t-out="token.language || 'code'"/>
+                                                            <button type="button" class="o_uniom_code_copy_btn"
+                                                                    t-on-click.stop="() => this.copyCodeText(token.text)"
+                                                                    t-att-title="this.labels.copyText"
+                                                                    t-att-aria-label="this.labels.copyText">
+                                                                <i class="oi" data-icon="content_copy" aria-hidden="true"/>
+                                                            </button>
+                                                        </div>
+                                                        <pre class="o_uniom_entity_pre"><code t-out="token.text"/></pre>
+                                                    </div>
+                                                    <a t-elif="token.url" t-att-href="token.url"
+                                                       t-att-class="'o_uniom_link ' + this.tokenClass(token)"
+                                                       t-on-click="(ev) => this.onRichLinkClick(ev, token)"
+                                                       target="_blank" rel="noopener noreferrer">
+                                                        <bdi t-out="token.text"/>
+                                                    </a>
                                                     <button t-elif="token.kind === 'mention'"
                                                             type="button" dir="ltr"
-                                                            class="o_uniom_entity_mention o_uniom_entity_action"
+                                                            t-att-class="'o_uniom_entity_mention o_uniom_entity_action ' + this.tokenClass(token)"
                                                             t-on-click="() => this.openMention(token)"
                                                             t-out="token.text"/>
                                                     <button t-elif="token.kind === 'hashtag'" type="button" dir="auto"
-                                                            class="o_uniom_entity_hashtag o_uniom_entity_action"
+                                                            t-att-class="'o_uniom_entity_hashtag o_uniom_entity_action ' + this.tokenClass(token)"
                                                             t-on-click="() => this.searchHashtag(token)">
                                                         <bdi t-out="token.text"/>
                                                     </button>
                                                     <button t-elif="token.kind === 'bot_command'" type="button" dir="ltr"
-                                                            class="o_uniom_entity_mention o_uniom_entity_action"
+                                                            t-att-class="'o_uniom_entity_mention o_uniom_entity_action ' + this.tokenClass(token)"
                                                             t-on-click="() => this.onBotCommandClick(token)"
                                                             t-out="token.text"/>
                                                     <span t-elif="token.kind === 'spoiler'"
                                                           t-att-class="'o_uniom_entity_spoiler ' + this.tokenClass(token)"
                                                           t-on-click.stop="this.toggleSpoiler"
                                                           t-out="token.text"/>
-                                                    <code t-elif="token.kind === 'code'"
-                                                          class="o_uniom_entity_code" t-out="token.text"/>
-                                                    <pre t-elif="token.kind === 'pre'"
+                                                    <code t-elif="token.kind === 'code'" dir="ltr"
+                                                          t-att-class="'o_uniom_entity_code ' + this.tokenClass(token)"
+                                                          t-on-click.stop="() => this.copyCodeText(token.text)"
+                                                          t-att-title="this.labels.copyText"
+                                                          t-out="token.text"/>
+                                                    <pre t-elif="token.kind === 'pre'" dir="ltr"
                                                          class="o_uniom_entity_pre" t-out="token.text"/>
                                                     <span t-else="" t-att-class="this.tokenClass(token)"
                                                           t-out="token.text"/>

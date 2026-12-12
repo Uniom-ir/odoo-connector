@@ -82,6 +82,7 @@ const MESSAGE_FIELDS = [
     "forward_from_name",
     "is_pinned",
     "entities_json",
+    "parse_mode",
     "poll_question",
     "poll_options_json",
 ];
@@ -1367,6 +1368,7 @@ export class UniomChatDashboard extends Component {
                         forward_from_name: m.forward_from_name,
                         is_pinned: m.is_pinned,
                         entities_json: m.entities_json,
+                        parse_mode: m.parse_mode,
                         poll_question: m.poll_question,
                         poll_options_json: m.poll_options_json,
                         latitude: m.latitude,
@@ -3621,8 +3623,504 @@ export class UniomChatDashboard extends Component {
     }
 
     // ------------------------------------------------------------------
-    // Entity rendering (Telegram message entities)
+    // Entity & Markdown rendering (Telegram / Splus / Bale rich text)
     // ------------------------------------------------------------------
+    parseInlineMarkdownToEntities(raw) {
+        if (!raw || typeof raw !== "string") {
+            return null;
+        }
+        // Fast bail-out if no markdown syntax characters exist
+        if (!/[*_~`[|>\\]/.test(raw)) {
+            return null;
+        }
+        const safeUrl = (u) => this.safeEntityUrl(u);
+        const isAsciiWord = (ch) => !!ch && /[A-Za-z0-9]/.test(ch);
+
+        // Parse inline markdown (links, inline code, bold, italic, underline, strike, spoiler)
+        const parseInline = (src, baseOffset) => {
+            let out = "";
+            const ents = [];
+            let i = 0;
+            const n = src.length;
+
+            const findClosing = (marker, fromIdx, allowNewline = false) => {
+                const mLen = marker.length;
+                let j = fromIdx;
+                while (j <= n - mLen) {
+                    const ch = src[j];
+                    if (ch === "\\") {
+                        j += 2;
+                        continue;
+                    }
+                    if (!allowNewline && ch === "\n") {
+                        return -1;
+                    }
+                    if (allowNewline && ch === "\n" && src[j + 1] === "\n") {
+                        return -1;
+                    }
+                    if (src.slice(j, j + mLen) === marker) {
+                        // Closing marker must not be preceded by whitespace
+                        if (j > fromIdx && !/\s/.test(src[j - 1])) {
+                            return j;
+                        }
+                    }
+                    j += 1;
+                }
+                return -1;
+            };
+
+            while (i < n) {
+                const ch = src[i];
+
+                // 1. Backslash escape
+                if (ch === "\\" && i + 1 < n && /[*_~`[\]()|>\\]/.test(src[i + 1])) {
+                    out += src[i + 1];
+                    i += 2;
+                    continue;
+                }
+
+                // 2. Inline code: `...`
+                if (ch === "`" && src[i + 1] !== "`") {
+                    const close = src.indexOf("`", i + 1);
+                    if (close > i + 1 && !src.slice(i + 1, close).includes("\n")) {
+                        const codeText = src.slice(i + 1, close);
+                        const startOff = baseOffset + out.length;
+                        out += codeText;
+                        ents.push({ type: "code", offset: startOff, length: codeText.length });
+                        i = close + 1;
+                        continue;
+                    }
+                }
+
+                // 3. Markdown link: [label](url)
+                if (ch === "[") {
+                    let closeBracket = -1;
+                    let depth = 1;
+                    for (let j = i + 1; j < n; j += 1) {
+                        if (src[j] === "\\") {
+                            j += 1;
+                            continue;
+                        }
+                        if (src[j] === "\n") {
+                            break;
+                        }
+                        if (src[j] === "[") {
+                            depth += 1;
+                        } else if (src[j] === "]") {
+                            depth -= 1;
+                            if (depth === 0) {
+                                closeBracket = j;
+                                break;
+                            }
+                        }
+                    }
+                    if (closeBracket > i + 1 && src[closeBracket + 1] === "(") {
+                        let closeParen = -1;
+                        let pDepth = 1;
+                        for (let j = closeBracket + 2; j < n; j += 1) {
+                            if (src[j] === "\n" || /\s/.test(src[j])) {
+                                break;
+                            }
+                            if (src[j] === "(") {
+                                pDepth += 1;
+                            } else if (src[j] === ")") {
+                                pDepth -= 1;
+                                if (pDepth === 0) {
+                                    closeParen = j;
+                                    break;
+                                }
+                            }
+                        }
+                        if (closeParen > closeBracket + 2) {
+                            const rawUrl = src.slice(closeBracket + 2, closeParen).trim();
+                            const validUrl = safeUrl(rawUrl);
+                            if (validUrl) {
+                                const labelRaw = src.slice(i + 1, closeBracket);
+                                const startOff = baseOffset + out.length;
+                                const inner = parseInline(labelRaw, startOff);
+                                if (inner.text) {
+                                    out += inner.text;
+                                    ents.push(...inner.entities);
+                                    ents.push({
+                                        type: "text_link",
+                                        offset: startOff,
+                                        length: inner.text.length,
+                                        url: validUrl,
+                                    });
+                                    i = closeParen + 1;
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 4. Two-character delimiters: ||spoiler||, **bold**, __underline__, ~~strike~~
+                const two = src.slice(i, i + 2);
+                const twoMap = {
+                    "||": "spoiler",
+                    "**": "bold",
+                    "__": "underline",
+                    "~~": "strikethrough",
+                };
+                if (twoMap[two] && i + 2 < n && !/\s/.test(src[i + 2])) {
+                    const close = findClosing(two, i + 2, true);
+                    if (close > i + 2) {
+                        const startOff = baseOffset + out.length;
+                        const inner = parseInline(src.slice(i + 2, close), startOff);
+                        if (inner.text) {
+                            out += inner.text;
+                            ents.push(...inner.entities);
+                            ents.push({
+                                type: twoMap[two],
+                                offset: startOff,
+                                length: inner.text.length,
+                            });
+                            i = close + 2;
+                            continue;
+                        }
+                    }
+                }
+
+                // 5. Single-char *bold* (Telegram Markdown v1 / Bale / WhatsApp) & ~strike~
+                if ((ch === "*" || ch === "~") && src[i + 1] !== ch && i + 1 < n && !/\s/.test(src[i + 1])) {
+                    const prevCh = i > 0 ? src[i - 1] : "";
+                    const close = findClosing(ch, i + 1, false);
+                    if (close > i + 1) {
+                        const afterClose = close + 1 < n ? src[close + 1] : "";
+                        // Avoid math like 2*3*4 where alphanumeric chars touch both sides
+                        if (!(isAsciiWord(prevCh) && isAsciiWord(afterClose))) {
+                            const startOff = baseOffset + out.length;
+                            const inner = parseInline(src.slice(i + 1, close), startOff);
+                            if (inner.text) {
+                                out += inner.text;
+                                ents.push(...inner.entities);
+                                ents.push({
+                                    type: ch === "*" ? "bold" : "strikethrough",
+                                    offset: startOff,
+                                    length: inner.text.length,
+                                });
+                                i = close + 1;
+                                continue;
+                            }
+                        }
+                    }
+                }
+
+                // 6. Single-char _italic_ (never trigger inside snake_case_identifiers)
+                if (ch === "_" && src[i + 1] !== "_" && i + 1 < n && !/\s/.test(src[i + 1])) {
+                    const prevCh = i > 0 ? src[i - 1] : "";
+                    if (!isAsciiWord(prevCh) && prevCh !== "_") {
+                        let searchFrom = i + 1;
+                        let close = -1;
+                        while (searchFrom < n) {
+                            const cand = findClosing("_", searchFrom, false);
+                            if (cand < 0) {
+                                break;
+                            }
+                            const afterClose = cand + 1 < n ? src[cand + 1] : "";
+                            if (!isAsciiWord(afterClose) && afterClose !== "_") {
+                                close = cand;
+                                break;
+                            }
+                            searchFrom = cand + 1;
+                        }
+                        if (close > i + 1) {
+                            const startOff = baseOffset + out.length;
+                            const inner = parseInline(src.slice(i + 1, close), startOff);
+                            if (inner.text) {
+                                out += inner.text;
+                                ents.push(...inner.entities);
+                                ents.push({
+                                    type: "italic",
+                                    offset: startOff,
+                                    length: inner.text.length,
+                                });
+                                i = close + 1;
+                                continue;
+                            }
+                        }
+                    }
+                }
+
+                out += ch;
+                i += 1;
+            }
+            return { text: out, entities: ents };
+        };
+
+        // Block-level pass: fenced ```code``` blocks and > blockquotes
+        const lines = raw.split("\n");
+        let outText = "";
+        const allEntities = [];
+        let li = 0;
+
+        const appendLineSep = () => {
+            if (outText.length > 0) {
+                outText += "\n";
+            }
+        };
+
+        while (li < lines.length) {
+            const line = lines[li];
+            const fenceMatch = line.match(/^```([a-zA-Z0-9_+#.-]*)\s*$/);
+            if (fenceMatch) {
+                let endFence = -1;
+                for (let j = li + 1; j < lines.length; j += 1) {
+                    if (/^```\s*$/.test(lines[j])) {
+                        endFence = j;
+                        break;
+                    }
+                }
+                if (endFence > li) {
+                    appendLineSep();
+                    const codeBody = lines.slice(li + 1, endFence).join("\n");
+                    const startOff = outText.length;
+                    outText += codeBody;
+                    if (codeBody.length > 0) {
+                        allEntities.push({
+                            type: "pre",
+                            offset: startOff,
+                            length: codeBody.length,
+                            language: fenceMatch[1] || "",
+                        });
+                    }
+                    li = endFence + 1;
+                    continue;
+                }
+            }
+
+            // Consecutive > quote lines
+            if (/^>\s?/.test(line)) {
+                const quoteLines = [];
+                let expandable = false;
+                while (li < lines.length && /^>\s?/.test(lines[li])) {
+                    if (lines[li].startsWith(">>")) {
+                        expandable = true;
+                        quoteLines.push(lines[li].replace(/^>>\s?/, ""));
+                    } else {
+                        quoteLines.push(lines[li].replace(/^>\s?/, ""));
+                    }
+                    li += 1;
+                }
+                appendLineSep();
+                const startOff = outText.length;
+                const parsedQuote = parseInline(quoteLines.join("\n"), startOff);
+                outText += parsedQuote.text;
+                allEntities.push(...parsedQuote.entities);
+                if (parsedQuote.text.length > 0) {
+                    allEntities.push({
+                        type: expandable ? "expandable_blockquote" : "blockquote",
+                        offset: startOff,
+                        length: parsedQuote.text.length,
+                    });
+                }
+                continue;
+            }
+
+            appendLineSep();
+            const startOff = outText.length;
+            const parsedLine = parseInline(line, startOff);
+            outText += parsedLine.text;
+            allEntities.push(...parsedLine.entities);
+            li += 1;
+        }
+
+        if (!allEntities.length) {
+            return null;
+        }
+        return { text: outText, entities: allEntities };
+    }
+
+    parseTelegramHtmlToEntities(raw) {
+        if (!raw || typeof raw !== "string" || !raw.includes("<")) {
+            return null;
+        }
+        if (typeof DOMParser === "undefined") {
+            return null;
+        }
+        let doc;
+        try {
+            doc = new DOMParser().parseFromString(raw, "text/html");
+        } catch {
+            return null;
+        }
+        if (!doc || !doc.body) {
+            return null;
+        }
+        let out = "";
+        const entities = [];
+        const walk = (node) => {
+            if (!node) {
+                return;
+            }
+            if (node.nodeType === 3) {
+                out += node.nodeValue || "";
+                return;
+            }
+            if (node.nodeType !== 1) {
+                return;
+            }
+            const tag = (node.tagName || "").toLowerCase();
+            if (tag === "br") {
+                out += "\n";
+                return;
+            }
+            const start = out.length;
+            for (const child of node.childNodes) {
+                walk(child);
+            }
+            const length = out.length - start;
+            if (length <= 0) {
+                return;
+            }
+            if (tag === "b" || tag === "strong") {
+                entities.push({ type: "bold", offset: start, length });
+            } else if (tag === "i" || tag === "em") {
+                entities.push({ type: "italic", offset: start, length });
+            } else if (tag === "u" || tag === "ins") {
+                entities.push({ type: "underline", offset: start, length });
+            } else if (tag === "s" || tag === "strike" || tag === "del") {
+                entities.push({ type: "strikethrough", offset: start, length });
+            } else if (tag === "code") {
+                const parentTag = (node.parentElement && node.parentElement.tagName || "").toLowerCase();
+                if (parentTag !== "pre") {
+                    entities.push({ type: "code", offset: start, length });
+                }
+            } else if (tag === "pre") {
+                const codeChild = node.querySelector && node.querySelector("code");
+                const cls = (codeChild && codeChild.className) || "";
+                const langMatch = cls.match(/language-([a-zA-Z0-9_+#.-]+)/);
+                entities.push({
+                    type: "pre",
+                    offset: start,
+                    length,
+                    language: langMatch ? langMatch[1] : "",
+                });
+            } else if (tag === "blockquote") {
+                const expandable = node.hasAttribute && node.hasAttribute("expandable");
+                entities.push({
+                    type: expandable ? "expandable_blockquote" : "blockquote",
+                    offset: start,
+                    length,
+                });
+            } else if (
+                tag === "tg-spoiler" ||
+                (tag === "span" && (node.className || "").includes("tg-spoiler"))
+            ) {
+                entities.push({ type: "spoiler", offset: start, length });
+            } else if (tag === "a") {
+                const href = this.safeEntityUrl(node.getAttribute("href") || "");
+                if (href) {
+                    entities.push({ type: "text_link", offset: start, length, url: href });
+                }
+            }
+        };
+        walk(doc.body);
+        if (!entities.length) {
+            return null;
+        }
+        return { text: out, entities };
+    }
+
+    stripMarkdownForPreview(text) {
+        if (!text || typeof text !== "string") {
+            return text || "";
+        }
+        let result = text;
+        // Strip Telegram HTML tags if present in preview
+        if (/<\/?(?:b|strong|i|em|u|ins|s|strike|del|code|pre|a|blockquote|tg-spoiler)\b/i.test(result)) {
+            const parsedHtml = this.parseTelegramHtmlToEntities(result);
+            if (parsedHtml && parsedHtml.text) {
+                result = parsedHtml.text;
+            }
+        }
+        const parsed = this.parseInlineMarkdownToEntities(result);
+        if (parsed && parsed.text) {
+            result = parsed.text;
+        }
+        // Clean truncated previews where closing marker or link URL was cut off at ~60 chars
+        result = result
+            .replace(/\[([^\]\n]{1,80})\]\((?:https?:\/\/|tg:\/\/|mailto:|tel:)[^\s)]*$/i, "$1")
+            .replace(/^(\*\*|\*|__|~~|~|\|\||`)(?=\S)/, "")
+            .replace(/(\*\*|\*|__|~~|~|\|\||`)$/, "");
+        return result;
+    }
+
+    groupRichTokens(flatTokens) {
+        if (!flatTokens || !flatTokens.length) {
+            return flatTokens;
+        }
+        const grouped = [];
+        let i = 0;
+        while (i < flatTokens.length) {
+            const tok = flatTokens[i];
+            if (tok.preId !== undefined && tok.preId !== null) {
+                const pid = tok.preId;
+                const lang = tok.language || "";
+                let codeText = "";
+                while (i < flatTokens.length && flatTokens[i].preId === pid) {
+                    codeText += flatTokens[i].text;
+                    i += 1;
+                }
+                grouped.push({
+                    block: "pre",
+                    language: lang,
+                    text: codeText,
+                    kind: "pre",
+                    kinds: ["pre"],
+                    url: "",
+                });
+                // Consume a single separating newline immediately after a block element
+                if (i < flatTokens.length && !flatTokens[i].block && flatTokens[i].text === "\n") {
+                    i += 1;
+                } else if (i < flatTokens.length && !flatTokens[i].block && flatTokens[i].text.startsWith("\n")) {
+                    flatTokens[i] = { ...flatTokens[i], text: flatTokens[i].text.slice(1) };
+                }
+                continue;
+            }
+            if (tok.quoteId !== undefined && tok.quoteId !== null) {
+                const qid = tok.quoteId;
+                const expandable = Boolean(tok.quoteExpandable);
+                const children = [];
+                while (i < flatTokens.length && flatTokens[i].quoteId === qid) {
+                    const child = flatTokens[i];
+                    const cleanKinds = (child.kinds || []).filter(
+                        (k) => k !== "blockquote" && k !== "expandable_blockquote"
+                    );
+                    const cleanKind =
+                        child.kind === "blockquote" || child.kind === "expandable_blockquote"
+                            ? cleanKinds[0] || ""
+                            : child.kind;
+                    children.push({
+                        ...child,
+                        kind: cleanKind,
+                        kinds: cleanKinds,
+                    });
+                    i += 1;
+                }
+                grouped.push({
+                    block: "blockquote",
+                    expandable,
+                    children,
+                    text: "",
+                    kind: expandable ? "expandable_blockquote" : "blockquote",
+                    kinds: [expandable ? "expandable_blockquote" : "blockquote"],
+                    url: "",
+                });
+                if (i < flatTokens.length && !flatTokens[i].block && flatTokens[i].text === "\n") {
+                    i += 1;
+                } else if (i < flatTokens.length && !flatTokens[i].block && flatTokens[i].text.startsWith("\n")) {
+                    flatTokens[i] = { ...flatTokens[i], text: flatTokens[i].text.slice(1) };
+                }
+                continue;
+            }
+            grouped.push(tok);
+            i += 1;
+        }
+        return grouped;
+    }
+
     messageTokens(message) {
         let entities = null;
         try {
@@ -3630,12 +4128,53 @@ export class UniomChatDashboard extends Component {
         } catch {
             entities = null;
         }
-        const body = message.body || "";
+        let body = message.body || "";
         if (!body) {
             return null;
         }
-        if (!Array.isArray(entities) || !entities.length) {
-            return this.autoLinkifyText(body);
+        // Platform-agnostic formatting fallback:
+        // 1. HTML templates/messages (parse_mode === 'HTML') when no entities_json exists.
+        // 2. Inline Telegram/Bale/WhatsApp Markdown (*bold*, [Label](url), `code`, etc.)
+        //    whenever no explicit formatting entities were supplied by the gateway.
+        const richFormattingTypes = new Set([
+            "bold",
+            "italic",
+            "underline",
+            "strikethrough",
+            "code",
+            "pre",
+            "spoiler",
+            "blockquote",
+            "expandable_blockquote",
+            "text_link",
+        ]);
+        const hasExplicitFormatting =
+            Array.isArray(entities) &&
+            entities.some((e) => e && richFormattingTypes.has(e.type));
+
+        if (!hasExplicitFormatting) {
+            let parsedFromHtml = false;
+            if (
+                (!Array.isArray(entities) || !entities.length) &&
+                message.parse_mode === "HTML" &&
+                body.includes("<")
+            ) {
+                const htmlParsed = this.parseTelegramHtmlToEntities(body);
+                if (htmlParsed) {
+                    body = htmlParsed.text;
+                    entities = htmlParsed.entities;
+                    parsedFromHtml = true;
+                }
+            }
+            if (!parsedFromHtml) {
+                const md = this.parseInlineMarkdownToEntities(body);
+                if (md) {
+                    body = md.text;
+                    entities = md.entities;
+                } else if (!Array.isArray(entities) || !entities.length) {
+                    return this.autoLinkifyText(body);
+                }
+            }
         }
         // Interval-splitting supports nested/overlapping Telegram entities (e.g. bold + text_link)
         const valid = entities
@@ -3646,11 +4185,14 @@ export class UniomChatDashboard extends Component {
                     Number.isInteger(entity.length) &&
                     entity.length > 0
             )
-            .map((entity) => ({
+            .map((entity, idx) => ({
+                idx,
                 start: Math.max(0, Math.min(entity.offset, body.length)),
                 end: Math.max(0, Math.min(entity.offset + entity.length, body.length)),
                 type: entity.type || "",
                 url: entity.url || "",
+                language: entity.language || "",
+                user: entity.user || null,
             }))
             .filter((entity) => entity.end > entity.start);
         if (!valid.length) {
@@ -3662,7 +4204,7 @@ export class UniomChatDashboard extends Component {
             pointSet.add(entity.end);
         }
         const points = [...pointSet].sort((a, b) => a - b);
-        const tokens = [];
+        const flatTokens = [];
         for (let i = 0; i < points.length - 1; i += 1) {
             const start = points[i];
             const end = points[i + 1];
@@ -3672,74 +4214,171 @@ export class UniomChatDashboard extends Component {
             const text = body.slice(start, end);
             const active = valid.filter((e) => e.start <= start && e.end >= end);
             if (!active.length) {
-                tokens.push(...(this.autoLinkifyText(text) || [{ text, kind: "", kinds: [], url: "" }]));
+                flatTokens.push(
+                    ...(this.autoLinkifyText(text) || [{ block: "", text, kind: "", kinds: [], url: "" }])
+                );
                 continue;
             }
             const kinds = [...new Set(active.map((e) => e.type).filter(Boolean))];
             let url = "";
             let primaryKind = kinds[0] || "";
+            let preId = null;
+            let language = "";
+            let quoteId = null;
+            let quoteExpandable = false;
+            let mentionUsername = "";
+
+            for (const e of active) {
+                if (e.type === "pre") {
+                    preId = e.idx;
+                    language = e.language || language;
+                    primaryKind = "pre";
+                } else if (e.type === "blockquote" || e.type === "expandable_blockquote") {
+                    quoteId = e.idx;
+                    if (e.type === "expandable_blockquote") {
+                        quoteExpandable = true;
+                    }
+                }
+            }
             for (const e of active) {
                 if (e.type === "text_link" && e.url) {
                     url = this.safeEntityUrl(e.url);
                     primaryKind = "text_link";
                 } else if (e.type === "url" && !url) {
-                    url = this.safeEntityUrl(body.slice(e.start, e.end));
+                    const rawUrl = body.slice(e.start, e.end).trim();
+                    url = this.safeEntityUrl(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
                     primaryKind = "url";
                 } else if (e.type === "email" && !url) {
-                    url = `mailto:${body.slice(e.start, e.end)}`;
+                    url = `mailto:${body.slice(e.start, e.end).trim()}`;
                     primaryKind = "email";
                 } else if (e.type === "phone_number" && !url) {
                     url = `tel:${body.slice(e.start, e.end).replace(/[^\d+]/g, "")}`;
                     primaryKind = "phone_number";
-                } else if (["mention", "hashtag", "bot_command", "spoiler", "code", "pre"].includes(e.type)) {
+                } else if (e.type === "text_mention" && e.user && e.user.username) {
+                    mentionUsername = e.user.username;
+                    primaryKind = "mention";
+                } else if (
+                    ["mention", "hashtag", "cashtag", "bot_command", "spoiler", "code", "pre"].includes(
+                        e.type
+                    ) &&
+                    !url
+                ) {
                     primaryKind = e.type;
                 }
             }
-            tokens.push({
+
+            // If this span is purely stylistic (bold/italic/underline/strike/blockquote/spoiler)
+            // without an explicit link/code/mention entity, auto-linkify URLs, @mentions, #hashtags inside it!
+            const hasExplicitInteractive =
+                Boolean(url) ||
+                kinds.some((k) =>
+                    ["code", "pre", "mention", "text_mention", "hashtag", "cashtag", "bot_command"].includes(k)
+                );
+            if (!hasExplicitInteractive) {
+                const subTokens = this.autoLinkifyText(text);
+                if (subTokens && subTokens.length) {
+                    for (const sub of subTokens) {
+                        const mergedKinds = [...new Set([...kinds, ...(sub.kind ? [sub.kind] : [])])];
+                        let subPrimary = sub.kind || primaryKind;
+                        if (kinds.includes("spoiler") && !sub.url) {
+                            subPrimary = "spoiler";
+                        }
+                        flatTokens.push({
+                            block: "",
+                            text: sub.text,
+                            kind: subPrimary,
+                            kinds: mergedKinds,
+                            url: sub.url || "",
+                            preId,
+                            language,
+                            quoteId,
+                            quoteExpandable,
+                        });
+                    }
+                    continue;
+                }
+            }
+
+            flatTokens.push({
+                block: "",
                 text,
                 kind: primaryKind,
                 kinds,
                 url,
+                preId,
+                language,
+                quoteId,
+                quoteExpandable,
+                mentionUsername,
             });
         }
-        return tokens.length ? tokens : null;
+        const grouped = this.groupRichTokens(flatTokens);
+        return grouped && grouped.length ? grouped : null;
     }
 
     autoLinkifyText(text) {
         if (!text) {
             return null;
         }
-        // Match URLs, emails, @mentions, #hashtags, /bot_commands in plain text
+        // Match URLs, case-insensitive bare domains (Rubika.ir/..., t.me/..., www....), emails,
+        // phone numbers, @mentions, #hashtags, /bot_commands (platform-agnostic)
         const regex =
-            /(https?:\/\/[^\s<>"']+|mailto:[^\s<>"']+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|(?<![\w@])@[a-zA-Z][a-zA-Z0-9_]{2,}|(?<![\w#])#[\p{L}\p{N}_]+|(?<![\w/])\/[a-zA-Z][a-zA-Z0-9_]{1,31}(?:@[a-zA-Z0-9_]+)?)/gu;
+            /(https?:\/\/[^\s<>"']+|mailto:[^\s<>"']+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|(?<![\w/.@])(?:www\.[a-z0-9-]+(?:\.[a-z0-9-]+)+|(?:[a-z0-9-]+\.)+(?:ir|com|org|net|io|ai|me|co|app|dev)\/)[^\s<>"']*|(?<![\w@])@[a-zA-Z][a-zA-Z0-9_]{2,}|(?<![\w#])#[\p{L}\p{N}_]+|(?<![\w/])\/[a-zA-Z][a-zA-Z0-9_]{1,31}(?:@[a-zA-Z0-9_]+)?|(?<![\d+])\+\d{8,15}(?!\d))/giu;
         const tokens = [];
         let lastIndex = 0;
         let match;
         while ((match = regex.exec(text)) !== null) {
             const start = match.index;
             if (start > lastIndex) {
-                tokens.push({ text: text.slice(lastIndex, start), kind: "", url: "" });
+                tokens.push({ block: "", text: text.slice(lastIndex, start), kind: "", kinds: [], url: "" });
             }
             const raw = match[0];
             if (/^https?:\/\//i.test(raw)) {
                 const trimmed = raw.replace(/[.,;:!?)]+$/, "");
                 const trail = raw.slice(trimmed.length);
-                tokens.push({ text: trimmed, kind: "url", url: this.safeEntityUrl(trimmed) });
+                tokens.push({
+                    block: "",
+                    text: trimmed,
+                    kind: "url",
+                    kinds: ["url"],
+                    url: this.safeEntityUrl(trimmed),
+                });
                 if (trail) {
-                    tokens.push({ text: trail, kind: "", url: "" });
+                    tokens.push({ block: "", text: trail, kind: "", kinds: [], url: "" });
                 }
             } else if (raw.startsWith("mailto:")) {
-                tokens.push({ text: raw, kind: "email", url: raw });
+                tokens.push({ block: "", text: raw, kind: "email", kinds: ["email"], url: raw });
             } else if (raw.includes("@") && !raw.startsWith("@") && !raw.startsWith("/")) {
-                tokens.push({ text: raw, kind: "email", url: `mailto:${raw}` });
+                tokens.push({ block: "", text: raw, kind: "email", kinds: ["email"], url: `mailto:${raw}` });
             } else if (raw.startsWith("@")) {
-                tokens.push({ text: raw, kind: "mention", url: "" });
+                tokens.push({ block: "", text: raw, kind: "mention", kinds: ["mention"], url: "" });
             } else if (raw.startsWith("#")) {
-                tokens.push({ text: raw, kind: "hashtag", url: "" });
+                tokens.push({ block: "", text: raw, kind: "hashtag", kinds: ["hashtag"], url: "" });
             } else if (raw.startsWith("/")) {
-                tokens.push({ text: raw, kind: "bot_command", url: "" });
+                tokens.push({ block: "", text: raw, kind: "bot_command", kinds: ["bot_command"], url: "" });
+            } else if (raw.startsWith("+")) {
+                tokens.push({
+                    block: "",
+                    text: raw,
+                    kind: "phone_number",
+                    kinds: ["phone_number"],
+                    url: `tel:${raw.replace(/[^\d+]/g, "")}`,
+                });
+            } else if (/^(?:www\.|[a-z0-9-]+\.)/i.test(raw)) {
+                const trimmed = raw.replace(/[.,;:!?)]+$/, "");
+                const trail = raw.slice(trimmed.length);
+                tokens.push({
+                    block: "",
+                    text: trimmed,
+                    kind: "url",
+                    kinds: ["url"],
+                    url: this.safeEntityUrl(`https://${trimmed}`),
+                });
+                if (trail) {
+                    tokens.push({ block: "", text: trail, kind: "", kinds: [], url: "" });
+                }
             } else {
-                tokens.push({ text: raw, kind: "", url: "" });
+                tokens.push({ block: "", text: raw, kind: "", kinds: [], url: "" });
             }
             lastIndex = start + raw.length;
         }
@@ -3747,9 +4386,39 @@ export class UniomChatDashboard extends Component {
             return null;
         }
         if (lastIndex < text.length) {
-            tokens.push({ text: text.slice(lastIndex), kind: "", url: "" });
+            tokens.push({ block: "", text: text.slice(lastIndex), kind: "", kinds: [], url: "" });
         }
         return tokens;
+    }
+
+    async copyCodeText(text) {
+        const value = String(text || "");
+        if (!value) {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(value);
+        } catch {
+            const area = document.createElement("textarea");
+            area.value = value;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            try {
+                document.execCommand("copy");
+            } finally {
+                area.remove();
+            }
+        }
+        this.notificationService.add(this.labels.copiedToClipboard, { type: "info" });
+    }
+
+    toggleExpandableQuote(ev) {
+        const quote = ev.currentTarget && ev.currentTarget.closest(".o_uniom_entity_quote");
+        if (quote) {
+            quote.classList.toggle("o_expanded");
+        }
     }
 
     onBotCommandClick(token) {
@@ -3764,6 +4433,17 @@ export class UniomChatDashboard extends Component {
 
     toggleSpoiler(ev) {
         ev.currentTarget.classList.toggle("o_revealed");
+    }
+
+    onRichLinkClick(ev, token) {
+        if (token && token.kinds && token.kinds.includes("spoiler")) {
+            const el = ev.currentTarget;
+            if (el && !el.classList.contains("o_revealed")) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                el.classList.add("o_revealed");
+            }
+        }
     }
 
     isServiceMessage(msg) {
@@ -3789,7 +4469,11 @@ export class UniomChatDashboard extends Component {
     }
 
     async openMention(token) {
-        const username = String(token.text || "").replace(/^@/, "").trim();
+        const username = String(
+            (token && (token.mentionUsername || token.text)) || ""
+        )
+            .replace(/^@/, "")
+            .trim();
         if (!username) {
             return;
         }
@@ -5731,7 +6415,7 @@ export class UniomChatDashboard extends Component {
         this.clearComposer();
         let pending = null;
         if (body) {
-            pending = this.makePendingMessage(body);
+            pending = this.makePendingMessage(body, entities);
             this.state.messages = this.applyDayDividers([...this.state.messages, pending]);
             this.state.lastDirectionByChat[chatId] = "out";
             await this.nextFrame();
@@ -6054,14 +6738,16 @@ export class UniomChatDashboard extends Component {
             .replace(/\s+([aApP])$/, " $1");
     }
 
-    makePendingMessage(body) {
+    makePendingMessage(body, entities = null) {
         const now = DateTime.local();
-        return {
+        const entities_json = entities && entities.length ? JSON.stringify(entities) : "";
+        const msg = {
             id: `pending-${++this._pendingSeq}`,
             optimistic: true,
             justAdded: true,
             direction: "out",
             body,
+            entities_json,
             showBody: Boolean(body),
             kind: "text",
             message_kind: "text",
@@ -6074,6 +6760,8 @@ export class UniomChatDashboard extends Component {
             showDay: false,
             error_message: "",
         };
+        msg.tokens = msg.showBody ? this.messageTokens(msg) : null;
+        return msg;
     }
 
     makePendingMediaMessage(item, caption, shouldCompress) {
@@ -6121,7 +6809,7 @@ export class UniomChatDashboard extends Component {
             direction: "out",
             body: caption || "",
             showBody: Boolean(caption),
-            tokens: caption ? this.autoLinkifyText(caption) : null,
+            tokens: caption ? this.messageTokens({ body: caption, entities_json: "" }) : null,
             kind,
             message_kind: kind,
             state: "outgoing",
@@ -7726,7 +8414,9 @@ export class UniomChatDashboard extends Component {
 
     async copyMessage() {
         const menu = this.state.menu;
-        const text = ((menu && menu.message && menu.message.body) || "").trim();
+        const msg = menu && menu.message;
+        const rawText = ((msg && msg.body) || "").trim();
+        const text = msg && !msg.entities_json ? this.stripMarkdownForPreview(rawText) : rawText;
         this.closeMessageMenu();
         if (!text) {
             return;
@@ -9457,14 +10147,15 @@ export class UniomChatDashboard extends Component {
             return "";
         }
         const kind = chat.last_message_kind;
+        const clean = this.stripMarkdownForPreview(chat.last_message_preview || "");
         if (
             ["photo", "video", "document", "location", "contact", "poll", "sticker", "voice", "audio"].includes(
                 kind
             )
         ) {
-            return chat.last_message_preview || this.kindLabel(kind);
+            return clean || this.kindLabel(kind);
         }
-        return chat.last_message_preview || "";
+        return clean;
     }
 
     onThumbError(chatId) {

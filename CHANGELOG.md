@@ -1,5 +1,9 @@
 # Changelog
 
+## 20.0.1.2.30 (2026-12-12)
+
+* Platform-Agnostic Rich Text, Entities & Inline Markdown Rendering: upgraded the chat message renderer to display all Telegram-style entities (`bold`, `italic`, `underline`, `strikethrough`, `text_link`, `url`, `email`, `phone_number`, `mention`, `text_mention`, `hashtag`, `cashtag`, `bot_command`, `code`, `pre`, `spoiler`, `blockquote`, `expandable_blockquote`) uniformly across every connected messenger platform; added a platform-agnostic inline Markdown parser (`*bold*`, `**bold**`, `_italic_`, `__underline__`, `~strike~`, `~~strike~~`, `||spoiler||`, `` `code` ``, fenced code blocks, `[Label](url)` links, `> quotes`) for messages without `entities_json`, plus an XSS-safe HTML parser for `parse_mode="HTML"` template messages, case-insensitive bare domain & phone auto-linking, unified block-level `blockquote` & expandable quote boxes, code blocks with language header and one-click copy, RTL-isolated `<bdi>` links, and clean Markdown/HTML stripping in sidebar, pinned, and reply previews.
+
 ## 20.0.1.2.29 (2026-12-12)
 
 * Visual Polish across Sidebar & Message Cards: fixed active chat-row sender prefix contrast on `.o_active` selection (white text & media icon on blue highlight), tightened folder tab pill spacing so all four folder tabs fit inside the sidebar with zero edge clipping, removed stray purple left border on Contact / Location / Poll bubble cards, and rounded the multi-connection selector into a clean pill chip.

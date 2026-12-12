@@ -7163,6 +7163,288 @@
         font-size: 0.9rem;
         opacity: 0.85;
     }
+
+    // ------------------------------------------------------------------
+    // Telegram-grade Rich Text Entities (blockquote, pre, code, spoiler, links)
+    // ------------------------------------------------------------------
+    .o_uniom_text_rich {
+        .o_uniom_link {
+            unicode-bidi: isolate;
+            color: var(--sp-primary);
+            text-decoration: none;
+
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+
+        .o_uniom_entity_bold {
+            font-weight: 700;
+        }
+
+        .o_uniom_entity_italic {
+            font-style: italic;
+        }
+
+        .o_uniom_entity_underline {
+            text-decoration: underline;
+        }
+
+        .o_uniom_entity_strike {
+            text-decoration: line-through;
+        }
+
+        // Inline monospace code (click-to-copy)
+        .o_uniom_entity_code {
+            display: inline;
+            unicode-bidi: isolate;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+            font-size: 0.87em;
+            padding: 0.08rem 0.34rem;
+            border-radius: 0.3rem;
+            background: rgba(51, 144, 236, 0.1);
+            color: #1c5ea8;
+            cursor: pointer;
+            transition: background-color 140ms ease;
+
+            &:hover {
+                background: rgba(51, 144, 236, 0.18);
+            }
+        }
+
+        // Telegram-style code block with language header & copy button
+        .o_uniom_code_block {
+            display: block;
+            margin: 0.35rem 0;
+            border-radius: 0.55rem;
+            overflow: hidden;
+            border: 1px solid rgba(51, 144, 236, 0.2);
+            background: rgba(0, 0, 0, 0.04);
+            text-align: left;
+            direction: ltr;
+        }
+
+        .o_uniom_code_block_head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.22rem 0.55rem;
+            background: rgba(51, 144, 236, 0.12);
+            border-bottom: 1px solid rgba(51, 144, 236, 0.15);
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #2b72b8;
+            user-select: none;
+        }
+
+        .o_uniom_code_block_lang {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            text-transform: lowercase;
+            letter-spacing: 0.02em;
+        }
+
+        .o_uniom_code_copy_btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            inline-size: 1.5rem;
+            block-size: 1.5rem;
+            padding: 0;
+            border: 0;
+            border-radius: 0.35rem;
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+
+            &:hover {
+                background: rgba(51, 144, 236, 0.16);
+            }
+
+            .oi {
+                font-size: 0.9rem;
+            }
+        }
+
+        .o_uniom_code_block .o_uniom_entity_pre {
+            margin: 0;
+            padding: 0.5rem 0.65rem;
+            border-radius: 0;
+            background: transparent;
+            color: inherit;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.84em;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-break: break-word;
+            overflow-x: auto;
+        }
+
+        // Telegram-style blockquote & expandable_blockquote
+        .o_uniom_entity_quote {
+            position: relative;
+            display: block;
+            margin: 0.35rem 0;
+            padding: 0.4rem 0.7rem;
+            padding-inline-end: 1.6rem;
+            border-radius: 0.45rem;
+            border-inline-start: 3px solid var(--sp-primary);
+            background: rgba(51, 144, 236, 0.09);
+            color: inherit;
+            font-size: 0.94em;
+            line-height: 1.48;
+        }
+
+        .o_uniom_quote_glyph {
+            position: absolute;
+            inset-block-start: 0.2rem;
+            inset-inline-end: 0.45rem;
+            font-size: 0.95rem;
+            line-height: 1;
+            color: var(--sp-primary);
+            opacity: 0.65;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .o_uniom_quote_inner {
+            display: block;
+        }
+
+        .o_uniom_entity_quote.o_expandable {
+            padding-block-end: 1.4rem;
+
+            .o_uniom_quote_inner {
+                display: -webkit-box;
+                -webkit-line-clamp: 3;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+
+            &.o_expanded .o_uniom_quote_inner {
+                display: block;
+                -webkit-line-clamp: unset;
+                overflow: visible;
+            }
+        }
+
+        .o_uniom_quote_toggle {
+            position: absolute;
+            inset-block-end: 0.15rem;
+            inset-inline-end: 0.35rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            inline-size: 1.35rem;
+            block-size: 1.35rem;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(51, 144, 236, 0.14);
+            color: var(--sp-primary);
+            cursor: pointer;
+            transition: transform 180ms ease;
+
+            .oi {
+                font-size: 1rem;
+            }
+        }
+
+        .o_uniom_entity_quote.o_expandable.o_expanded .o_uniom_quote_toggle {
+            transform: rotate(180deg);
+        }
+
+        // Telegram-style spoiler pill (supports links/bold inside)
+        .o_uniom_entity_spoiler {
+            display: inline;
+            padding: 0 0.25rem;
+            border-radius: 0.25rem;
+            background: repeating-linear-gradient(
+                125deg,
+                rgba(112, 117, 121, 0.48) 0 4px,
+                rgba(145, 152, 158, 0.62) 4px 8px
+            );
+            color: transparent !important;
+            text-decoration: none !important;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 180ms ease, color 180ms ease;
+
+            &:hover {
+                background: repeating-linear-gradient(
+                    125deg,
+                    rgba(112, 117, 121, 0.58) 0 4px,
+                    rgba(145, 152, 158, 0.72) 4px 8px
+                );
+            }
+
+            &.o_revealed {
+                background: transparent !important;
+                color: inherit !important;
+                user-select: text;
+            }
+
+            &.o_uniom_link.o_revealed {
+                color: var(--sp-primary) !important;
+            }
+        }
+    }
+
+    // Outgoing bubble green tint for quotes & code
+    .o_uniom_bubble_out .o_uniom_text_rich {
+        .o_uniom_entity_quote {
+            border-inline-start-color: #4fae4e;
+            background: rgba(79, 174, 78, 0.12);
+        }
+
+        .o_uniom_quote_glyph,
+        .o_uniom_quote_toggle {
+            color: #4fae4e;
+        }
+
+        .o_uniom_entity_code {
+            background: rgba(79, 174, 78, 0.14);
+            color: #256f2a;
+        }
+
+        .o_uniom_code_block {
+            border-color: rgba(79, 174, 78, 0.24);
+        }
+
+        .o_uniom_code_block_head {
+            background: rgba(79, 174, 78, 0.14);
+            border-bottom-color: rgba(79, 174, 78, 0.18);
+            color: #256f2a;
+        }
+    }
+
+    // Dark theme rich entities
+    &.o_uniom_theme_dark .o_uniom_text_rich {
+        .o_uniom_entity_code {
+            background: rgba(135, 116, 225, 0.2);
+            color: #c7bfff;
+        }
+
+        .o_uniom_code_block {
+            border-color: rgba(255, 255, 255, 0.14);
+            background: rgba(0, 0, 0, 0.28);
+        }
+
+        .o_uniom_code_block_head {
+            background: rgba(255, 255, 255, 0.08);
+            border-bottom-color: rgba(255, 255, 255, 0.1);
+            color: #c7bfff;
+        }
+
+        .o_uniom_entity_quote {
+            background: rgba(135, 116, 225, 0.16);
+            border-inline-start-color: #8774e1;
+        }
+
+        .o_uniom_quote_glyph,
+        .o_uniom_quote_toggle {
+            color: #a99bf0;
+        }
+    }
 }
 
 // ------------------------------------------------------------------

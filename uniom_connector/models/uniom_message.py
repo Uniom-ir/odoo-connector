@@ -362,9 +362,9 @@ class UniomMessage(models.Model):
             "underline": ("<u>", "</u>"),
             "strikethrough": ("<s>", "</s>"),
             "code": ("<code>", "</code>"),
-            "pre": ("<pre>", "</pre>"),
             "spoiler": ('<span class="tg-spoiler">', "</span>"),
             "blockquote": ("<blockquote>", "</blockquote>"),
+            "expandable_blockquote": ("<blockquote expandable>", "</blockquote>"),
         }
         parts = []
         for i in range(len(boundaries) - 1):
@@ -383,6 +383,13 @@ class UniomMessage(models.Model):
                 if etype in tag_map:
                     o_tag, c_tag = tag_map[etype]
                     chunk = f"{o_tag}{chunk}{c_tag}"
+                elif etype == "pre":
+                    lang = ent.get("language")
+                    if lang:
+                        safe_lang = html_lib.escape(str(lang), quote=True)
+                        chunk = f'<pre><code class="language-{safe_lang}">{chunk}</code></pre>'
+                    else:
+                        chunk = f"<pre>{chunk}</pre>"
                 elif etype == "text_link" and ent.get("url"):
                     safe_url = html_lib.escape(str(ent["url"]), quote=True)
                     chunk = f'<a href="{safe_url}">{chunk}</a>'

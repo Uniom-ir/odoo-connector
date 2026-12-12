@@ -1737,6 +1737,7 @@ class UniomChat(models.Model):
         "is_pinned",
         "pinned_at",
         "entities_json",
+        "parse_mode",
         "poll_question",
         "poll_options_json",
         "latitude",
