@@ -505,6 +505,7 @@ export class UniomChatDashboard extends Component {
         this.topSentinelRef = signal.ref();
         this.lightboxVideoRef = signal.ref();
         this.lightboxStageRef = signal.ref();
+        this.lightboxVpShellRef = signal.ref();
         this.attachCaptionRef = signal.ref();
 
         this._timers = {};
@@ -703,6 +704,8 @@ export class UniomChatDashboard extends Component {
             videoDims: {},
             vp: {
                 playing: false,
+                loading: false,
+                error: false,
                 muted: false,
                 volume: 1,
                 currentTime: 0,
@@ -1204,6 +1207,9 @@ export class UniomChatDashboard extends Component {
             downloadMedia: _t("Download"),
             downloading: _t("Downloading..."),
             retryDownload: _t("Retry download"),
+            videoLoadError: _t("Could not play this video"),
+            retryPlay: _t("Retry"),
+            audioPlayError: _t("Could not play this audio"),
             inviteLinkLabel: _t("Invite Link"),
             infoLabel: _t("Info"),
             historyLoadError: _t("Could not load conversation history right now."),
@@ -3364,6 +3370,14 @@ export class UniomChatDashboard extends Component {
         this.toggleVoice(att, msg);
     }
 
+    onPendingAudioScrubStart(msg, ev) {
+        const att = this.makeStreamingAttachment(msg);
+        if (!att) {
+            return;
+        }
+        this.onAudioScrubStart(att, ev);
+    }
+
     openLightbox(attachment, message) {
         const items = [];
         const seen = new Set();
@@ -3441,8 +3455,11 @@ export class UniomChatDashboard extends Component {
         window.clearTimeout(this._vpHideTimer);
         window.clearTimeout(this._vpPulseTimer);
         window.clearTimeout(this._vpSeekTimer);
+        this._vpUserPaused = false;
         this.state.vp = {
-            playing: Boolean(isVideo),
+            playing: false,
+            loading: Boolean(isVideo),
+            error: false,
             muted: Boolean(this.state.vp && this.state.vp.muted),
             volume: this.state.vp && typeof this.state.vp.volume === "number" ? this.state.vp.volume : 1,
             currentTime: 0,
@@ -3495,6 +3512,70 @@ export class UniomChatDashboard extends Component {
         }, 620);
     }
 
+    vpOnLoadStart() {
+        this.state.vp.loading = true;
+        this.state.vp.error = false;
+    }
+
+    vpOnWaiting() {
+        this.state.vp.loading = true;
+    }
+
+    vpOnCanPlay(ev) {
+        const video = ev && ev.target;
+        this.state.vp.loading = false;
+        this.state.vp.error = false;
+        if (!video) {
+            return;
+        }
+        if (!this._vpUserPaused && video.paused) {
+            const p = video.play();
+            if (p && typeof p.catch === "function") {
+                p.catch(() => {
+                    this.state.vp.playing = false;
+                    this.state.vp.controlsVisible = true;
+                });
+            }
+        }
+    }
+
+    vpOnPlaying() {
+        this.state.vp.playing = true;
+        this.state.vp.loading = false;
+        this.state.vp.error = false;
+        this.vpScheduleHideControls();
+    }
+
+    vpOnError() {
+        this.state.vp.playing = false;
+        this.state.vp.loading = false;
+        this.state.vp.error = true;
+        window.clearTimeout(this._vpHideTimer);
+        this.state.vp.controlsVisible = true;
+    }
+
+    vpRetryVideo() {
+        const video = this.lightboxVideoRef();
+        if (!video) {
+            return;
+        }
+        this._vpUserPaused = false;
+        this.state.vp.error = false;
+        this.state.vp.loading = true;
+        try {
+            video.load();
+            const p = video.play();
+            if (p && typeof p.catch === "function") {
+                p.catch(() => {
+                    this.state.vp.playing = false;
+                });
+            }
+        } catch {
+            this.state.vp.loading = false;
+            this.state.vp.error = true;
+        }
+    }
+
     vpOnLoadedMetadata(ev) {
         const video = ev && ev.target;
         if (!video) {
@@ -3508,16 +3589,24 @@ export class UniomChatDashboard extends Component {
         video.volume = Math.max(0, Math.min(1, Number(this.state.vp.volume ?? 1)));
         video.playbackRate = Number(this.state.vp.rate) || 1;
         this.state.vp.playing = !video.paused;
+        this.state.vp.error = false;
         this.vpOnProgress(ev);
     }
 
     vpOnPlay() {
+        this._vpUserPaused = false;
         this.state.vp.playing = true;
+        this.state.vp.error = false;
         this.vpScheduleHideControls();
     }
 
-    vpOnPause() {
+    vpOnPause(ev) {
+        const video = ev && ev.target;
+        if (video && !video.ended) {
+            this._vpUserPaused = true;
+        }
         this.state.vp.playing = false;
+        this.state.vp.loading = false;
         window.clearTimeout(this._vpHideTimer);
         this.state.vp.controlsVisible = true;
     }
@@ -3736,7 +3825,7 @@ export class UniomChatDashboard extends Component {
     }
 
     async vpToggleFullscreen() {
-        const host = this.lightboxStageRef() || this.lightboxVideoRef();
+        const host = this.lightboxVpShellRef() || this.lightboxStageRef() || this.lightboxVideoRef();
         if (!host) {
             return;
         }
@@ -8178,6 +8267,17 @@ export class UniomChatDashboard extends Component {
                     this.state.audioMiniPlayer = { ...this.state.audioMiniPlayer, playing: false };
                 }
             });
+            audio.addEventListener("error", () => {
+                if (this._audioAttachment && this.state.voicePlayingId === this._audioAttachment.id) {
+                    this.state.voicePlayingId = null;
+                }
+                if (this.state.audioMiniPlayer && this.state.audioMiniPlayer.playing) {
+                    this.state.audioMiniPlayer = { ...this.state.audioMiniPlayer, playing: false };
+                }
+                if (audio.src) {
+                    this.notificationService.add(this.labels.audioPlayError, { type: "warning" });
+                }
+            });
             this._audioPlayer = audio;
         }
         return this._audioPlayer;
@@ -8216,8 +8316,21 @@ export class UniomChatDashboard extends Component {
             audio.src = attachment.contentUrl;
         }
         audio.playbackRate = this.state.voiceRate || 1;
-        audio.play().catch(() => {});
         this.state.voicePlayingId = attachment.id;
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch((err) => {
+                if (err && err.name === "AbortError") {
+                    return;
+                }
+                if (this.state.voicePlayingId === attachment.id) {
+                    this.state.voicePlayingId = null;
+                }
+                if (this.state.audioMiniPlayer && this.state.audioMiniPlayer.id === attachment.id) {
+                    this.state.audioMiniPlayer = { ...this.state.audioMiniPlayer, playing: false };
+                }
+            });
+        }
         this.state.audioMiniPlayer = {
             id: attachment.id,
             chatId: this.state.activeId || null,
@@ -8395,8 +8508,33 @@ export class UniomChatDashboard extends Component {
     }
 
     voiceBarPlayed(attachment, barIndex, totalBars = 30) {
-        const prog = (this.state.voiceProgress && this.state.voiceProgress[attachment.id]) || 0;
+        return this.voiceBarPlayedById(attachment && attachment.id, barIndex, totalBars);
+    }
+
+    voiceBarPlayedById(attId, barIndex, totalBars = 30) {
+        const prog = (attId && this.state.voiceProgress && this.state.voiceProgress[attId]) || 0;
         return prog > 0 && barIndex / totalBars <= prog;
+    }
+
+    audioMiniProgressPercent() {
+        const mini = this.state.audioMiniPlayer;
+        if (!mini || !mini.id) {
+            return 0;
+        }
+        return Math.round(((this.state.voiceProgress && this.state.voiceProgress[mini.id]) || 0) * 1000) / 10;
+    }
+
+    audioMiniTimeLabel() {
+        const mini = this.state.audioMiniPlayer;
+        if (!mini || !mini.id) {
+            return "";
+        }
+        const cur = this.state.voiceCurrentTimes && this.state.voiceCurrentTimes[mini.id];
+        const dur = this.state.voiceDurations && this.state.voiceDurations[mini.id];
+        if (cur && dur) {
+            return `${cur} / ${dur}`;
+        }
+        return cur || dur || "";
     }
 
     onVideoMetadata(attachment, ev) {
@@ -9493,6 +9631,16 @@ export class UniomChatDashboard extends Component {
                     items.push({ key: `pm-${message.id}`, attachment: null, pendingMedia: pm, message, pending: true });
                 } else if (tab === "files" && !pm.isImage && !pm.isVideo && !pm.isAudio && !pm.isVoice) {
                     items.push({ key: `pm-${message.id}`, attachment: null, pendingMedia: pm, message, pending: true });
+                } else if (tab === "music" && pm.isAudio && !pm.isVoice) {
+                    const streamAtt = this.makeStreamingAttachment(message);
+                    if (streamAtt) {
+                        items.push({ key: `pm-${message.id}`, attachment: streamAtt, pendingMedia: pm, message, pending: true });
+                    }
+                } else if (tab === "voice" && pm.isVoice) {
+                    const streamAtt = this.makeStreamingAttachment(message);
+                    if (streamAtt) {
+                        items.push({ key: `pm-${message.id}`, attachment: streamAtt, pendingMedia: pm, message, pending: true });
+                    }
                 }
             }
             if (tab === "links") {
@@ -9764,7 +9912,12 @@ export class UniomChatDashboard extends Component {
             ext: extMeta.ext,
             extClass: extMeta.extClass,
             kind: message.kind,
-            isImage: message.kind === "photo" || (message.media_mime_type || "").startsWith("image/"),
+            isImage:
+                message.kind === "photo" ||
+                (message.kind !== "audio" &&
+                    message.kind !== "voice" &&
+                    message.kind !== "video" &&
+                    (message.media_mime_type || "").startsWith("image/")),
             isVideo: message.kind === "video",
             isVoice: message.kind === "voice",
             isAudio: message.kind === "audio",
@@ -11123,7 +11276,11 @@ export class UniomChatDashboard extends Component {
             } else if (this.state.docPreview) {
                 this.closeDocPreview();
             } else if (this.state.lightbox) {
-                this.closeLightbox();
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                } else {
+                    this.closeLightbox();
+                }
             } else if (this.state.confirmDialog) {
                 this.closeConfirmDialog();
             } else if (this.state.dialog) {

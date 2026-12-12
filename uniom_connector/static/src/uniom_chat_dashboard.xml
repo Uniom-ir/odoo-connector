@@ -914,7 +914,11 @@
                     <button type="button" class="o_uniom_mini_meta"
                             t-on-click="this.jumpToMiniPlayerMessage">
                         <span class="o_uniom_mini_title" t-out="this.state.audioMiniPlayer.title"/>
-                        <span class="o_uniom_mini_sub" t-out="this.state.audioMiniPlayer.subtitle"/>
+                        <span class="o_uniom_mini_sub">
+                            <span t-out="this.state.audioMiniPlayer.subtitle"/>
+                            <span t-if="this.audioMiniTimeLabel()" class="o_uniom_mini_time" dir="ltr"
+                                  t-out="' · ' + this.audioMiniTimeLabel()"/>
+                        </span>
                     </button>
                     <button type="button" class="o_uniom_speed_pill"
                             t-on-click="this.cycleAudioRate"
@@ -925,6 +929,10 @@
                             t-att-aria-label="this.labels.close">
                         <i class="oi" data-icon="close" aria-hidden="true"/>
                     </button>
+                    <div class="o_uniom_mini_progress" aria-hidden="true">
+                        <div class="o_uniom_mini_progress_fill"
+                             t-att-style="'width:' + this.audioMiniProgressPercent() + '%'"/>
+                    </div>
                 </div>
 
                 <div t-if="this.pinnedMessages.length &amp;&amp; this.currentPinnedMessage" class="o_uniom_pinned_bar">
@@ -1369,22 +1377,64 @@
                                                       t-on-click.stop="() => this.downloadMessageMedia(msg)"
                                                       t-out="this.labels.retryDownload"/>
                                             </div>
-                                            <div t-elif="msg.pendingMedia.isVoice || msg.pendingMedia.isAudio"
+                                            <div t-elif="msg.pendingMedia.isVoice"
+                                                 class="o_uniom_voice o_uniom_pending_voice">
+                                                <button type="button" class="o_uniom_voice_play"
+                                                        t-on-click.stop="() => this.playPendingAudio(msg)"
+                                                        t-att-title="this.labels.streamPlay"
+                                                        t-att-aria-label="this.labels.voice">
+                                                    <i class="oi" t-att-data-icon="this.state.voicePlayingId === ('stream-' + msg.id) ? 'pause' : 'play_arrow'" aria-hidden="true"/>
+                                                </button>
+                                                <div class="o_uniom_voice_body">
+                                                    <div class="o_uniom_waveform o_scrubbable"
+                                                         t-on-pointerdown="(ev) => this.onPendingAudioScrubStart(msg, ev)"
+                                                         t-on-click.stop=""
+                                                         role="slider" tabindex="0">
+                                                        <i t-foreach="[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]"
+                                                           t-as="bar" t-key="bar"
+                                                           t-att-class="{ o_played: this.voiceBarPlayedById('stream-' + msg.id, bar, 30) }"
+                                                           t-att-style="'height:' + (26 + ((bar * 37) % 72)) + '%'"/>
+                                                    </div>
+                                                    <div class="o_uniom_voice_sub">
+                                                        <span class="o_uniom_voice_time" dir="ltr"
+                                                              t-out="(this.state.voicePlayingId === ('stream-' + msg.id) &amp;&amp; this.state.voiceCurrentTimes['stream-' + msg.id]) ? (this.state.voiceCurrentTimes['stream-' + msg.id] + ((this.state.voiceDurations['stream-' + msg.id] || this.formatMediaDuration(msg.media_duration)) ? ' / ' + (this.state.voiceDurations['stream-' + msg.id] || this.formatMediaDuration(msg.media_duration)) : '')) : (this.state.voiceDurations['stream-' + msg.id] || this.formatMediaDuration(msg.media_duration) || msg.pendingMedia.sizeLabel || this.zeroDurationLabel)"/>
+                                                        <button t-if="this.state.voicePlayingId === ('stream-' + msg.id)" type="button"
+                                                                class="o_uniom_speed_pill"
+                                                                t-on-click.stop="this.cycleAudioRate"
+                                                                t-out="this.state.voiceRate + 'x'"/>
+                                                    </div>
+                                                </div>
+                                                <a t-if="msg.pendingMedia.canDownload" class="o_uniom_file_dl_btn"
+                                                   t-att-href="this.mediaStreamUrl(msg, true)"
+                                                   t-att-download="msg.pendingMedia.name || 'voice.ogg'"
+                                                   t-on-click.stop=""
+                                                   t-att-title="this.labels.saveToDevice"
+                                                   t-att-aria-label="this.labels.saveToDevice">
+                                                    <i class="oi" data-icon="download" aria-hidden="true"/>
+                                                </a>
+                                            </div>
+                                            <div t-elif="msg.pendingMedia.isAudio"
                                                  class="o_uniom_music_card o_uniom_pending_audio">
                                                 <button type="button" class="o_uniom_voice_play"
                                                         t-on-click.stop="() => this.playPendingAudio(msg)"
                                                         t-att-title="this.labels.streamPlay"
-                                                        t-att-aria-label="this.labels.streamPlay">
+                                                        t-att-aria-label="this.labels.audio">
                                                     <i class="oi" t-att-data-icon="this.state.voicePlayingId === ('stream-' + msg.id) ? 'pause' : 'play_arrow'" aria-hidden="true"/>
                                                 </button>
                                                 <div class="o_uniom_music_meta">
                                                     <div class="o_uniom_music_title"><bdi dir="ltr" t-out="msg.pendingMedia.name"/></div>
-                                                    <div class="o_uniom_music_bar">
+                                                    <div class="o_uniom_music_bar o_scrubbable"
+                                                         t-on-pointerdown="(ev) => this.onPendingAudioScrubStart(msg, ev)"
+                                                         t-on-click.stop="">
                                                         <div class="o_uniom_music_bar_fill"
                                                              t-att-style="'width:' + Math.round(((this.state.voiceProgress['stream-' + msg.id] || 0) * 100)) + '%'"/>
                                                     </div>
                                                     <div class="o_uniom_music_sub">
-                                                        <span dir="ltr" t-out="(msg.media_duration ? this.formatMediaDuration(msg.media_duration) : '') + (msg.media_duration &amp;&amp; msg.pendingMedia.sizeLabel ? ' · ' : '') + (msg.pendingMedia.sizeLabel || '')"/>
+                                                        <span dir="ltr" t-out="(this.state.voicePlayingId === ('stream-' + msg.id) &amp;&amp; this.state.voiceCurrentTimes['stream-' + msg.id]) ? (this.state.voiceCurrentTimes['stream-' + msg.id] + ' / ' + (this.state.voiceDurations['stream-' + msg.id] || this.formatMediaDuration(msg.media_duration) || '0:00')) : ((this.state.voiceDurations['stream-' + msg.id] || this.formatMediaDuration(msg.media_duration)) + ((this.state.voiceDurations['stream-' + msg.id] || msg.media_duration) &amp;&amp; msg.pendingMedia.sizeLabel ? ' · ' : '') + (msg.pendingMedia.sizeLabel || ''))"/>
+                                                        <button t-if="this.state.voicePlayingId === ('stream-' + msg.id)" type="button"
+                                                                class="o_uniom_speed_pill"
+                                                                t-on-click.stop="this.cycleAudioRate"
+                                                                t-out="this.state.voiceRate + 'x'"/>
                                                     </div>
                                                 </div>
                                                 <a t-if="msg.pendingMedia.canDownload" class="o_uniom_file_dl_btn"
@@ -2253,7 +2303,7 @@
                                 t-out="this.labels.loadMoreMembers"/>
                     </t>
                     <t t-elif="this.state.profileTab === 'music' or this.state.profileTab === 'voice'">
-                        <div t-foreach="this.profileItems()" t-as="item" t-key="item.attachment.id"
+                        <div t-foreach="this.profileItems()" t-as="item" t-key="item.key"
                              class="o_uniom_music_card o_uniom_profile_music_card">
                             <button type="button" class="o_uniom_voice_play"
                                     t-on-click="() => this.toggleVoice(item.attachment, item.message)"
@@ -2261,12 +2311,26 @@
                                 <i class="oi" t-att-data-icon="this.state.voicePlayingId === item.attachment.id ? 'pause' : 'play_arrow'" aria-hidden="true"/>
                             </button>
                             <div class="o_uniom_music_meta">
-                                <div class="o_uniom_music_title" t-out="item.attachment.name"/>
+                                <div class="o_uniom_music_title"><bdi dir="ltr" t-out="item.attachment.name"/></div>
+                                <div class="o_uniom_music_bar o_scrubbable"
+                                     t-on-pointerdown="(ev) => this.onAudioScrubStart(item.attachment, ev)"
+                                     t-on-click.stop="">
+                                    <div class="o_uniom_music_bar_fill"
+                                         t-att-style="'width:' + Math.round(((this.state.voiceProgress[item.attachment.id] || 0) * 100)) + '%'"/>
+                                </div>
                                 <div class="o_uniom_music_sub">
-                                    <span t-out="this.state.voiceDurations[item.attachment.id] || item.attachment.sizeLabel || this.labels.audio"/>
+                                    <span dir="ltr" t-out="(this.state.voicePlayingId === item.attachment.id &amp;&amp; this.state.voiceCurrentTimes[item.attachment.id]) ? (this.state.voiceCurrentTimes[item.attachment.id] + ' / ' + (this.state.voiceDurations[item.attachment.id] || this.formatMediaDuration(item.message.media_duration) || '0:00')) : (this.state.voiceDurations[item.attachment.id] || this.formatMediaDuration(item.message.media_duration) || item.attachment.sizeLabel || this.labels.audio)"/>
                                 </div>
                             </div>
-                            <audio class="o_uniom_voice_native"
+                            <a t-if="item.attachment.downloadUrl" class="o_uniom_file_dl_btn"
+                               t-att-href="item.attachment.downloadUrl"
+                               t-att-download="item.attachment.name || 'audio'"
+                               t-on-click.stop=""
+                               t-att-title="this.labels.download">
+                                <i class="oi" data-icon="download" aria-hidden="true"/>
+                            </a>
+                            <audio t-if="!item.pending &amp;&amp; !this.state.voiceDurations[item.attachment.id] &amp;&amp; !item.message.media_duration"
+                                   class="o_uniom_voice_native"
                                    preload="metadata" t-att-src="item.attachment.contentUrl"
                                    t-on-loadedmetadata="(ev) => this.onVoiceMetadata(item.attachment, ev)"/>
                         </div>
@@ -2558,7 +2622,7 @@
                     </button>
                     <a class="o_uniom_lightbox_act"
                        t-att-href="this.lightboxItem().attachment.downloadUrl"
-                       target="_blank" rel="noopener noreferrer"
+                       t-att-download="this.lightboxItem().attachment.name || 'media'"
                        t-att-title="this.labels.download" t-att-aria-label="this.labels.download">
                         <i class="oi" data-icon="download" aria-hidden="true"/>
                     </a>
@@ -2577,22 +2641,51 @@
             </button>
             <div class="o_uniom_lightbox_stage" t-ref="this.lightboxStageRef"
                  t-on-click.stop="" t-on-mousemove="this.vpShowControls">
-                <div t-if="this.lightboxItem().attachment.isVideo" class="o_uniom_vp_shell">
+                <div t-if="this.lightboxItem().attachment.isVideo"
+                     t-key="this.lightboxItem().attachment.id"
+                     t-ref="this.lightboxVpShellRef"
+                     class="o_uniom_vp_shell">
                     <video t-ref="this.lightboxVideoRef"
                            class="o_uniom_lightbox_media o_uniom_vp_video"
                            autoplay="autoplay"
                            playsinline="playsinline"
+                           preload="auto"
                            t-att-poster="this.lightboxItem().message.media_thumbnail || undefined"
                            t-att-src="this.lightboxItem().attachment.contentUrl"
                            t-on-click="this.vpOnVideoClick"
                            t-on-dblclick="this.vpOnVideoDblClick"
+                           t-on-loadstart="this.vpOnLoadStart"
+                           t-on-waiting="this.vpOnWaiting"
+                           t-on-canplay="this.vpOnCanPlay"
+                           t-on-playing="this.vpOnPlaying"
+                           t-on-error="this.vpOnError"
                            t-on-loadedmetadata="this.vpOnLoadedMetadata"
                            t-on-play="this.vpOnPlay"
                            t-on-pause="this.vpOnPause"
                            t-on-timeupdate="this.vpOnTimeUpdate"
                            t-on-progress="this.vpOnProgress"
                            t-on-ended="this.vpOnEnded"/>
-                    <div t-if="!this.state.vp.playing &amp;&amp; !this.state.vp.pulseIcon"
+                    <div t-if="this.state.vp.loading &amp;&amp; !this.state.vp.error"
+                         class="o_uniom_vp_spinner" role="status" aria-label="Loading">
+                        <i class="oi oi-spin" data-icon="progress_activity" aria-hidden="true"/>
+                    </div>
+                    <div t-if="this.state.vp.error" class="o_uniom_vp_error" t-on-click.stop="">
+                        <i class="oi o_uniom_vp_error_ic" data-icon="error" aria-hidden="true"/>
+                        <span class="o_uniom_vp_error_msg" t-out="this.labels.videoLoadError"/>
+                        <div class="o_uniom_vp_error_acts">
+                            <button type="button" class="o_uniom_vp_error_btn" t-on-click="this.vpRetryVideo">
+                                <i class="oi" data-icon="refresh" aria-hidden="true"/>
+                                <span t-out="this.labels.retryPlay"/>
+                            </button>
+                            <a class="o_uniom_vp_error_btn o_secondary"
+                               t-att-href="this.lightboxItem().attachment.downloadUrl"
+                               t-att-download="this.lightboxItem().attachment.name || 'video.mp4'">
+                                <i class="oi" data-icon="download" aria-hidden="true"/>
+                                <span t-out="this.labels.download"/>
+                            </a>
+                        </div>
+                    </div>
+                    <div t-if="!this.state.vp.playing &amp;&amp; !this.state.vp.loading &amp;&amp; !this.state.vp.error &amp;&amp; !this.state.vp.pulseIcon"
                          class="o_uniom_vp_big_play" t-on-click.stop="this.vpTogglePlay" aria-hidden="true">
                         <i class="oi" data-icon="play_arrow"/>
                     </div>
@@ -2671,7 +2764,31 @@
                      t-att-alt="this.lightboxItem().attachment.name"/>
                 <div t-if="(this.lightboxItem().message.body || this.lightboxItem().attachment.name)"
                      class="o_uniom_lightbox_caption" dir="auto">
-                    <span t-out="this.lightboxItem().message.body || this.lightboxItem().attachment.name"/>
+                    <t t-if="this.lightboxItem().message.body &amp;&amp; this.lightboxItem().message.tokens &amp;&amp; this.lightboxItem().message.tokens.length">
+                        <t t-foreach="this.lightboxItem().message.tokens" t-as="ltok" t-key="ltok_index">
+                            <a t-if="ltok.url" t-att-href="ltok.url"
+                               t-att-class="'o_uniom_link ' + this.tokenClass(ltok)"
+                               t-on-click="(ev) => this.onRichLinkClick(ev, ltok)"
+                               target="_blank" rel="noopener noreferrer">
+                                <bdi t-out="ltok.text"/>
+                            </a>
+                            <button t-elif="ltok.kind === 'mention'" type="button" dir="ltr"
+                                    t-att-class="'o_uniom_entity_mention o_uniom_entity_action ' + this.tokenClass(ltok)"
+                                    t-on-click="() => { this.closeLightbox(); this.openMention(ltok); }"
+                                    t-out="ltok.text"/>
+                            <button t-elif="ltok.kind === 'hashtag'" type="button" dir="auto"
+                                    t-att-class="'o_uniom_entity_hashtag o_uniom_entity_action ' + this.tokenClass(ltok)"
+                                    t-on-click="() => { this.closeLightbox(); this.searchHashtag(ltok); }">
+                                <bdi t-out="ltok.text"/>
+                            </button>
+                            <code t-elif="ltok.kind === 'code'" dir="ltr"
+                                  t-att-class="'o_uniom_entity_code ' + this.tokenClass(ltok)"
+                                  t-out="ltok.text"/>
+                            <span t-else="" t-att-class="this.tokenClass(ltok)"
+                                  t-out="ltok.text"/>
+                        </t>
+                    </t>
+                    <span t-else="" t-out="this.lightboxItem().message.body || this.lightboxItem().attachment.name"/>
                 </div>
             </div>
             <button t-if="this.state.lightbox.items.length > 1" type="button"

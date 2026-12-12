@@ -6793,3 +6793,15 @@ msgstr "رأی"
 #: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
 msgid "Save to device"
 msgstr "ذخیره در دستگاه"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Could not play this video"
+msgstr "امکان پخش این ویدیو وجود ندارد"
+
+#. module: uniom_connector
+#. odoo-javascript
+#: code:addons/uniom_connector/static/src/uniom_chat_dashboard.js:0
+msgid "Could not play this audio"
+msgstr "امکان پخش این فایل صوتی وجود ندارد"

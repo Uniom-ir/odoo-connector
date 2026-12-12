@@ -11,6 +11,7 @@ video/photo frame thumbnails on demand without bloating Odoo storage.
 import base64
 import io
 import logging
+import mimetypes
 import os
 import re
 import shutil
@@ -18,10 +19,11 @@ import subprocess
 import threading
 import time
 from datetime import timedelta
+from urllib.parse import quote
 
 from werkzeug.wrappers import Response
 
-from odoo import fields, http
+from odoo import fields, http, tools
 from odoo.exceptions import ValidationError
 from odoo.http import request
 
@@ -32,9 +34,23 @@ _logger = logging.getLogger(__name__)
 
 _THUMB_SEM = threading.Semaphore(4)
 _FILE_PATH_TTL = timedelta(minutes=20)
+_FILE_PATH_MEM_TTL_SEC = 18 * 60
+_FILE_PATH_MEM_MAX = 2048
+_FILE_PATH_MEM_LOCK = threading.Lock()
+_FILE_PATH_MEM_CACHE = {}
+_FILE_PATH_INFLIGHT = {}
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 _MAX_PHOTO_THUMB_FETCH = 12 * 1024 * 1024
+_MAX_NON_RANGE_VIDEO_THUMB_BYTES = 8 * 1024 * 1024
 _STREAM_CHUNK_BYTES = 64 * 1024
+_GENERIC_MIMES = frozenset({"", "application/octet-stream", "binary/octet-stream"})
+_KIND_DEFAULT_MIME = {
+    "video": "video/mp4",
+    "voice": "audio/ogg",
+    "audio": "audio/mpeg",
+    "photo": "image/jpeg",
+    "sticker": "image/webp",
+}
 
 
 def _read_attachment_bytes(attachment):
@@ -79,6 +95,32 @@ def _parse_single_range(range_header, total_size):
 def _safe_filename(name, fallback="media"):
     cleaned = re.sub(r'[\r\n"\\]+', "_", str(name or fallback)).strip()
     return cleaned or fallback
+
+
+def _content_disposition(disposition, filename, fallback="media"):
+    """Build RFC 5987 Latin-1-safe Content-Disposition supporting Unicode filenames."""
+    clean = _safe_filename(filename, fallback=fallback)
+    # Build an ASCII fallback preserving extension so HTTP/1.1 headers never fail latin-1 encoding
+    stem, ext = os.path.splitext(clean)
+    ascii_stem = re.sub(r"[^\x20-\x7e]+", "_", stem).strip("._ ")
+    ascii_ext = re.sub(r"[^\x20-\x7e]+", "", ext)
+    ascii_name = (ascii_stem or fallback) + ascii_ext
+    if clean == ascii_name:
+        return f'{disposition}; filename="{ascii_name}"'
+    encoded = quote(clean, safe="")
+    return f'{disposition}; filename="{ascii_name}"; filename*=UTF-8\'\'{encoded}'
+
+
+def _resolve_mime_type(upstream_ct="", message_mime="", filename="", message_kind=""):
+    """Pick the most accurate playable MIME type, avoiding generic octet-stream."""
+    for candidate in (upstream_ct, message_mime):
+        clean = (candidate or "").split(";")[0].strip().lower()
+        if clean and clean not in _GENERIC_MIMES:
+            return clean
+    guessed = mimetypes.guess_type(filename or "")[0] or ""
+    if guessed and guessed not in _GENERIC_MIMES:
+        return guessed
+    return _KIND_DEFAULT_MIME.get(message_kind or "", "application/octet-stream")
 
 
 def _resize_jpeg_bytes(raw_bytes, max_side=360, quality=76):
@@ -210,37 +252,83 @@ class UniomMediaController(http.Controller):
         connection = message.connection_id.sudo()
         if not connection or not connection.api_key or not message.media_file_id:
             return None
-        file_path = message.media_file_path
-        now = fields.Datetime.now()
-        stale = (
-            not file_path
-            or force_refresh
-            or not message.media_file_path_at
-            or (now - message.media_file_path_at) > _FILE_PATH_TTL
-        )
-        if stale:
-            try:
-                info = connection._call(
-                    "getFile", {"file_id": message.media_file_id}, timeout=(5, 15)
-                ) or {}
-                file_path = info.get("file_path") or ""
-            except Exception:  # noqa: BLE001 - gateway offline or expired file_id
-                _logger.debug(
-                    "Uniom media getFile failed for message %s", message.id, exc_info=True
-                )
-                return None
+        msg_id = message.id
+        now_mono = time.monotonic()
+
+        # Fast path: in-memory TTL cache avoids DB writes & row locks on concurrent Range requests
+        if not force_refresh:
+            with _FILE_PATH_MEM_LOCK:
+                cached = _FILE_PATH_MEM_CACHE.get(msg_id)
+                if cached and (now_mono - cached[1]) < _FILE_PATH_MEM_TTL_SEC:
+                    file_path = cached[0]
+                    base = connection._file_download_base_url()
+                    url = "%s/file/bot%s/%s" % (base, connection.api_key, str(file_path).lstrip("/"))
+                    try:
+                        validate_public_http_url(url)
+                    except ValidationError:
+                        return None
+                    return url
+
+        # Singleflight per message so concurrent browser Range requests don't stampede getFile
+        with _FILE_PATH_MEM_LOCK:
+            msg_lock = _FILE_PATH_INFLIGHT.get(msg_id)
+            if msg_lock is None:
+                msg_lock = threading.Lock()
+                _FILE_PATH_INFLIGHT[msg_id] = msg_lock
+
+        file_path = ""
+        with msg_lock:
+            now_mono = time.monotonic()
+            if not force_refresh:
+                with _FILE_PATH_MEM_LOCK:
+                    cached = _FILE_PATH_MEM_CACHE.get(msg_id)
+                    if cached and (now_mono - cached[1]) < _FILE_PATH_MEM_TTL_SEC:
+                        file_path = cached[0]
+
             if not file_path:
-                return None
-            try:
-                with request.env.cr.savepoint():
-                    message.sudo().write(
-                        {
-                            "media_file_path": file_path,
-                            "media_file_path_at": now,
-                        }
-                    )
-            except Exception:  # noqa: BLE001 - concurrent write is harmless
-                pass
+                db_path = message.media_file_path
+                now = fields.Datetime.now()
+                stale = (
+                    not db_path
+                    or force_refresh
+                    or not message.media_file_path_at
+                    or (now - message.media_file_path_at) > _FILE_PATH_TTL
+                )
+                if not stale:
+                    file_path = db_path
+                else:
+                    try:
+                        info = connection._call(
+                            "getFile", {"file_id": message.media_file_id}, timeout=(5, 15)
+                        ) or {}
+                        file_path = info.get("file_path") or ""
+                    except Exception:  # noqa: BLE001 - gateway offline or expired file_id
+                        _logger.debug(
+                            "Uniom media getFile failed for message %s", msg_id, exc_info=True
+                        )
+                        return None
+                    if not file_path:
+                        return None
+                    try:
+                        with request.env.cr.savepoint():
+                            message.sudo().write(
+                                {
+                                    "media_file_path": file_path,
+                                    "media_file_path_at": now,
+                                }
+                            )
+                        # Commit immediately before slow media streaming / ffmpeg so we never hold
+                        # a PostgreSQL row lock across a multi-second Range stream.
+                        if not tools.config.get("test_enable"):
+                            request.env.cr.commit()
+                    except Exception:  # noqa: BLE001 - concurrent write is harmless
+                        pass
+
+                with _FILE_PATH_MEM_LOCK:
+                    if len(_FILE_PATH_MEM_CACHE) >= _FILE_PATH_MEM_MAX:
+                        _FILE_PATH_MEM_CACHE.clear()
+                    _FILE_PATH_MEM_CACHE[msg_id] = (file_path, time.monotonic())
+
         base = connection._file_download_base_url()
         url = "%s/file/bot%s/%s" % (base, connection.api_key, str(file_path).lstrip("/"))
         try:
@@ -252,8 +340,10 @@ class UniomMediaController(http.Controller):
     def _serve_local_attachment(self, message, attachment, as_download=False):
         data = _read_attachment_bytes(attachment)
         total = len(data)
-        mime = (attachment.mimetype or message.media_mime_type or "application/octet-stream").split(";")[0].strip()
         filename = _safe_filename(attachment.name or message.media_file_name or f"media-{message.id}")
+        mime = _resolve_mime_type(
+            attachment.mimetype, message.media_mime_type, filename, message.message_kind
+        )
         etag = f'"{attachment.checksum or message.id}"'
         base_headers = {
             "Content-Type": mime,
@@ -261,10 +351,8 @@ class UniomMediaController(http.Controller):
             "ETag": etag,
             "Cache-Control": "private, max-age=86400",
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": (
-                f'attachment; filename="{filename}"'
-                if as_download
-                else f'inline; filename="{filename}"'
+            "Content-Disposition": _content_disposition(
+                "attachment" if as_download else "inline", filename, fallback=f"media-{message.id}"
             ),
         }
         if request.httprequest.headers.get("If-None-Match") == etag:
@@ -323,7 +411,7 @@ class UniomMediaController(http.Controller):
                     url,
                     headers=fwd_headers,
                     stream=not is_head,
-                    timeout=(8, 45),
+                    timeout=(8, 90),
                 )
             except Exception:  # noqa: BLE001 - upstream network timeout
                 _logger.debug(
@@ -352,21 +440,26 @@ class UniomMediaController(http.Controller):
             return Response(status=404)
 
         filename = _safe_filename(message.media_file_name or f"media-{message.id}")
-        mime = (
-            upstream.headers.get("Content-Type")
-            or message.media_mime_type
-            or "application/octet-stream"
-        ).split(";")[0].strip()
+        mime = _resolve_mime_type(
+            upstream.headers.get("Content-Type"),
+            message.media_mime_type,
+            filename,
+            message.message_kind,
+        )
+        upstream_accept_ranges = (upstream.headers.get("Accept-Ranges") or "").strip().lower()
+        accept_ranges = (
+            "bytes"
+            if (upstream.status_code == 206 or upstream_accept_ranges == "bytes")
+            else "none"
+        )
 
         out_headers = {
             "Content-Type": mime,
-            "Accept-Ranges": upstream.headers.get("Accept-Ranges", "bytes"),
+            "Accept-Ranges": accept_ranges,
             "Cache-Control": "private, max-age=3600",
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": (
-                f'attachment; filename="{filename}"'
-                if as_download
-                else f'inline; filename="{filename}"'
+            "Content-Disposition": _content_disposition(
+                "attachment" if as_download else "inline", filename, fallback=f"media-{message.id}"
             ),
         }
         for passthrough in ("Content-Length", "Content-Range", "ETag"):
@@ -383,6 +476,8 @@ class UniomMediaController(http.Controller):
                 for chunk in upstream.iter_content(chunk_size=_STREAM_CHUNK_BYTES):
                     if chunk:
                         yield chunk
+            except (BrokenPipeError, ConnectionResetError, GeneratorExit):
+                return
             finally:
                 upstream.close()
 
@@ -450,6 +545,13 @@ class UniomMediaController(http.Controller):
                 is_video = message.message_kind == "video" or mime.startswith("video/")
                 is_photo = message.message_kind == "photo" or mime.startswith("image/")
                 if is_video:
+                    conn = message.connection_id.sudo()
+                    caps = conn._get_gateway_capabilities() if conn else {}
+                    if (
+                        not caps.get("range_streaming")
+                        and (message.media_file_size or 0) > _MAX_NON_RANGE_VIDEO_THUMB_BYTES
+                    ):
+                        return Response(status=404)
                     jpg_bytes = _ffmpeg_extract_thumb_from_url(url)
                 elif is_photo:
                     try:
@@ -492,6 +594,8 @@ class UniomMediaController(http.Controller):
                     )
                     if latest.id == message.id and not chat.last_message_thumbnail:
                         chat.sudo().write({"last_message_thumbnail": data_uri})
+            if not tools.config.get("test_enable"):
+                request.env.cr.commit()
         except Exception:  # noqa: BLE001 - concurrent lock is fine
             pass
 

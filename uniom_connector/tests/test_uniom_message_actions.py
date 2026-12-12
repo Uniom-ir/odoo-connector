@@ -911,6 +911,39 @@ class TestMessageActions(UniomTestCase):
         )
         self.assertEqual(msg1.poll_total_voters, 3)
 
+    def test_media_controller_unicode_filename_and_mime_resolution(self):
+        """Media proxy encodes Persian filenames via RFC 5987 (latin-1 safe) and resolves octet-stream MIME."""
+        from ..controllers.media import _content_disposition, _resolve_mime_type
+
+        # Persian filename must produce a strict latin-1 header with RFC 5987 UTF-8 filename*
+        cd_inline = _content_disposition("inline", "مرز توحید و شرک.mp4", fallback="media-4558")
+        cd_inline.encode("latin-1")  # Must never raise UnicodeEncodeError
+        self.assertIn('filename="media-4558.mp4"', cd_inline)
+        self.assertIn("filename*=UTF-8''", cd_inline)
+        self.assertIn(".mp4", cd_inline)
+
+        cd_dl = _content_disposition("attachment", "جزوه فارسی.pdf", fallback="file")
+        cd_dl.encode("latin-1")
+        self.assertTrue(cd_dl.startswith('attachment; filename="file.pdf"; filename*=UTF-8\'\''))
+
+        cd_ascii = _content_disposition("inline", "clip_01.mp4")
+        self.assertEqual(cd_ascii, 'inline; filename="clip_01.mp4"')
+
+        # Generic octet-stream upstream MIME must resolve to a playable media MIME type
+        self.assertEqual(
+            _resolve_mime_type("application/octet-stream", "", "clip.mp4", "video"),
+            "video/mp4",
+        )
+        self.assertEqual(
+            _resolve_mime_type("application/octet-stream", "", "note", "voice"),
+            "audio/ogg",
+        )
+        self.assertEqual(
+            _resolve_mime_type("", "video/webm; charset=binary", "clip", "video"),
+            "video/webm",
+        )
+
+
 
 
 
