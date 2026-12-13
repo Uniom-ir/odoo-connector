@@ -180,6 +180,7 @@ msgstr "هویت حساب گزارش‌شده توسط دروازه (getMe)."
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__active
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__active_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__active
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_search
 msgid "Active"
 msgstr "فعال"
 
@@ -2728,8 +2729,8 @@ msgstr "ارسال کد"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__send_immediately
-msgid "Send Immediately"
-msgstr "ارسال فوری"
+msgid "Send Automatically"
+msgstr "ارسال خودکار"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form
@@ -2754,11 +2755,11 @@ msgstr "گزارش PDF استاندارد سند همراه پیام ارسال 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__send_immediately
 msgid ""
-"Send the moment the event happens. Unchecked: only queue for the periodic "
-"cron. Failures are always re-queued either way."
+"Requires an active rule and Uniom Notifications in Settings. "
+"Leave unchecked to send manually."
 msgstr ""
-"همان لحظه وقوع رویداد ارسال کن. بدون تیک: فقط در صف کرون دوره‌ای قرار "
-"می‌گیرد. خرابی‌ها در هر صورت دوباره در صف قرار می‌گیرند."
+"قانون و «اطلاع‌رسانی یونیوم» در تنظیمات باید فعال باشند. "
+"برای ارسال دستی، این گزینه را خاموش بگذارید."
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__include_document

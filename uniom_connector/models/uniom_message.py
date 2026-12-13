@@ -784,11 +784,20 @@ class UniomMessage(models.Model):
     # Queue cron
     # ------------------------------------------------------------------
     def _cron_process_queue(self):
+        # A rule or the master switch may have been turned off since the
+        # first attempt. Manual messages have no rule and still get retries.
+        eligible = [("rule_id", "=", False)]
+        if self.env["uniom.rule"]._automation_enabled():
+            eligible = [
+                "|", *eligible,
+                "&", ("rule_id.active", "=", True), ("rule_id.send_immediately", "=", True),
+            ]
         batch = self.search(
             [
                 ("state", "=", "outgoing"),
                 ("direction", "=", "out"),
                 ("next_attempt", "<=", fields.Datetime.now()),
+                *eligible,
             ],
             limit=100,
         )

@@ -168,6 +168,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__active
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_send_wizard__active_id
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template__active
+#: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_rule_search
 msgid "Active"
 msgstr ""
 
@@ -2621,7 +2622,7 @@ msgstr ""
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__send_immediately
-msgid "Send Immediately"
+msgid "Send Automatically"
 msgstr ""
 
 #. module: uniom_connector
@@ -2645,8 +2646,8 @@ msgstr ""
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__send_immediately
 msgid ""
-"Send the moment the event happens. Unchecked: only queue for the periodic "
-"cron. Failures are always re-queued either way."
+"Requires an active rule and Uniom Notifications in Settings. "
+"Leave unchecked to send manually."
 msgstr ""
 
 #. module: uniom_connector

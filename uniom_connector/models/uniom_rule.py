@@ -13,6 +13,7 @@ import logging
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import str2bool
 from odoo.tools.safe_eval import safe_eval
 
 from .uniom_tools import canonicalize_chat_id, parse_manual_chat_ids
@@ -116,12 +117,10 @@ class UniomRule(models.Model):
         "earlier for the same record (ideal for price updates in a channel).",
     )
     send_immediately = fields.Boolean(
-        string="Send on Posting Events",
+        string="Send Automatically",
         default=False,
-        help="Send when the business record reaches its final state "
-        "(invoice posted, order confirmed, delivery done, ...). "
-        "Uncheck this to send the message manually from the record instead. "
-        "Editing a record later never re-sends it.",
+        help="Requires an active rule and Uniom Notifications in Settings. "
+        "Leave unchecked to send manually.",
     )
 
     # ------------------------------------------------------------------
@@ -148,6 +147,23 @@ class UniomRule(models.Model):
     # ------------------------------------------------------------------
     # Entry point used by business hooks
     # ------------------------------------------------------------------
+    @api.ondelete(at_uninstall=False)
+    def _hold_pending_notifications(self):
+        # Deleting a shared rule clears rule_id in every company. Those
+        # messages must not become eligible for the manual queue by accident.
+        self.env["uniom.message"].sudo().search([
+            ("rule_id", "in", self.ids),
+            ("direction", "=", "out"),
+            ("state", "=", "outgoing"),
+        ]).write({"next_attempt": False})
+
+    @api.model
+    def _automation_enabled(self):
+        value = self.env["ir.config_parameter"].sudo().get_param(
+            "uniom_connector.enabled", "False"
+        )
+        return str2bool(value.strip(), default=False)
+
     @api.model
     def _apply_trigger(self, trigger, records, just_posted=False):
         """Fire all active rules for *trigger* on *records*.
@@ -155,10 +171,7 @@ class UniomRule(models.Model):
         Never raises into the caller: a messaging failure must not block an
         order confirmation or an invoice posting.
         """
-        enabled = self.env["ir.config_parameter"].sudo().get_param(
-            "uniom_connector.enabled", "False"
-        )
-        if str(enabled).strip().lower() in ("false", "0", "no", "off") or not records:
+        if not records or not self._automation_enabled():
             return False
         try:
             rules = self.search([("trigger", "=", trigger), ("active", "=", True)])
@@ -242,17 +255,16 @@ class UniomRule(models.Model):
     # ------------------------------------------------------------------
     def _process_record(self, record, connection, just_posted=False):
         self.ensure_one()
+        # A queued message is a real send on the next cron run. Manual rules
+        # must neither create it nor edit a previous channel post.
+        if not self.send_immediately:
+            return False
+        posting_event = self.trigger in ("invoice_posted", "payment_received")
+        if posting_event and not just_posted:
+            return False
         lang = self._get_lang(record)
         template = self._get_template_for(record, lang)
-        if self.trigger in ("invoice_posted", "payment_received"):
-            if not self.send_immediately:
-                return False
-            if not just_posted:
-                return False
-        if not self.edit_previous and self.trigger in (
-            "invoice_posted",
-            "payment_received",
-        ):
+        if posting_event and not self.edit_previous:
             already = self.env["uniom.message"].search_count(
                 [
                     ("rule_id", "=", self.id),
@@ -317,7 +329,7 @@ class UniomRule(models.Model):
             messages |= self.env["uniom.message"].create(
                 dict(values_base, chat_id=chat_id, partner_id=partner.id if partner else False)
             )
-        if messages and self.send_immediately:
+        if messages:
             messages._send_message()
         return edited or bool(messages)
 

@@ -191,6 +191,15 @@ class TestUniomLinkWizard(UniomTestCase):
         values.setdefault("link_auth_type", "otp")
         return self._wizard(**values)
 
+    def test_link_without_explicit_gateway(self):
+        params = self.env["ir.config_parameter"].sudo()
+        wizard = self.env["uniom.link.wizard"]
+        params.set_param("uniom_connector.default_base_url", False)
+        self.assertEqual(wizard.default_get(["base_url"])["base_url"], BASE_URL)
+        custom_url = "https://api.uniomi.ir"
+        params.set_param("uniom_connector.default_base_url", custom_url)
+        self.assertEqual(wizard.create({}).base_url, custom_url)
+
     def test_link_flow_end_to_end(self):
         wizard = self._wizard(uniom_phone="09123456789")
         with mocked_management_api(

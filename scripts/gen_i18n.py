@@ -276,7 +276,7 @@ T = {
     "Also Send To": ("ارسال به‌علاوه به", "إرسال أيضاً إلى"),
     "Attach PDF Report": ("پیوست گزارش PDF", "إرفاق تقرير PDF"),
     "Attach PDF": ("پیوست PDF", "إرفاق PDF"),
-    "Send Immediately": ("ارسال فوری", "إرسال فوري"),
+    "Send Automatically": ("ارسال خودکار", "إرسال تلقائي"),
     "Edit Previous Message": ("ویرایش پیام قبلی", "تعديل الرسالة السابقة"),
     "Apply on": ("اعمال روی", "التطبيق على"),
     "Create Contacts from Inbound Messages": (
@@ -864,9 +864,9 @@ T = {
         "رمزی که یونیوم در سربرگ X-Telegram-Bot-Api-Secret-Token برمی‌گرداند. برای ابطال دوباره تولید کنید.",
         "الرمز الذي ترجعه Uniom في ترويسة X-Telegram-Bot-Api-Secret-Token. أعد توليده للإبطال.",
     ),
-    "Send the moment the event happens. Unchecked: only queue for the periodic cron. Failures are always re-queued either way.": (
-        "همان لحظه وقوع رویداد ارسال کن. بدون تیک: فقط در صف کرون دوره‌ای قرار می‌گیرد. خرابی‌ها در هر صورت دوباره در صف قرار می‌گیرند.",
-        "أرسل لحظة وقوع الحدث. بدون تحديد: يُحفظ في قائمة المهمة الدورية فقط. وتُعاد الإخفاقات إلى القائمة في كل الأحوال.",
+    "Requires an active rule and Uniom Notifications in Settings. Leave unchecked to send manually.": (
+        "قانون و «اطلاع‌رسانی یونیوم» در تنظیمات باید فعال باشند. برای ارسال دستی، این گزینه را خاموش بگذارید.",
+        "يجب تفعيل القاعدة وإشعارات Uniom في الإعدادات. اترك هذا الخيار دون تحديد للإرسال اليدوي.",
     ),
     "Send the record's standard PDF report as a document with the message.": (
         "گزارش PDF استاندارد رکورد را به‌عنوان سند همراه پیام ارسال کن.",

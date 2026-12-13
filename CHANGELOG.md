@@ -1,5 +1,11 @@
 # Changelog
 
+## 19.0.2.1.12 (2026-12-14)
+
+* Automation Rules shows all seven rules, including disabled ones. Sending requires Uniom Notifications, an active rule and Send Automatically.
+* Manual rules no longer queue notifications or edit channel posts. Pausing automation also pauses its retries, not manual messages.
+* Upgrading clears the old notification switch if no rules are set to send automatically. Unsent messages from manual rules require an explicit Send / Retry.
+
 ## 19.0.2.1.11 (2026-12-13)
 
 * Fix the Connect button on Odoo 19: the link wizard read get_str on `ir.config_parameter`, a helper that only exists in Odoo 20, so opening the wizard raised AttributeError. Read `get_param` and fall back to the default gateway URL instead.

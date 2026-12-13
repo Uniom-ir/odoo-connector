@@ -102,6 +102,40 @@ class TestQueue(UniomTestCase):
         self.assertEqual(later.state, "outgoing")
         self.assertEqual(canceled.state, "canceled")
 
+    def test_cron_rechecks_rule_without_blocking_manual_sends(self):
+        params = self.env["ir.config_parameter"].sudo()
+        rule = self.env.ref("uniom_connector.rule_sale_order_confirmed")
+        rule.write({"active": True, "send_immediately": True})
+        automatic = self._message(rule_id=rule.id)
+        manual = self._message()
+        with patched_transport() as transport:
+            params.set_param("uniom_connector.enabled", False)
+            self.env["uniom.message"]._cron_process_queue()
+            self.assertEqual(manual.state, "sent")
+            self.assertEqual(automatic.state, "outgoing")
+
+            params.set_param("uniom_connector.enabled", True)
+            rule.send_immediately = False
+            self.env["uniom.message"]._cron_process_queue()
+            rule.write({"active": False, "send_immediately": True})
+            self.env["uniom.message"]._cron_process_queue()
+            self.assertEqual(len(transport.calls), 1)
+            rule.active = True
+            self.env["uniom.message"]._cron_process_queue()
+            self.assertEqual(automatic.state, "sent")
+            self.assertEqual(len(transport.calls), 2)
+
+    def test_deleting_rule_does_not_release_queued_messages(self):
+        rule = self.env.ref("uniom_connector.rule_sale_order_confirmed")
+        message = self._message(rule_id=rule.id)
+        rule.unlink()
+        with patched_transport() as transport:
+            self.env["uniom.message"]._cron_process_queue()
+            self.assertFalse(transport.calls)
+            message.action_send_now()
+            self.assertEqual(message.state, "sent")
+            self.assertEqual(len(transport.calls), 1)
+
     def test_edit_message_updates_in_place(self):
         message = self._message(state="sent", uniom_message_id="777")
         with patched_transport([FakeResponse(ok_response({"message_id": 777}))]) as transport:

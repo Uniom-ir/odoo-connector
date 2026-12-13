@@ -97,13 +97,29 @@ class TestSaleOrderEvent(UniomTestCase):
         self.assertIn("@myshop", chat_ids)
         self.assertEqual(len(chat_ids), 2)
 
-    def test_master_switch_disables_events(self):
-        self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", "0")
+    def _assert_confirmation_is_silent(self):
         order = self._create_order()
         with patched_transport() as transport:
             order.action_confirm()
+        self.assertEqual(order.state, "sale")
         self.assertFalse(transport.calls)
-        self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", "1")
+        self.assertFalse(self.env["uniom.message"].search([
+            ("record_res_model", "=", "sale.order"), ("record_res_id", "=", order.id)
+        ]))
+
+    def test_master_switch_disables_events(self):
+        for value in (False, "0", "invalid"):
+            with self.subTest(value=value):
+                self.env["ir.config_parameter"].sudo().set_param("uniom_connector.enabled", value)
+                self._assert_confirmation_is_silent()
+
+    def test_manual_rule_does_not_queue_on_confirmation(self):
+        self.env.ref("uniom_connector.rule_sale_order_confirmed").send_immediately = False
+        self._assert_confirmation_is_silent()
+
+    def test_archived_rule_does_not_send_on_confirmation(self):
+        self.env.ref("uniom_connector.rule_sale_order_confirmed").active = False
+        self._assert_confirmation_is_silent()
 
     def test_no_connection_no_error(self):
         self.connection.active = False
@@ -139,5 +155,12 @@ class TestProductPriceEdit(UniomTestCase):
             product.list_price = 75
         self.assertEqual(len(transport.calls), 1)
         self.assertIn("editMessageText", transport.calls[0]["url"])
+        self.assertEqual(first.edit_count, 1)
+        self.assertIn("75", first.body)
+
+        self.rule.send_immediately = False
+        with patched_transport() as transport:
+            product.list_price = 90
+        self.assertFalse(transport.calls)
         self.assertEqual(first.edit_count, 1)
         self.assertIn("75", first.body)

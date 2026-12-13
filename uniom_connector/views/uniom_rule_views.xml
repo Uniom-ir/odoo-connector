@@ -13,6 +13,7 @@
                 <field name="template_id"/>
                 <field name="connection_id" optional="show"/>
                 <field name="company_id" groups="base.group_multi_company" optional="show"/>
+                <field name="send_immediately" readonly="1"/>
                 <field name="active" widget="boolean_toggle"/>
             </list>
         </field>
@@ -81,6 +82,7 @@
             <search>
                 <field name="name"/>
                 <field name="trigger"/>
+                <filter name="filter_active" string="Active" domain="[('active', '=', True)]"/>
                 <filter name="filter_archived" string="Archived" domain="[('active', '=', False)]"/>
                 <group>
                     <filter name="group_by_trigger" string="Event" context="{'group_by': 'trigger'}"/>
@@ -94,6 +96,7 @@
         <field name="name">Automation Rules</field>
         <field name="res_model">uniom.rule</field>
         <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Create an automation rule</p>
             <p>Pick a business event (order confirmed, invoice posted, price changed...), a message template and the destinations — Uniom does the rest.</p>

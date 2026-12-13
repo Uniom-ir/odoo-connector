@@ -37,7 +37,7 @@ flowchart LR
 ## Zero Setup
 
 After install you get **Conversations** (the messenger UI), seven
-ready-made automation rules (three enabled), templates in **English,
+ready-made automation rules (all disabled), templates in **English,
 Persian and Arabic**, and the message log. The only remaining step is
 connecting:
 
@@ -51,10 +51,11 @@ connecting:
    **Connect** — the gateway answers with the account name and the
    connection is live.
 
-Rules only fire when a connection exists, so installing the module never
-surprises anyone with a send. Nothing else is needed: customer mobile
-numbers are canonicalized automatically (`09123456789` ←
-`+989123456789`).
+Connecting an account does not enable automatic messages. For each event
+you want, open **Uniom → Automation Rules**, review the recipients, and
+turn on **Active** and **Send Automatically**. Then enable **Uniom
+Notifications** in General Settings. **Send via Uniom** works with
+automation off.
 
 ## Features
 

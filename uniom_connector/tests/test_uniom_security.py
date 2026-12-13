@@ -211,6 +211,7 @@ class TestRuleSafety(UniomTestCase):
 
     def test_batch_is_partitioned_by_company(self):
         other = self.env["res.company"].create({"name": "Co B"})
+        self.rule.write({"active": True, "send_immediately": True})
         product_b = self.product.copy({"company_id": other.id})
         with patched_transport():
             self.rule._process(self.product | product_b)
