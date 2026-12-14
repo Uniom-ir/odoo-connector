@@ -1,0 +1,62 @@
+name: Tashilgostar
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_19:
+        description: "Odoo 19 release tag (e.g. 19.0.2.1.12); leave blank to skip"
+        type: string
+        required: false
+      version_20:
+        description: "Odoo 20 release tag (e.g. 20.0.1.2.34); leave blank to skip"
+        type: string
+        required: false
+      mode:
+        description: "Check only, or submit for quality review (can temporarily unlist the app)"
+        type: choice
+        options: [check, publish]
+        default: check
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: tashilgostar-2401
+  cancel-in-progress: false
+
+jobs:
+  marketplace:
+    if: github.repository == 'Uniom-ir/odoo-connector' && github.ref == 'refs/heads/20.0'
+    runs-on: ubuntu-24.04
+    environment: tashilgostar
+    timeout-minutes: 12
+    env:
+      VERSION_19: ${{ inputs.version_19 }}
+      VERSION_20: ${{ inputs.version_20 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: |
+            scripts/tashilgostar.py
+            scripts/tashilgostar.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify published tags, successful CI and package contents
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/tashilgostar.py prepare
+      - name: Install only Playwright Core for the runner's Chrome
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsS https://registry.npmjs.org/playwright-core/-/playwright-core-1.64.1.tgz -o playwright.tgz
+          test "$(openssl dgst -sha512 -binary playwright.tgz | openssl base64 -A)" = 'BC4s8y6SEVA6Q1rSxZTto8hI1KUI3xXlHGZgvGqP4IqPdI/a6FX9H29IDNz7vKo9l21b6LfYosScPL6M3xxyDQ=='
+          mkdir playwright-core
+          tar -xzf playwright.tgz -C playwright-core --strip-components=1
+      - name: Check listing or submit selected upgrades
+        env:
+          MODE: ${{ inputs.mode }}
+          TASHILGOSTAR_EMAIL: ${{ secrets.TASHILGOSTAR_EMAIL }}
+          TASHILGOSTAR_PASSWORD: ${{ secrets.TASHILGOSTAR_PASSWORD }}
+        run: node scripts/tashilgostar.cjs
