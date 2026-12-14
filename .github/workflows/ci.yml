@@ -43,10 +43,10 @@ jobs:
       # the module under test is the triggering commit; only Odoo itself is
       # pinned per series (pinning this too made every PR test the branch tip)
       - name: Checkout module
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Checkout Odoo ${{ matrix.odoo }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: odoo/odoo
           ref: ${{ matrix.odoo }}

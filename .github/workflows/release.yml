@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Package the Odoo add-on
         run: git archive --format=zip -o "uniom_connector-${GITHUB_REF_NAME}.zip" "$GITHUB_SHA" uniom_connector/
       - name: Package the Tashilgostar listing
