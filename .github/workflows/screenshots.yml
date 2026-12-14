@@ -37,7 +37,7 @@ jobs:
           ref: "20.0"
           path: odoo
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -83,13 +83,13 @@ jobs:
           OUT_DIR: screenshots
 
       - name: Upload screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: uniom-screenshots
           path: screenshots/
       - name: Upload server log on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: odoo-server-log
           path: odoo-server.log
