@@ -12,6 +12,11 @@ const pending = 'در صف کنترل کیفی';
 const temp = process.env.RUNNER_TEMP;
 class Stop extends Error {}
 
+function report(message) {
+    // Only public release versions and fixed messages, never form data or URLs.
+    console.log(`::notice::${message}`);
+}
+
 async function login(page, email, password) {
     await page.goto(dashboard, { waitUntil: 'domcontentloaded', timeout: 45000 });
     const form = page.locator('form.oe_login_form[action="/web/login"][method="post"]');
@@ -83,11 +88,13 @@ async function publish(page, request, packages, mode) {
         const newer = execFileSync('python3', ['scripts/tashilgostar.py', 'compare', series], {
             input: current, stdio: ['pipe', 'pipe', 'inherit'], encoding: 'utf8',
         });
-        if (JSON.parse(newer)) changes.push([series, path]);
+        const update = JSON.parse(newer);
+        report(`${series}: ${update ? 'newer verified release available' : 'stored ZIP matches the verified release'}.`);
+        if (update) changes.push([series, path]);
     }
-    if (original.status === pending) console.log('The listing is awaiting quality review.');
+    if (original.status === pending) report('The listing is awaiting quality review.');
     if (mode === 'check' || !changes.length) {
-        console.log('No files uploaded and no changes submitted.');
+        report('No files uploaded and no changes submitted.');
         return;
     }
     if (original.status !== approved) {
@@ -112,7 +119,7 @@ async function publish(page, request, packages, mode) {
         const uploaded = await download(request, saved.rows, series);
         if (!uploaded.equals(readFileSync(path))) throw new Stop(`Saved ${series} ZIP differs. Review module 2401.`);
     }
-    console.log(saved.status === pending ? 'Saved ZIPs verified. Awaiting quality review.' :
+    report(saved.status === pending ? 'Saved ZIPs verified. Awaiting quality review.' :
         'Saved ZIPs verified. Check the dashboard for the approval status.');
 }
 
@@ -131,6 +138,7 @@ async function main() {
             if (error instanceof Stop) throw error;
             throw new Stop('Login failed. Check account access and any interactive verification requirements.');
         });
+        report('Tashilgostar login succeeded.');
         const files = await request.newContext();
         try {
             await publish(page, files, packages, mode);
@@ -144,6 +152,7 @@ async function main() {
 
 // Browser exceptions can contain form values or signed URLs. Never log them.
 main().catch(error => {
-    console.error(error instanceof Stop ? error.message : 'Marketplace check failed. Review module 2401 before retrying.');
+    const reason = error instanceof Stop ? error.message : 'Marketplace check failed. Review module 2401 before retrying.';
+    console.error(`::error::${reason}`);
     process.exitCode = 1;
 });

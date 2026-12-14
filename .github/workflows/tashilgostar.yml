@@ -1,6 +1,9 @@
 name: Tashilgostar
 
 on:
+  push:
+    branches: ['20.0']
+    paths: ['.github/tashilgostar.json']
   workflow_dispatch:
     inputs:
       version_19:
@@ -12,7 +15,7 @@ on:
         type: string
         required: false
       mode:
-        description: "Check only, or submit for quality review (can temporarily unlist the app)"
+        description: "Mode: check compares files only; publish submits newer releases for review"
         type: choice
         options: [check, publish]
         default: check
@@ -39,6 +42,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           sparse-checkout: |
+            .github/tashilgostar.json
             scripts/tashilgostar.py
             scripts/tashilgostar.cjs
           sparse-checkout-cone-mode: false
@@ -56,7 +60,7 @@ jobs:
           tar -xzf playwright.tgz -C playwright-core --strip-components=1
       - name: Check listing or submit selected upgrades
         env:
-          MODE: ${{ inputs.mode }}
+          MODE: ${{ github.event_name == 'push' && 'publish' || inputs.mode }}
           TASHILGOSTAR_EMAIL: ${{ secrets.TASHILGOSTAR_EMAIL }}
           TASHILGOSTAR_PASSWORD: ${{ secrets.TASHILGOSTAR_PASSWORD }}
         run: node scripts/tashilgostar.cjs

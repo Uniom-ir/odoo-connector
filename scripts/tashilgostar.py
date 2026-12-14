@@ -35,11 +35,14 @@ def selected():
     for major in (19, 20):
         tag = os.environ.get(f"VERSION_{major}", "").strip()
         if tag:
-            series = f"{major}.0"
-            version(tag, series)
-            tags[series] = tag
-    if not tags:
-        raise Stop("Enter at least one Odoo 19 or 20 release tag.")
+            tags[f"{major}.0"] = tag
+    # Push always uses the reviewed pins. An empty manual check verifies those too.
+    if os.environ.get("GITHUB_EVENT_NAME") == "push" or not tags:
+        tags = json.loads(Path(".github/tashilgostar.json").read_text())
+        if not isinstance(tags, dict) or set(tags) != {"19.0", "20.0"}:
+            raise Stop("Pin exactly one release each for Odoo 19.0 and 20.0.")
+    for series, tag in tags.items():
+        version(tag, series)
     return tags
 
 

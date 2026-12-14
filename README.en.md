@@ -93,12 +93,6 @@ python3 scripts/gen_i18n.py
 
 CI (`.github/workflows/ci.yml`) tests each branch against its matching Odoo series (`20.0`, `19.0`, `18.0`) with `fa_IR` and `ar_001` loaded.
 
-## Tashilgostar releases (maintainers)
-
-In GitHub **Settings → Environments**, restrict `tashilgostar` to the `20.0` branch. Add `TASHILGOSTAR_EMAIL` and `TASHILGOSTAR_PASSWORD` as **environment secrets** for a dedicated publisher account. Do not put credentials in workflow inputs. Enable a required reviewer when available.
-
-Under **Actions → Tashilgostar → Run workflow**, select the `20.0` branch for both series. Enter one or both published release tags in the matching fields. Run `check` first: it verifies tag CI, compares the ZIPs with module 2401 and does not submit. Run again with `publish` to replace only newer versions in one submission. **Quality review can temporarily hide the listing.** Matching releases are skipped; pending review, downgrades and changed builds at the same version block replacements. If login requires interactive verification or the save result is uncertain, check the dashboard before retrying. Publishing does not upgrade customers' Odoo databases.
-
 ## Supported Versions & Security
 
 Branches `18.0`, `19.0`, and `20.0` share the same feature set. Recommended dependency minimums:
