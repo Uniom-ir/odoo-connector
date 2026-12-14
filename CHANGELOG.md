@@ -1,5 +1,11 @@
 # Changelog
 
+## 20.0.1.2.34 (2026-12-14)
+
+* Restore editable WhatsApp-style drafts in Persian, Arabic and English for the seven starter rules and manual contact follow-ups. Upgrading preserves custom templates and rule choices. On quotations and orders the composer suggests the matching message for the document's current state.
+* Manual rules no longer queue notifications or edit channel posts. Automatic delivery requires Uniom notifications, an active rule and **Send Automatically**. Rule previews now use the customer's language.
+* GitHub releases include an installable `uniom_connector` ZIP.
+
 ## 20.0.1.2.33 (2026-12-12)
 
 * Media Streaming & Lightbox Video/Audio Player Fixes: fixed HTTP 500 `UnicodeEncodeError` on Persian/Unicode filenames in `/uniom/media/<id>` by encoding `Content-Disposition` with RFC 5987 (`filename*=UTF-8''...`); added in-memory TTL caching, per-message singleflight locking, and pre-stream DB commits to prevent PostgreSQL row-lock contention during concurrent Range seeks; added smart MIME fallback (avoiding `application/octet-stream` for playable video/audio) and accurate `Accept-Ranges` detection for older gateways.

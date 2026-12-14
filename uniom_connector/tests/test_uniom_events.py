@@ -98,6 +98,17 @@ class TestSaleOrderEvent(UniomTestCase):
         self.assertIn("@myshop", chat_ids)
         self.assertEqual(len(chat_ids), 2)
 
+    def test_manual_rule_does_not_enqueue_on_confirmation(self):
+        rule = self.env.ref("uniom_connector.rule_sale_order_confirmed")
+        rule.send_immediately = False
+        order = self._create_order()
+        with patched_transport() as transport:
+            order.action_confirm()
+        self.assertFalse(transport.calls)
+        self.assertFalse(self.env["uniom.message"].search([
+            ("rule_id", "=", rule.id), ("record_res_id", "=", order.id),
+        ]))
+
     def test_master_switch_disables_events(self):
         self.env["ir.config_parameter"].sudo().set_bool("uniom_connector.enabled", False)
         order = self._create_order()
@@ -149,5 +160,11 @@ class TestProductPriceEdit(UniomTestCase):
             product.list_price = 75
         self.assertEqual(len(transport.calls), 1)
         self.assertIn("editMessageText", transport.calls[0]["url"])
+        self.assertEqual(first.edit_count, 1)
+        self.assertIn("75", first.body)
+        self.rule.send_immediately = False
+        with patched_transport() as transport:
+            product.list_price = 90
+        self.assertFalse(transport.calls)
         self.assertEqual(first.edit_count, 1)
         self.assertIn("75", first.body)

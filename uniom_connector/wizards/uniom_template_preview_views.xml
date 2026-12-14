@@ -29,9 +29,9 @@
     <template id="template_message_preview" name="Uniom Template Preview">
         <div class="o_uniom_template_preview">
             <div class="o_uniom_template_preview_card">
-                <div t-if="header_text" class="o_uniom_template_preview_header" t-out="header_text"/>
-                <div class="o_uniom_template_preview_body" t-out="body"/>
-                <div t-if="footer_text" class="o_uniom_template_preview_footer" t-out="footer_text"/>
+                <div t-if="header_text" class="o_uniom_template_preview_header" dir="auto" t-out="header_text"/>
+                <div class="o_uniom_template_preview_body" dir="auto" t-out="body"/>
+                <div t-if="footer_text" class="o_uniom_template_preview_footer" dir="auto" t-out="footer_text"/>
                 <div t-if="buttons" class="o_uniom_template_preview_buttons">
                     <t t-foreach="buttons" t-as="button">
                         <div class="o_uniom_template_preview_button">

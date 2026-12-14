@@ -84,8 +84,7 @@ class UniomRule(models.Model):
         "uniom.template",
         string="Fallback Template",
         domain="[('model_id.model', '=', trigger_model)]",
-        help="Required before the rule can send: pick a template when you are "
-        "ready. Rules ship without a template.",
+        help="Used when no translated template matches the customer's language.",
     )
     template_ids = fields.Many2many(
         "uniom.template",
@@ -117,11 +116,10 @@ class UniomRule(models.Model):
         "earlier for the same record (ideal for price updates in a channel).",
     )
     send_immediately = fields.Boolean(
-        string="Send Immediately",
+        string="Send Automatically",
         default=False,
-        help="Deliver right away when the event fires instead of waiting for "
-        "the outgoing queue cron. For invoice and payment posting events, "
-        "automatic sends only fire when this option is enabled.",
+        help="Requires an active rule and Uniom Notifications in Settings. "
+        "Leave unchecked to send manually.",
     )
     master_automation_enabled = fields.Boolean(
         compute="_compute_rule_warnings",
@@ -278,6 +276,13 @@ class UniomRule(models.Model):
     # ------------------------------------------------------------------
     def _process_record(self, record, connection, just_posted=False):
         self.ensure_one()
+        # A queued message is a real send on the next cron run. Manual rules
+        # must neither create it nor edit a previous channel post.
+        if not self.send_immediately:
+            return False
+        posting_event = self.trigger in ("invoice_posted", "payment_received")
+        if posting_event and not just_posted:
+            return False
         lang = self._get_lang(record)
         template = self._get_template_for(record, lang)
         if not template:
@@ -285,20 +290,8 @@ class UniomRule(models.Model):
                 "Uniom rule %s has no template, skipped", self.name
             )
             return False
-        # Invoice/payment rules fire on posting; other edit paths (the
-        # send_immediately flag off, a manual re-send) must not auto-fire.
-        if self.trigger in ("invoice_posted", "payment_received"):
-            if not self.send_immediately:
-                return False
-            if not just_posted:
-                return False
-        # One automatic send per rule+record+template+destination. A manual
-        # wizard send does not count (it carries no rule_id), and an
-        # edit_previous rule is exempt: editing is its whole purpose.
-        if not self.edit_previous and self.trigger in (
-            "invoice_posted",
-            "payment_received",
-        ):
+        # Manual wizard sends have no rule_id and do not count as a posting.
+        if posting_event and not self.edit_previous:
             already = self.env["uniom.message"].search_count(
                 [
                     ("rule_id", "=", self.id),
@@ -376,7 +369,7 @@ class UniomRule(models.Model):
                     msg._backend_write({"attachment_id": header_att.id})
                     msg._approve()
             messages |= msg
-        if messages and self.send_immediately:
+        if messages:
             messages._send_message()
         return edited or bool(messages)
 
@@ -444,10 +437,11 @@ class UniomRule(models.Model):
             raise UserError(
                 _("No record of type %(model)s exists yet to test this rule.", model=model_name)
             )
-        template = self.template_id or self._get_template_for(record, self._get_lang(record))
+        lang = self._get_lang(record)
+        template = self._get_template_for(record, lang)
         if not template:
             raise UserError(_("Set a template on this rule first."))
-        rendered = template._render_for(record)
+        rendered = template._render_for(record.with_context(lang=lang))
         body = (rendered or {}).get(record.id) or ""
         recipients = self._resolve_recipients(record)
         connection = self.connection_id or self.env[

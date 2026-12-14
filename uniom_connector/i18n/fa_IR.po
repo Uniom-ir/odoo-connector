@@ -728,12 +728,8 @@ msgstr "ارسال با اعلان"
 
 #. module: uniom_connector
 #: model_terms:ir.actions.act_window,help:uniom_connector.action_uniom_template
-msgid ""
-"Build a template once, then reuse it from the send wizard, rules and\n"
-"                server actions. No templates are shipped by default."
-msgstr ""
-"Build a template once, then reuse it from the send wizard, rules and\n"
-"                server actions. خیر templates are shipped by default."
+msgid "Customize a starter template or create your own for the send wizard, rules and server actions."
+msgstr "برای استفاده در راهنمای ارسال، قوانین و عملیات سرور، قالب‌های آماده را ویرایش کنید یا قالب خودتان را بسازید."
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_template_variable__button_id
@@ -1370,14 +1366,8 @@ msgstr "حذف‌شده در پیام‌رسان"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__send_immediately
-msgid ""
-"Deliver right away when the event fires instead of waiting for the outgoing "
-"queue cron. For invoice and payment posting events, automatic sends only "
-"fire when this option is enabled."
-msgstr ""
-"بلافاصله پس از وقوع رویداد ارسال شود و منتظر زمان‌بندی صف خروجی نماند. برای "
-"رویدادهای ثبت فاکتور و پرداخت، ارسال خودکار تنها زمانی اجرا می‌شود که این "
-"گزینه فعال باشد."
+msgid "Requires an active rule and Uniom Notifications in Settings. Leave unchecked to send manually."
+msgstr "قانون و اعلان‌های یونیوم در تنظیمات باید فعال باشند. برای ارسال دستی، این گزینه را غیرفعال بگذارید."
 
 #. module: uniom_connector
 #. odoo-javascript
@@ -4200,12 +4190,8 @@ msgstr "ارجاع گزارش"
 
 #. module: uniom_connector
 #: model:ir.model.fields,help:uniom_connector.field_uniom_rule__template_id
-msgid ""
-"Required before the rule can send: pick a template when you are ready. Rules"
-" ship without a template."
-msgstr ""
-"پیش از ارسال توسط قانون لازم است: هر زمان آماده بودید قالب را انتخاب کنید. "
-"قوانین بدون قالب ارائه می‌شوند."
+msgid "Used when no translated template matches the customer's language."
+msgstr "اگر قالبی به زبان مشتری موجود نباشد، از این قالب استفاده می‌شود."
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_link_wizard_form
@@ -4445,8 +4431,8 @@ msgstr "ارسال کد"
 
 #. module: uniom_connector
 #: model:ir.model.fields,field_description:uniom_connector.field_uniom_rule__send_immediately
-msgid "Send Immediately"
-msgstr "ارسال فوری"
+msgid "Send Automatically"
+msgstr "ارسال خودکار"
 
 #. module: uniom_connector
 #: model_terms:ir.ui.view,arch_db:uniom_connector.view_uniom_chat_form

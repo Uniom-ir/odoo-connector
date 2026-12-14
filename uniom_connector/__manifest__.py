@@ -44,7 +44,7 @@ Highlights
     "support": "support@uniom.ir",
     "website": "https://uniom.ir",
     "category": "Discuss",
-    "version": "20.0.1.2.33",
+    "version": "20.0.1.2.34",
     "license": "LGPL-3",
     "development_status": "Production/Stable",
     "depends": [
@@ -76,6 +76,7 @@ Highlights
         "security/uniom_security.xml",
         "security/ir.access.csv",
         "data/ir_cron_data.xml",
+        "data/uniom_template_data.xml",
         "data/uniom_rule_data.xml",
         "wizards/uniom_send_wizard_views.xml",
         "wizards/uniom_template_preview_views.xml",

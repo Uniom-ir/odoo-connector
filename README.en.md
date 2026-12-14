@@ -45,7 +45,7 @@ Out of the box you get a built-in **Conversations** workspace, seven ready-made 
    Already have an API key? Use **Uniom → Connect Uniom Account** and paste your `uniom_...` key from your Uniom dashboard.
 2. Choose the messenger platform and inbound delivery mode (**Webhook** for public HTTPS servers or **Polling** behind NAT), then click **Connect** — the gateway verifies your account and loads your conversations.
 
-Automation rules never run until enabled. Customer phone numbers are normalized automatically (e.g. `09123456789` → `+989123456789`).
+Under **Uniom → Templates**, edit the English, Persian and Arabic drafts for quotations, orders, invoices, payments, deliveries, product announcements, price changes and contact follow-ups. These are local templates, not Meta approvals. Follow-ups are manual. For automatic messages, enable Uniom notifications, the relevant rule and **Send Automatically**. Otherwise the rule neither sends nor queues messages. Customer phone numbers are normalized automatically (e.g. `09123456789` → `+989123456789`).
 
 ## Features
 

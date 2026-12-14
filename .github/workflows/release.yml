@@ -14,8 +14,22 @@ jobs:
     steps:
       - name: Checkout tag
         uses: actions/checkout@v4
+      - name: Package the Odoo add-on
+        run: git archive --format=zip -o "uniom_connector-${GITHUB_REF_NAME}.zip" "$GITHUB_SHA" uniom_connector/
+      - name: Package the Tashilgostar listing
+        run: |
+          # Keep all screenshot files, but list only the cover in the 20.0 marketplace manifest.
+          stage="$(mktemp -d)"
+          git archive "$GITHUB_SHA" uniom_connector/ | tar -x -C "$stage"
+          cd "$stage"
+          sed -i '/"images": \[/,/^    \],/ { /_screenshot\.png",$/d; }' uniom_connector/__manifest__.py
+          zip -qr "$GITHUB_WORKSPACE/uniom_connector-${GITHUB_REF_NAME}-tashilgostar.zip" uniom_connector/
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           name: ${{ github.ref_name }}
+          files: |
+            uniom_connector-${{ github.ref_name }}.zip
+            uniom_connector-${{ github.ref_name }}-tashilgostar.zip
+          fail_on_unmatched_files: true

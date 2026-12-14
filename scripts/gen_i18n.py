@@ -321,7 +321,19 @@ T = {
     "Also Send To": ("ارسال به‌علاوه به", "إرسال أيضاً إلى"),
     "Attach PDF Report": ("پیوست گزارش PDF", "إرفاق تقرير PDF"),
     "Attach PDF": ("پیوست PDF", "إرفاق PDF"),
-    "Send Immediately": ("ارسال فوری", "إرسال فوري"),
+    "Send Automatically": ("ارسال خودکار", "إرسال تلقائي"),
+    "Requires an active rule and Uniom Notifications in Settings. Leave unchecked to send manually.": (
+        "قانون و اعلان‌های یونیوم در تنظیمات باید فعال باشند. برای ارسال دستی، این گزینه را غیرفعال بگذارید.",
+        "يجب تفعيل القاعدة وإشعارات يونيوم في الإعدادات. اترك هذا الخيار معطلاً للإرسال اليدوي.",
+    ),
+    "Used when no translated template matches the customer's language.": (
+        "اگر قالبی به زبان مشتری موجود نباشد، از این قالب استفاده می‌شود.",
+        "يُستخدم هذا القالب عند عدم توفر قالب مترجم بلغة العميل.",
+    ),
+    "Customize a starter template or create your own for the send wizard, rules and server actions.": (
+        "برای استفاده در راهنمای ارسال، قوانین و عملیات سرور، قالب‌های آماده را ویرایش کنید یا قالب خودتان را بسازید.",
+        "خصّص قالباً جاهزاً أو أنشئ قالباً لاستخدامه في معالج الإرسال والقواعد وإجراءات الخادم.",
+    ),
     "Edit Previous Message": ("ویرایش پیام قبلی", "تعديل الرسالة السابقة"),
     "Apply on": ("اعمال روی", "التطبيق على"),
     "Create Contacts from Inbound Messages": (

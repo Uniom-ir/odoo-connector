@@ -3,7 +3,6 @@
 import base64
 
 from odoo.exceptions import ValidationError
-from odoo.modules.module import get_manifest
 
 from .common import UniomTestCase
 
@@ -299,21 +298,29 @@ class TestUniomTemplate(UniomTestCase):
     # ------------------------------------------------------------------
     # Install / workflow
     # ------------------------------------------------------------------
-    def test_no_preset_templates_shipped(self):
-        self.assertNotIn(
-            "data/uniom_template_data.xml",
-            get_manifest("uniom_connector")["data"],
-        )
-        # Fresh databases have no shipped template records. Upgraded
-        # databases may keep records created by an older release.
-        if not self.env.ref(
-            "uniom_connector.template_sale_confirmed_en", raise_if_not_found=False
+    def test_presets_render_in_customer_language_without_enabling_rules(self):
+        partner = self.env["res.partner"].create({"name": "Sara"})
+        order = self.env["sale.order"].create({"partner_id": partner.id})
+        rule = self.env.ref("uniom_connector.rule_sale_order_confirmed")
+        self.assertFalse(rule.active)
+        self.assertFalse(rule.send_immediately)
+        for lang, phrase in (
+            ("fa_IR", "تأیید شد"), ("ar_001", "تم تأكيد"), ("fr_FR", "confirmed"),
         ):
-            self.assertFalse(
-                self.env["uniom.template"].search(
-                    [("name", "like", "%(English)%")]
-                )
-            )
+            with self.subTest(lang=lang):
+                template = rule._get_template_for(order, lang)
+                text = template._render_for(order)[order.id]
+                self.assertIn(phrase, text)
+                self.assertIn(order.name, text)
+                self.assertIn(partner.name, text)
+                self.assertNotIn("{{", text)
+
+    def test_empty_database_preset_preview(self):
+        template = self.env.ref("uniom_connector.template_payment_received_fa")
+        body = template._render_demo_section(template.body, "body")
+        self.assertIn("دریافت شد", body)
+        self.assertNotIn("Sample Value", body)
+        self.assertNotIn("{{", body)
 
     def test_form_onchange_tracks_placeholders(self):
         from odoo.tests import Form

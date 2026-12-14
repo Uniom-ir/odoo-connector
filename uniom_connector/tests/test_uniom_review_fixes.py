@@ -201,6 +201,7 @@ class TestReviewFixes(UniomTestCase):
             {
                 "name": "Price per channel",
                 "trigger": "product_price_changed",
+                "send_immediately": True,
                 "template_id": template.id,
                 "edit_previous": True,
                 "manual_chat_ids": "@chan_a\n@chan_b",

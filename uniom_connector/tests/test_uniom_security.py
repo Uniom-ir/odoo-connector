@@ -210,6 +210,7 @@ class TestRuleSafety(UniomTestCase):
         self.assertIn("Preview product", action["params"]["message"])
 
     def test_batch_is_partitioned_by_company(self):
+        self.rule.send_immediately = True
         other = self.env["res.company"].create({"name": "Co B"})
         product_b = self.product.copy({"company_id": other.id})
         with patched_transport():
@@ -268,6 +269,36 @@ class TestSendWizardFeatures(UniomTestCase):
         wizard.template_id = self.template
         wizard._onchange_template()
         self.assertIn(self.partner.name, wizard.body)
+
+    def test_wizard_distinguishes_quotation_from_order_and_preserves_custom(self):
+        order = self.env["sale.order"].create({"partner_id": self.partner.id})
+
+        def compose():
+            wizard = self.env["uniom.send.wizard"].new({
+                "active_model": order._name, "active_id": order.id,
+            })
+            wizard._onchange_record()
+            return wizard.body
+
+        self.assertIn("پیش‌فاکتور", compose())
+        order.action_confirm()
+        self.assertIn("تأیید شد", compose())
+        self.env["uniom.template"].create({
+            "name": "Our order message",
+            "model_id": self.env.ref("sale.model_sale_order").id,
+            "body": "Custom {{ object.name }}",
+        })
+        self.assertEqual(compose(), "Custom %s" % order.name)
+
+    def test_wizard_does_not_suggest_posted_invoice_for_draft(self):
+        invoice = self.env["account.move"].create({
+            "move_type": "out_invoice", "partner_id": self.partner.id,
+        })
+        wizard = self.env["uniom.send.wizard"].new({
+            "active_model": invoice._name, "active_id": invoice.id,
+        })
+        wizard._onchange_record()
+        self.assertFalse(wizard.template_id)
 
     def test_attachment_is_bound_and_sent(self):
         attachment = self.env["ir.attachment"].create(

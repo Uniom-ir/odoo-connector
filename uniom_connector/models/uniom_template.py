@@ -142,6 +142,8 @@ class UniomTemplate(models.Model):
     _order = "sequence asc, write_date desc, id"
 
     name = fields.Char(required=True, translate=True)
+    # Stable across renames; copies are user templates, not additional defaults.
+    preset_key = fields.Char(readonly=True, copy=False)
     template_name = fields.Char(
         help="Optional API-facing name, kept for parity with the WhatsApp "
         "template editor. Uniom sends template bodies directly.",
@@ -390,6 +392,45 @@ class UniomTemplate(models.Model):
             ):
                 warnings.append(_("- A Call Number button has no number set."))
             template.warning_message = "\n".join(warnings)
+
+    @api.model
+    def _link_default_templates(self):
+        """Seed only untouched, manual starter rules on install or upgrade."""
+        presets = self.search([("preset_key", "!=", False)])
+        for trigger, templates in presets.grouped("preset_key").items():
+            if trigger == "conversation_reviver":
+                continue  # Contact follow-ups are manual only.
+            rule = self.env.ref("uniom_connector.rule_" + trigger, raise_if_not_found=False)
+            if not rule or rule.trigger != trigger or rule.active or rule.send_immediately:
+                continue
+            if rule.template_id or rule.with_context(active_test=False).template_ids:
+                continue
+            fallback = templates.filtered(lambda t: t.lang_id.code == "en_US")
+            if fallback:
+                rule.write({
+                    "template_id": fallback.id,
+                    "template_ids": [(6, 0, (templates - fallback).ids)],
+                })
+
+        # The preview also works before the first order, payment or delivery.
+        samples = {
+            "sale.order": "S00042",
+            "account.move": "INV/00042",
+            "stock.picking": "WH/OUT/00042",
+            "product.template": "Notebook",
+            "res.partner": "Sara",
+        }
+        for line in presets.variable_ids:
+            if line.demo_value != "Sample Value":
+                continue
+            if line.field_path == "name":
+                line.demo_value = samples[line.model]
+            elif line.field_path == "partner_id.name":
+                line.demo_value = "Sara"
+            elif line.field_path == "currency_id.name":
+                line.demo_value = "USD"
+            elif line.field_path in ("list_price", "amount", "amount_total"):
+                line.demo_value = "125.00"
 
     # ------------------------------------------------------------------
     # Placeholder helpers

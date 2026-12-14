@@ -27,9 +27,6 @@ def _grant_installer_access(env):
 
 
 def post_init_hook(env):
-    """Grant the installing user access to the new app.
-
-    Templates are intentionally not shipped: users create them in the
-    Templates menu, so nothing has to be linked after languages load.
-    """
+    """Grant app access and configure the inactive starter rules."""
     _grant_installer_access(env)
+    env["uniom.template"]._link_default_templates()

@@ -96,6 +96,48 @@ class UniomSendWizard(models.TransientModel):
         if self.template_id.model in REPORT_BY_MODEL:
             self.attach_document = True
 
+    def _default_template(self, record):
+        """Keep existing user choices ahead of the event-specific defaults."""
+        lang = self._message_lang(record)
+        templates = self.env["uniom.template"]
+        domain = [
+            ("model", "=", record._name),
+            ("active", "=", True),
+            "|",
+            ("allowed_user_ids", "=", False),
+            ("allowed_user_ids", "in", self.env.user.ids),
+        ]
+        custom = domain + [("preset_key", "=", False)]
+        template = templates.search(custom + [("lang_id.code", "=", lang)], limit=1)
+        if not template:
+            template = templates.search(custom, limit=1)
+        if template:
+            return template
+
+        # A quotation and a confirmed order share the same Odoo model.
+        # Never suggest a confirmation for a draft or an unposted invoice.
+        key = False
+        if record._name == "sale.order":
+            if record.state in ("draft", "sent"):
+                key = "quotation_sent"
+            elif record.state == "sale":
+                key = "sale_order_confirmed"
+        elif record._name == "account.move":
+            if record.state == "posted" and record.move_type in ("out_invoice", "out_refund"):
+                key = "invoice_posted"
+        elif record._name == "stock.picking" and record.state == "done":
+            key = "picking_done"
+        elif record._name == "res.partner":
+            key = "conversation_reviver"
+        if not key:
+            return templates
+        variants = templates.search(domain + [("preset_key", "=", key)])
+        language = lang.split("_")[0]
+        return (
+            variants.filtered(lambda t: t.lang_id and t.lang_id.code.split("_")[0] == language)[:1]
+            or variants.filtered(lambda t: t.lang_id.code == "en_US")[:1]
+        )
+
     @api.onchange("active_model", "active_id")
     def _onchange_record(self):
         if not (self.active_model and self.active_id):
@@ -104,24 +146,7 @@ class UniomSendWizard(models.TransientModel):
         if not record:
             return
         if not self.body:
-            lang = self._message_lang(record)
-            access_domain = [
-                "|",
-                ("allowed_user_ids", "=", False),
-                ("allowed_user_ids", "in", self.env.user.ids),
-            ]
-            template = self.env["uniom.template"].search(
-                [
-                    ("model", "=", self.active_model),
-                    ("active", "=", True),
-                    ("lang_id.code", "=", lang),
-                    *access_domain,
-                ],
-                limit=1,
-            ) or self.env["uniom.template"].search(
-                [("model", "=", self.active_model), ("active", "=", True), *access_domain],
-                limit=1,
-            )
+            template = self._default_template(record)
             self.template_id = template
             self.body = (
                 template._render_for(record).get(record.id)

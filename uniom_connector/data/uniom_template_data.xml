@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Part of Uniom Messaging Gateway for Odoo. See LICENSE file for full
+     copyright and licensing details. -->
+<odoo noupdate="1">
+    <record id="template_quotation_sent_en" model="uniom.template">
+        <field name="name">Quotation ready (English)</field>
+        <field name="sequence">100</field>
+        <field name="preset_key">quotation_sent</field>
+        <field name="template_name">quotation_sent</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="lang_id" ref="base.lang_en"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">Hello {{partner_id.name}},
+Your quotation {{name}} is ready to review.
+Total: {{amount_total}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_quotation_sent_fa" model="uniom.template">
+        <field name="name">پیش‌فاکتور (فارسی)</field>
+        <field name="sequence">101</field>
+        <field name="preset_key">quotation_sent</field>
+        <field name="template_name">quotation_sent</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="lang_id" ref="base.lang_fa_IR"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">سلام {{partner_id.name}} عزیز،
+پیش‌فاکتور شماره {{name}} آمادهٔ بررسی است.
+مبلغ کل: {{amount_total}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_quotation_sent_ar" model="uniom.template">
+        <field name="name">عرض السعر (العربية)</field>
+        <field name="sequence">102</field>
+        <field name="preset_key">quotation_sent</field>
+        <field name="template_name">quotation_sent</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="lang_id" ref="base.lang_ar"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">مرحباً {{partner_id.name}}،
+عرض السعر رقم {{name}} جاهز للمراجعة.
+الإجمالي: {{amount_total}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_sale_confirmed_en" model="uniom.template">
+        <field name="name">Order confirmed (English)</field>
+        <field name="sequence">110</field>
+        <field name="preset_key">sale_order_confirmed</field>
+        <field name="template_name">sale_confirmed</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="lang_id" ref="base.lang_en"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">Hello {{partner_id.name}},
+We’ve confirmed your order {{name}}.
+Total: {{amount_total}} {{currency_id.name}}
+Thank you for your order!</field>
+    </record>
+
+    <record id="template_sale_confirmed_fa" model="uniom.template">
+        <field name="name">تأیید سفارش (فارسی)</field>
+        <field name="sequence">111</field>
+        <field name="preset_key">sale_order_confirmed</field>
+        <field name="template_name">sale_confirmed</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="lang_id" ref="base.lang_fa_IR"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">سلام {{partner_id.name}} عزیز،
+سفارش شما به شماره {{name}} تأیید شد.
+مبلغ کل: {{amount_total}} {{currency_id.name}}
+از خرید شما سپاسگزاریم.</field>
+    </record>
+
+    <record id="template_sale_confirmed_ar" model="uniom.template">
+        <field name="name">تأكيد الطلب (العربية)</field>
+        <field name="sequence">112</field>
+        <field name="preset_key">sale_order_confirmed</field>
+        <field name="template_name">sale_confirmed</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="lang_id" ref="base.lang_ar"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">مرحباً {{partner_id.name}}،
+تم تأكيد طلبكم رقم {{name}}.
+الإجمالي: {{amount_total}} {{currency_id.name}}
+شكراً لطلبكم.</field>
+    </record>
+
+    <record id="template_invoice_posted_en" model="uniom.template">
+        <field name="name">Invoice or credit note issued (English)</field>
+        <field name="sequence">120</field>
+        <field name="preset_key">invoice_posted</field>
+        <field name="template_name">invoice_posted</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="lang_id" ref="base.lang_en"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">Hello {{partner_id.name}},
+We’ve issued billing document {{name}}.
+Total: {{amount_total}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_invoice_posted_fa" model="uniom.template">
+        <field name="name">صدور فاکتور یا برگشت از فروش (فارسی)</field>
+        <field name="sequence">121</field>
+        <field name="preset_key">invoice_posted</field>
+        <field name="template_name">invoice_posted</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="lang_id" ref="base.lang_fa_IR"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">سلام {{partner_id.name}} عزیز،
+سند مالی شما به شماره {{name}} صادر شد.
+مبلغ کل: {{amount_total}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_invoice_posted_ar" model="uniom.template">
+        <field name="name">إصدار فاتورة أو إشعار دائن (العربية)</field>
+        <field name="sequence">122</field>
+        <field name="preset_key">invoice_posted</field>
+        <field name="template_name">invoice_posted</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="lang_id" ref="base.lang_ar"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">مرحباً {{partner_id.name}}،
+تم إصدار المستند المالي رقم {{name}}.
+الإجمالي: {{amount_total}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_payment_received_en" model="uniom.template">
+        <field name="name">Payment received (English)</field>
+        <field name="sequence">130</field>
+        <field name="preset_key">payment_received</field>
+        <field name="template_name">payment_received</field>
+        <field name="model_id" ref="account.model_account_payment"/>
+        <field name="lang_id" ref="base.lang_en"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">Hello {{partner_id.name}},
+We’ve received your payment of {{amount}} {{currency_id.name}}. Thank you!</field>
+    </record>
+
+    <record id="template_payment_received_fa" model="uniom.template">
+        <field name="name">دریافت پرداخت (فارسی)</field>
+        <field name="sequence">131</field>
+        <field name="preset_key">payment_received</field>
+        <field name="template_name">payment_received</field>
+        <field name="model_id" ref="account.model_account_payment"/>
+        <field name="lang_id" ref="base.lang_fa_IR"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">سلام {{partner_id.name}} عزیز،
+پرداخت شما به مبلغ {{amount}} {{currency_id.name}} دریافت شد. سپاسگزاریم.</field>
+    </record>
+
+    <record id="template_payment_received_ar" model="uniom.template">
+        <field name="name">استلام الدفعة (العربية)</field>
+        <field name="sequence">132</field>
+        <field name="preset_key">payment_received</field>
+        <field name="template_name">payment_received</field>
+        <field name="model_id" ref="account.model_account_payment"/>
+        <field name="lang_id" ref="base.lang_ar"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">مرحباً {{partner_id.name}}،
+استلمنا دفعتكم بقيمة {{amount}} {{currency_id.name}}. شكراً لكم.</field>
+    </record>
+
+    <record id="template_picking_done_en" model="uniom.template">
+        <field name="name">Delivery validated (English)</field>
+        <field name="sequence">140</field>
+        <field name="preset_key">picking_done</field>
+        <field name="template_name">picking_done</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="lang_id" ref="base.lang_en"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">Hello {{partner_id.name}},
+We’ve completed the stock transfer for shipment {{name}}.</field>
+    </record>
+
+    <record id="template_picking_done_fa" model="uniom.template">
+        <field name="name">تأیید حواله (فارسی)</field>
+        <field name="sequence">141</field>
+        <field name="preset_key">picking_done</field>
+        <field name="template_name">picking_done</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="lang_id" ref="base.lang_fa_IR"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">سلام {{partner_id.name}} عزیز،
+انتقال کالای مربوط به حوالهٔ شماره {{name}} انجام شد.</field>
+    </record>
+
+    <record id="template_picking_done_ar" model="uniom.template">
+        <field name="name">تأكيد الشحنة (العربية)</field>
+        <field name="sequence">142</field>
+        <field name="preset_key">picking_done</field>
+        <field name="template_name">picking_done</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="lang_id" ref="base.lang_ar"/>
+        <field name="template_type">utility</field>
+        <field name="variable_type">named</field>
+        <field name="body">مرحباً {{partner_id.name}}،
+اكتمل نقل البضائع للشحنة رقم {{name}}.</field>
+    </record>
+
+    <record id="template_product_created_en" model="uniom.template">
+        <field name="name">New product (English)</field>
+        <field name="sequence">150</field>
+        <field name="preset_key">product_created</field>
+        <field name="template_name">product_created</field>
+        <field name="model_id" ref="product.model_product_template"/>
+        <field name="lang_id" ref="base.lang_en"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">New in our catalog: {{name}}
+Price: {{list_price}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_product_created_fa" model="uniom.template">
+        <field name="name">محصول جدید (فارسی)</field>
+        <field name="sequence">151</field>
+        <field name="preset_key">product_created</field>
+        <field name="template_name">product_created</field>
+        <field name="model_id" ref="product.model_product_template"/>
+        <field name="lang_id" ref="base.lang_fa_IR"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">محصول جدید ما: {{name}}
+قیمت: {{list_price}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_product_created_ar" model="uniom.template">
+        <field name="name">منتج جديد (العربية)</field>
+        <field name="sequence">152</field>
+        <field name="preset_key">product_created</field>
+        <field name="template_name">product_created</field>
+        <field name="model_id" ref="product.model_product_template"/>
+        <field name="lang_id" ref="base.lang_ar"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">منتج جديد في متجرنا: {{name}}
+السعر: {{list_price}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_price_changed_en" model="uniom.template">
+        <field name="name">Price update (English)</field>
+        <field name="sequence">160</field>
+        <field name="preset_key">product_price_changed</field>
+        <field name="template_name">price_changed</field>
+        <field name="model_id" ref="product.model_product_template"/>
+        <field name="lang_id" ref="base.lang_en"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">Price update for {{name}}
+New price: {{list_price}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_price_changed_fa" model="uniom.template">
+        <field name="name">تغییر قیمت (فارسی)</field>
+        <field name="sequence">161</field>
+        <field name="preset_key">product_price_changed</field>
+        <field name="template_name">price_changed</field>
+        <field name="model_id" ref="product.model_product_template"/>
+        <field name="lang_id" ref="base.lang_fa_IR"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">قیمت {{name}} تغییر کرد.
+قیمت جدید: {{list_price}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_price_changed_ar" model="uniom.template">
+        <field name="name">تحديث السعر (العربية)</field>
+        <field name="sequence">162</field>
+        <field name="preset_key">product_price_changed</field>
+        <field name="template_name">price_changed</field>
+        <field name="model_id" ref="product.model_product_template"/>
+        <field name="lang_id" ref="base.lang_ar"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">تغيّر سعر {{name}}.
+السعر الجديد: {{list_price}} {{currency_id.name}}</field>
+    </record>
+
+    <record id="template_conversation_reviver_en" model="uniom.template">
+        <field name="name">Conversation follow-up (English)</field>
+        <field name="sequence">170</field>
+        <field name="preset_key">conversation_reviver</field>
+        <field name="template_name">conversation_reviver</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="lang_id" ref="base.lang_en"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">Hello {{name}},
+Did you get the help you needed? Reply here if you’d like to continue our conversation.</field>
+    </record>
+
+    <record id="template_conversation_reviver_fa" model="uniom.template">
+        <field name="name">پیگیری گفتگو (فارسی)</field>
+        <field name="sequence">171</field>
+        <field name="preset_key">conversation_reviver</field>
+        <field name="template_name">conversation_reviver</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="lang_id" ref="base.lang_fa_IR"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">سلام {{name}} عزیز،
+آیا پاسخ پرسشتان را گرفتید؟ اگر هنوز به راهنمایی نیاز دارید، همین‌جا برایمان پیام بفرستید.</field>
+    </record>
+
+    <record id="template_conversation_reviver_ar" model="uniom.template">
+        <field name="name">متابعة المحادثة (العربية)</field>
+        <field name="sequence">172</field>
+        <field name="preset_key">conversation_reviver</field>
+        <field name="template_name">conversation_reviver</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="lang_id" ref="base.lang_ar"/>
+        <field name="template_type">marketing</field>
+        <field name="variable_type">named</field>
+        <field name="body">مرحباً {{name}}،
+هل حصلتم على المساعدة التي احتجتم إليها؟ يمكنكم الرد هنا لمتابعة المحادثة.</field>
+    </record>
+</odoo>
